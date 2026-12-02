@@ -66,3 +66,7 @@ so set them in `deploy/.env` first.
   Then switch on flight mode, close and open it again: it still opens without the login screen.
 - [ ] #68 — Log out, close the app and open it again: it shows the login screen, and logging in
   works.
+- [ ] #69 — The backend log of the deploy shows changeset `017-refresh-token-family` ran, and
+  devices that were signed in before stay signed in.
+- [ ] #69 — Open the app in two browser tabs and reload both at once (each refreshes on startup):
+  both stay signed in, and the backend log shows no `Rotated refresh token reused` warning.
