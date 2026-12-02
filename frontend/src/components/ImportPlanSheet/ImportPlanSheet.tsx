@@ -81,7 +81,25 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
         <h2 className={styles.title}>Plan importieren</h2>
         <div className={styles.sub}>
           JSON-Datei wählen, ins Feld ziehen oder den Inhalt einfügen. Die Pläne werden zu den
-          bestehenden hinzugefügt.
+          bestehenden hinzugefügt. Die Anleitung beschreibt das Format und lässt sich samt
+          Wunschplan einer KI geben.
+        </div>
+
+        <div className={styles.downloads}>
+          <a
+            className={styles.download}
+            href={`${import.meta.env.BASE_URL}plan-import.md`}
+            download="Plan-Import-Anleitung.md"
+          >
+            Anleitung (.md)
+          </a>
+          <a
+            className={styles.download}
+            href={`${import.meta.env.BASE_URL}plan-import-example.json`}
+            download="Plan-Import-Beispiel.json"
+          >
+            Beispiel (.json)
+          </a>
         </div>
 
         <div className={styles.field}>
