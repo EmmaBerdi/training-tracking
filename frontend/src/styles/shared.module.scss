@@ -381,6 +381,36 @@
   text-align: left;
 }
 
+/** A small grey note under a form field. */
+.formHint {
+  font-size: 12px;
+  color: var(--mute);
+  margin: 6px 0 18px;
+}
+
+/** A read-only link with its copy button beside it. */
+.linkRow {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--num);
+    font-size: 13px;
+  }
+}
+
+.copyButton {
+  flex: none;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 650;
+  font-size: 14px;
+}
+
 /** A key figure: a small label, the number, a line of context under it. */
 .figure {
   display: flex;

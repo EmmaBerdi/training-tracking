@@ -160,6 +160,7 @@ public class AdminUserService {
         bulkDelete("DELETE FROM SessionType t WHERE t.userId = :userId", userId);
         bulkDelete("DELETE FROM PasswordResetToken t WHERE t.userId = :userId", userId);
         bulkDelete("DELETE FROM RefreshToken t WHERE t.user.id = :userId", userId);
+        bulkDelete("DELETE FROM CalendarFeed f WHERE f.userId = :userId", userId);
         invitationRepository.deleteAllByUserId(userId);
     }
 

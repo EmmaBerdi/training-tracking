@@ -73,6 +73,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/007-intervals.sql` | `kcal` as an exercise type, progression steps (`exercise_step`, `exercise.current_step`), effort ratings (`session_rating`) |
 | `db/changelog/changes/008-step-target.sql` | Optional target value per progression step (`exercise_step.target`) |
 | `db/changelog/changes/014-email-change-request.sql` | Hashed one-time codes confirming a new email address — see [Email address](#email-address) |
+| `db/changelog/changes/015-calendar-feed.sql` | Hashed token of each account's calendar feed link — see [Calendar feed](#calendar-feed) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -196,6 +197,32 @@ anonymous reset request, these answers say what went wrong: only the logged-in o
 Confirming changes `user.email`, then mails a notice to the **old** address naming the new one, so a
 change made from a hijacked session doesn't go unnoticed. The session stays open: refresh tokens are
 kept, and the next refresh hands out an access token with the new address.
+
+## Calendar feed
+
+A read-only `.ics` feed of the account's planned sessions, for subscribing in any calendar app —
+Proton, Google, Apple ("Kalender abonnieren" in the user menu).
+
+| Call | Answer |
+|---|---|
+| `GET /api/account/calendar-feed` (bearer token) | `200 {url: null, createdAt}`, or `204` when the account has no feed |
+| `POST /api/account/calendar-feed` (bearer token) | `200 {url, createdAt}`; any earlier link stops working |
+| `DELETE /api/account/calendar-feed` (bearer token) | `204`; the link stops working |
+| `GET /api/calendar/{token}.ics` (no login) | `200 text/calendar`, `Cache-Control: no-store`; `404` for an unknown, replaced or revoked link, or a deactivated account |
+
+The calendars fetch the feed from their own servers and can't log in, so the link itself is the
+credential: a 32-byte random token, stored only as a SHA-256 hash in `calendar_feed` (one row per
+account), never the JWT. The URL is therefore shown once, right after it's made; after that the app
+can only offer a new one. Unlike an invitation link the token sits in the path, since the calendar's
+server has to send it, so it does show up in the nginx and Cloudflare logs — acceptable for a link
+that only reads and is replaced in one tap.
+
+The feed covers 30 days back to 180 days ahead and leaves out skipped sessions. Reading it
+materializes series occurrences like any calendar read. Times are stored without a zone; the feed
+reads them in `app.calendar-feed.zone` (Europe/Zurich) and writes them as UTC, so no `VTIMEZONE`
+block is needed. A session with a time lasts an hour, one without is an all-day event. Proton is the
+strictest reader, so `IcsWriter` keeps to RFC 5545: CRLF line endings, lines folded at 75 octets
+without splitting a character, and escaped text values.
 
 ## Accounts and admins
 

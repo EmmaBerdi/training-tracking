@@ -1,4 +1,4 @@
-import { API_FAILURE, call } from './base';
+import { API_FAILURE, NO_CONTENT, call, request, requestOk, type NoContent } from './base';
 
 export type ChangePasswordResult = 'ok' | 'wrong-password' | 'failed';
 
@@ -44,4 +44,26 @@ export async function confirmEmailChange(code: string): Promise<ConfirmEmailChan
   if (result.kind === API_FAILURE.invalid) return 'invalid-code';
   if (result.kind === API_FAILURE.conflict) return 'taken';
   return 'failed';
+}
+
+export interface CalendarFeed {
+  /** Only right after the link was made: the server keeps it hashed and can't show it again. */
+  url: string | null;
+  createdAt: string;
+}
+
+/** `null` when the account has no feed. */
+export async function getCalendarFeed(): Promise<CalendarFeed | null | 'failed'> {
+  const result = await call<CalendarFeed | NoContent>('/account/calendar-feed');
+  if (!result.ok) return 'failed';
+  return result.data === NO_CONTENT ? null : result.data;
+}
+
+/** A fresh link; the earlier one stops working. */
+export function createCalendarFeed(): Promise<CalendarFeed | null> {
+  return request<CalendarFeed>('/account/calendar-feed', { method: 'POST' });
+}
+
+export function revokeCalendarFeed(): Promise<boolean> {
+  return requestOk('/account/calendar-feed', { method: 'DELETE' });
 }
