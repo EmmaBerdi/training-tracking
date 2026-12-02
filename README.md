@@ -1,6 +1,6 @@
 # Training Tracking
 
-Personal training PWA, in German: a calendar for planning sessions and a diary for logging workouts. Installs on iPhone as a home-screen app, no App Store or Apple Developer account needed. Supports several accounts, each with its own data. Requires a network connection — everything lives in a Postgres database behind a small Java backend, not on the device.
+Personal training PWA, in German: a calendar for planning sessions and a diary for logging workouts. Installs on iPhone as a home-screen app, no App Store or Apple Developer account needed. Supports several accounts, each with its own data. Everything lives in a Postgres database behind a small Java backend. The app keeps a copy on the device, so it opens and logs workouts without signal and sends them once it has a connection again.
 
 ## What it does
 

@@ -1,7 +1,9 @@
 package com.training.tracking.repository;
 
 import com.training.tracking.domain.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
@@ -17,4 +19,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("select count(u) > 0 from User u where lower(u.email) = :email")
     boolean existsByNormalizedEmail(String email);
+
+    /** Holds the row until the transaction ends, so one user's saves run one after another. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findByIdForUpdate(Long id);
 }

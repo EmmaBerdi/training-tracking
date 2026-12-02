@@ -34,3 +34,22 @@
   color: var(--mute);
   font-size: 13px;
 }
+
+.unsynced {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--mute);
+  font-size: 12px;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--huefte);
+  }
+}

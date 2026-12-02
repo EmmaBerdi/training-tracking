@@ -1,15 +1,46 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppState, BlockKind, BlockRef, Day, Exercise, Rating, Side } from '../types';
 import { emptyPlan, uid } from '../data/plan';
+import { API_FAILURE, type ApiResult } from '../api/base';
 import { loadState, saveState } from '../api/client';
 import { ImageQuotaError, uploadImage } from '../api/images';
+import { readCache, writeCache } from '../api/offlineStore';
 import { prepareImage } from '../utils/image';
-import { createSerialSaver } from '../utils/serialSaver';
+import {
+  createStateSync,
+  SYNC_FAILURE,
+  SYNC_STATUS,
+  UNKNOWN_REVISION,
+  type StateSync,
+  type SyncResult,
+  type SyncSnapshot,
+  type SyncStatus,
+} from '../utils/stateSync';
 import type { ExerciseSetsField, ExerciseTextField, StepField } from '../state/planOps';
 import * as planOps from '../state/planOps';
 import * as logOps from '../state/logOps';
 import { mergeImport } from '../state/planImport';
 import { suggestNextStep } from '../state/progression';
+import { mergeOfflineEdits } from '../state/syncMerge';
+
+/** The device's copy of plan and logs, under the account's key in the offline store. */
+const STATE_CACHE = 'state';
+
+/** How often edits kept on the device are tried again; `online` alone misses a weak signal. */
+const RETRY_MS = 30_000;
+
+/**
+ * A 5xx is a server that is down or restarting; any other refusal — a 400, a 404 for a deleted
+ * category — comes back the same way however often the save is sent.
+ */
+function toSyncResult<T>(result: ApiResult<T>): SyncResult<T> {
+  if (result.ok) return result;
+  if (result.kind === API_FAILURE.conflict) return { ok: false, failure: SYNC_FAILURE.conflict };
+  const refused =
+    result.kind === API_FAILURE.invalid ||
+    (result.kind === API_FAILURE.server && (result.status ?? 500) < 500);
+  return { ok: false, failure: refused ? SYNC_FAILURE.refused : SYNC_FAILURE.transient };
+}
 
 /** Which day is being looked at: the date logs are written under, and the plan shown for it. */
 export interface Selection {
@@ -27,54 +58,112 @@ export interface DayInput {
  * Plan and logs for the selected day. The selection itself is controlled by the caller, because in
  * log mode it follows what the calendar has scheduled and in edit mode it follows the plan list.
  */
-export function useTrainingState(notify: (message: string) => void, selection: Selection) {
+export function useTrainingState(
+  notify: (message: string) => void,
+  selection: Selection,
+  userId: number,
+) {
   const [state, setState] = useState<AppState>(() => ({ plan: emptyPlan(), logs: [] }));
   const [open, setOpen] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(SYNC_STATUS.synced);
+  const sync = useRef<StateSync<AppState> | null>(null);
   const { date: selectedDate, dayId } = selection;
 
-  // `notify` is stable, so one saver lives for the whole session.
-  const persist = useMemo(
-    () => createSerialSaver(saveState, () => notify('Speichern fehlgeschlagen')),
-    [notify],
-  );
-
-  // `notify` is stable, so this loads once on mount.
+  // `notify` is stable and the account doesn't change while this is mounted, so this runs once.
+  // Edits the device kept from last time are shown and sent first; the sync merges them into
+  // whatever the server got meanwhile.
   useEffect(() => {
     let cancelled = false;
+    let started: StateSync<AppState> | null = null;
     (async () => {
-      const data = await loadState();
+      const kept = await readCache<SyncSnapshot<AppState>>(userId, STATE_CACHE);
+      let snapshot = kept?.local ? kept : undefined;
+      if (!snapshot) {
+        const remote = await loadState();
+        if (remote.ok) {
+          const { plan, logs } = remote.data.state;
+          snapshot = {
+            base: { plan: plan ?? emptyPlan(), logs: logs ?? [] },
+            revision: remote.data.revision,
+            local: null,
+          };
+        } else if (kept) {
+          snapshot = kept;
+          notify('Offline — letzter geladener Stand');
+        } else {
+          notify('Laden fehlgeschlagen — Backend erreichbar?');
+        }
+      }
       if (cancelled) return;
-      if (data) setState({ plan: data.plan ?? emptyPlan(), logs: data.logs ?? [] });
-      else notify('Laden fehlgeschlagen — Backend erreichbar?');
+      // Nothing loaded: the first save fetches and merges rather than replacing the server's data.
+      const initial = snapshot ?? {
+        base: { plan: emptyPlan(), logs: [] },
+        revision: UNKNOWN_REVISION,
+        local: null,
+      };
+      let hadPending = initial.local !== null;
+      setState(initial.local ?? initial.base);
+      started = createStateSync(
+        {
+          push: async (value, revision) => toSyncResult(await saveState(value, revision)),
+          pull: async () => toSyncResult(await loadState()),
+          merge: mergeOfflineEdits,
+          store: (next) => void writeCache(userId, STATE_CACHE, next),
+          onMerged: setState,
+          onStatus: (status) => {
+            setSyncStatus(status);
+            if (status === SYNC_STATUS.pending) hadPending = true;
+            if (status === SYNC_STATUS.synced && hadPending) {
+              hadPending = false;
+              notify('Offline-Einträge gespeichert');
+            }
+          },
+          onFail: () => notify('Speichern fehlgeschlagen'),
+        },
+        initial,
+      );
+      sync.current = started;
       setReady(true);
     })();
     return () => {
       cancelled = true;
+      started?.dispose();
+      sync.current = null;
     };
-  }, [notify]);
+  }, [notify, userId]);
 
-  const updatePlan = useCallback(
-    (updater: (p: AppState['plan']) => AppState['plan']) => {
-      setState((prev) => {
-        const next = { ...prev, plan: updater(prev.plan) };
-        persist(next);
-        return next;
-      });
-    },
-    [persist],
-  );
+  useEffect(() => {
+    if (syncStatus !== SYNC_STATUS.pending) return;
+    const retry = () => sync.current?.retry();
+    const retryWhenShown = () => {
+      if (document.visibilityState === 'visible') retry();
+    };
+    const timer = window.setInterval(retry, RETRY_MS);
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retryWhenShown);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', retryWhenShown);
+    };
+  }, [syncStatus]);
 
-  const updateLogs = useCallback(
-    (updater: (l: AppState['logs']) => AppState['logs']) => {
-      setState((prev) => {
-        const next = { ...prev, logs: updater(prev.logs) };
-        persist(next);
-        return next;
-      });
-    },
-    [persist],
-  );
+  const updatePlan = useCallback((updater: (p: AppState['plan']) => AppState['plan']) => {
+    setState((prev) => {
+      const next = { ...prev, plan: updater(prev.plan) };
+      sync.current?.edit(next);
+      return next;
+    });
+  }, []);
+
+  const updateLogs = useCallback((updater: (l: AppState['logs']) => AppState['logs']) => {
+    setState((prev) => {
+      const next = { ...prev, logs: updater(prev.logs) };
+      sync.current?.edit(next);
+      return next;
+    });
+  }, []);
 
   /** Returns the new plan so the caller can select it. */
   const addDay = useCallback(
@@ -299,6 +388,7 @@ export function useTrainingState(notify: (message: string) => void, selection: S
     selectedDate,
     open,
     ready,
+    syncStatus,
     day: planOps.curDay(state.plan, dayId),
     log,
     findExercise: (id: string) => planOps.findExercise(state.plan, id),

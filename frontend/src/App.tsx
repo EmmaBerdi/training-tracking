@@ -31,6 +31,8 @@ import { usePlannedSessions } from './hooks/usePlannedSessions';
 import { useTimers } from './hooks/useTimers';
 import { useToast } from './hooks/useToast';
 import { useAuth } from './auth/useAuth';
+import { forgetUser } from './api/offlineStore';
+import { SYNC_STATUS } from './utils/stateSync';
 import type { TabItem } from './components/Tabs/Tabs';
 import type { ExerciseType, IntervalTimer, Mode, PlannedSession, Side, View } from './types';
 import {
@@ -94,12 +96,13 @@ export function App() {
     );
   }
   if (status === 'loading') return null;
-  if (status === 'anonymous') return <AuthScreen />;
+  if (status === 'anonymous' || !user) return <AuthScreen />;
 
   return (
     <TrainingApp
-      userEmail={user?.email ?? ''}
-      admin={user?.admin ?? false}
+      userId={user.id}
+      userEmail={user.email}
+      admin={user.admin}
       onLogout={logout}
       onEmailChanged={updateEmail}
     />
@@ -107,19 +110,21 @@ export function App() {
 }
 
 function TrainingApp({
+  userId,
   userEmail,
   admin,
   onLogout,
   onEmailChanged,
 }: {
+  userId: number;
   userEmail: string;
   admin: boolean;
   onLogout: (notice?: string) => void;
   onEmailChanged: (email: string) => void;
 }) {
   const toast = useToast();
-  const sessions = usePlannedSessions(toast.show);
-  const timers = useTimers(toast.show);
+  const sessions = usePlannedSessions(toast.show, userId);
+  const timers = useTimers(toast.show, userId);
   const [sheet, setSheet] = useState<SheetState>(null);
   /**
    * The timer on screen, if one is running. `sessionId` is the planned session a finished run ticks
@@ -162,6 +167,7 @@ function TrainingApp({
     mode === 'edit'
       ? { date: currentDate, dayId: editDayId }
       : { date: activeSession?.date ?? currentDate, dayId: activeSession?.dayId ?? '' },
+    userId,
   );
 
   // A brand-new account has nothing to look at, so the introduction opens by itself — once.
@@ -201,6 +207,12 @@ function TrainingApp({
     void loadReleases().then((releases) =>
       setSheet({ type: 'whatsNew', releases: recentReleases(releases, currentVersion()) }),
     );
+
+  /** Leaves nothing of the account on the device, unless edits there still wait to be sent. */
+  const signOut = (notice?: string) => {
+    if (t.syncStatus === SYNC_STATUS.synced) void forgetUser(userId);
+    onLogout(notice);
+  };
 
   if (!t.ready) return null;
 
@@ -402,7 +414,8 @@ function TrainingApp({
         onChangePassword={() => setSheet({ type: 'changePassword' })}
         onChangeEmail={() => setSheet({ type: 'changeEmail' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
-        onLogout={() => onLogout()}
+        unsynced={t.syncStatus === SYNC_STATUS.pending}
+        onLogout={() => signOut()}
       />
 
       <main>
@@ -663,7 +676,7 @@ function TrainingApp({
           {sheet.type === 'changePassword' && (
             <ChangePasswordSheet
               onChanged={() =>
-                onLogout('Passwort geändert — bitte mit dem neuen Passwort anmelden.')
+                signOut('Passwort geändert — bitte mit dem neuen Passwort anmelden.')
               }
               onClose={closeSheet}
             />

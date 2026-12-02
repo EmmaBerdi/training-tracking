@@ -22,6 +22,8 @@ interface HeaderProps {
   onChangePassword: () => void;
   onChangeEmail: () => void;
   onManageUsers?: () => void;
+  /** Edits are kept on the device because they couldn't be sent yet. */
+  unsynced: boolean;
   onLogout: () => void;
 }
 
@@ -41,6 +43,7 @@ export function Header({
   onChangePassword,
   onChangeEmail,
   onManageUsers,
+  unsynced,
   onLogout,
 }: HeaderProps) {
   return (
@@ -49,6 +52,15 @@ export function Header({
         <div className={styles.eyebrow}>Training</div>
         <div className={styles.datewrap}>
           {view === 'training' && <span className={styles.month}>{monthLabel}</span>}
+          {unsynced && (
+            <span
+              className={styles.unsynced}
+              role="status"
+              title="Auf dem Gerät gespeichert — wird gesendet, sobald wieder Verbindung besteht"
+            >
+              Offline
+            </span>
+          )}
           <UserMenu
             email={userEmail}
             onReopenIntro={onReopenIntro}

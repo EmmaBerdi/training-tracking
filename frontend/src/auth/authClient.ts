@@ -7,6 +7,7 @@ export interface AuthResult {
   email: string;
   displayName: string | null;
   admin: boolean;
+  userId: number;
 }
 
 /** The account an invitation link is for, so the person sees what they are claiming. */
@@ -42,8 +43,13 @@ export async function login(email: string, password: string): Promise<AuthResult
   return parseOrThrow(res, 'Login fehlgeschlagen — Backend erreichbar?');
 }
 
+/**
+ * Throws `AuthError` only when the server refused the token. Any other failure — no connection, the
+ * server down or busy — says nothing about the session, so the caller keeps it.
+ */
 export async function refresh(refreshToken: string): Promise<AuthResult> {
   const res = await post('/auth/refresh', { refreshToken });
+  if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status} on refresh`);
   return parseOrThrow(res, 'Sitzung abgelaufen');
 }
 

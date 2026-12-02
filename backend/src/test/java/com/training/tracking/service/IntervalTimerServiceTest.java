@@ -70,7 +70,7 @@ class IntervalTimerServiceTest {
                 null, null, null, null, null, null, timerId);
         DayDto day = new DayDto("mo", "MO", typeId, "HIIT",
                 List.of(new BlockDto("ausdauer", "Intervalle", List.of(burpees))));
-        return new StateDto(new PlanDto(List.of(), List.of(day)), List.of());
+        return new StateDto(new PlanDto(List.of(), List.of(day)), List.of(), null);
     }
 
     private Long linkedTimer() {

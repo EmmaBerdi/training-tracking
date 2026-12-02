@@ -99,7 +99,7 @@ public class AuthService {
         refreshTokenRepository.save(refreshToken);
 
         return new AuthResponse(accessToken, rawRefreshToken, jwtService.getAccessTokenTtlSeconds(),
-                user.getEmail(), user.getDisplayName(), user.isAdmin());
+                user.getEmail(), user.getDisplayName(), user.isAdmin(), user.getId());
     }
 
     private static ResponseStatusException invalidCredentials() {

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { IntervalTimer, IntervalTimerInput } from '../types';
 import { createTimer, deleteTimer, loadTimers, updateTimer } from '../api/timers';
+import { loadKept } from '../api/offlineStore';
 
 /** The user's interval timers. Each change waits for the backend, which assigns ids and checks ranges. */
-export function useTimers(notify: (message: string) => void) {
+export function useTimers(notify: (message: string) => void, userId: number) {
   const [timers, setTimers] = useState<IntervalTimer[]>([]);
 
-  // `notify` is stable, so this loads once on mount.
+  // `notify` is stable and the account doesn't change while this is mounted, so this loads once.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const data = await loadTimers();
+      const data = await loadKept(userId, 'timers', loadTimers);
       if (cancelled) return;
       if (data) setTimers(data);
       else notify('Timer konnten nicht geladen werden');
@@ -18,7 +19,7 @@ export function useTimers(notify: (message: string) => void) {
     return () => {
       cancelled = true;
     };
-  }, [notify]);
+  }, [notify, userId]);
 
   const addTimer = useCallback(
     async (input: IntervalTimerInput) => {
