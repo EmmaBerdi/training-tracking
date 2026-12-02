@@ -44,3 +44,11 @@ so set them in `deploy/.env` first.
   open a shell.
 - [ ] #58 — Once: copy a dump from the Mac back to the Pi and run `deploy/restore-check.sh` on it,
   as in [Restoring from a backup](DEPLOY-PI.md#restoring-from-a-backup), steps 1–3.
+- [ ] #64 — Under "Kalender abonnieren", make a link and subscribe to it in Proton Calendar (and
+  Google or Apple if you use them). The planned sessions appear at the right local time, timeless
+  ones as all-day events, skipped ones not at all. Proton refreshes only every few hours, so check
+  again later after planning a new session.
+- [ ] #64 — `curl -sI <the feed link>` answers `200` with `Content-Type: text/calendar` and no
+  Cloudflare challenge. If Bot Fight Mode or a WAF rule challenges `/api/calendar/`, the calendars'
+  servers can't fetch it and Proton shows no error; skip it for that path.
+- [ ] #64 — Make a new link: the old one answers `404`. Then subscribe again with the new one.
