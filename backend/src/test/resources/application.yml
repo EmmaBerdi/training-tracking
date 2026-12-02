@@ -37,6 +37,8 @@ app:
   token-cleanup:
     cron: "-"
     zone: Europe/Zurich
+  calendar-feed:
+    zone: Europe/Zurich
   images:
     max-count: 200
     max-total-size: 100MB

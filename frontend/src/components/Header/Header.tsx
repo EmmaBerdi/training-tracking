@@ -21,6 +21,7 @@ interface HeaderProps {
   onOpenWhatsNew: () => void;
   onChangePassword: () => void;
   onChangeEmail: () => void;
+  onOpenCalendarFeed: () => void;
   onManageUsers?: () => void;
   onLogout: () => void;
 }
@@ -40,6 +41,7 @@ export function Header({
   onOpenWhatsNew,
   onChangePassword,
   onChangeEmail,
+  onOpenCalendarFeed,
   onManageUsers,
   onLogout,
 }: HeaderProps) {
@@ -55,6 +57,7 @@ export function Header({
             onOpenWhatsNew={onOpenWhatsNew}
             onChangePassword={onChangePassword}
             onChangeEmail={onChangeEmail}
+            onOpenCalendarFeed={onOpenCalendarFeed}
             onManageUsers={onManageUsers}
             onLogout={onLogout}
           />
