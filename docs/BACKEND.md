@@ -54,6 +54,10 @@ The frontend calls `window.API_BASE` if it's set before the app loads, otherwise
 <script>window.API_BASE = 'https://your-backend-host/api';</script>
 ```
 
+The Pi deploy doesn't need this: nginx serves the app and the API from one origin and the build
+sets `VITE_API_BASE=/api`. Its Content-Security-Policy (`deploy/security-headers.conf`) blocks
+inline scripts, so this snippet would not run there.
+
 And add the frontend's origin to `CORS_ALLOWED_ORIGINS` on the backend. The local dev server (`npm run dev`) runs on `http://localhost:5500`, which is already in the default allowlist below.
 
 ## Schema
