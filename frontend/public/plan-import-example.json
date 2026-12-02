@@ -1,0 +1,105 @@
+{
+  "warmup": [
+    "5 min Rudergerät locker",
+    "Hüftkreisen 10× je Seite",
+    "Ausfallschritt mit Rotation 5× je Seite"
+  ],
+  "days": [
+    {
+      "short": "Tag A",
+      "title": "Unterkörper & Sprungkraft",
+      "sessionType": "Kraft",
+      "blocks": [
+        {
+          "kind": "huefte",
+          "name": "Hüfte aktivieren",
+          "ex": [
+            {
+              "name": "Glute Bridge",
+              "type": "bw",
+              "sets": 2,
+              "reps": "15",
+              "note": "oben 2 s halten"
+            }
+          ]
+        },
+        {
+          "kind": "explosiv",
+          "name": "Sprünge",
+          "ex": [
+            {
+              "name": "Countermovement-Jump",
+              "type": "cm",
+              "sets": 3,
+              "reps": "1",
+              "note": "Hände an der Hüfte, 60 s Pause, besten Wert notieren",
+              "desc": "Aus dem Stand schnell in die Hocke gehen und maximal hoch springen. Hände bleiben die ganze Zeit an der Hüfte."
+            }
+          ]
+        },
+        {
+          "kind": "kraft",
+          "name": "Hauptübungen",
+          "ex": [
+            {
+              "name": "Kniebeuge",
+              "type": "kg",
+              "sets": 4,
+              "reps": "6–8",
+              "note": "2 min Pause, RPE 8"
+            },
+            {
+              "name": "Bulgarian Split Squat",
+              "type": "kg",
+              "uni": true,
+              "setsL": 3,
+              "setsR": 3,
+              "reps": "8",
+              "note": "Kurzhanteln, 90 s Pause"
+            }
+          ]
+        },
+        {
+          "kind": "core",
+          "name": "Rumpf",
+          "ex": [
+            {
+              "name": "Plank",
+              "type": "sek",
+              "sets": 3,
+              "reps": "45"
+            },
+            {
+              "name": "Seitstütz",
+              "type": "sek",
+              "uni": true,
+              "setsL": 2,
+              "setsR": 2,
+              "reps": "30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "short": "Lauf",
+      "title": "Lockerer Dauerlauf",
+      "sessionType": "Laufen",
+      "blocks": [
+        {
+          "kind": "ausdauer",
+          "name": "Lauf",
+          "ex": [
+            {
+              "name": "Dauerlauf Zone 2",
+              "type": "min",
+              "sets": 1,
+              "reps": "40",
+              "note": "Puls unter 145"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

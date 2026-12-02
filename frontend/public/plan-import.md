@@ -6,7 +6,8 @@ together with your plan (or your goals) and ask for the JSON.
 **Importing:** in the app, open **Plan**, then **+ Plan** → **Plan aus JSON importieren**, and
 choose the file, drop it in, or paste its content. The app checks the whole file and lists every
 problem at once. If it is valid, you assign each `sessionType` to one of your activities, and the
-plans are added next to the ones you already have.
+plans are added next to the ones you already have. The same screen offers this guide and the
+complete example below as downloads.
 
 The rules are enforced by `frontend/src/state/planImport.ts`; if this document and that file ever
 disagree, the code wins.
