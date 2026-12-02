@@ -10,6 +10,7 @@ The pieces, all in `deploy/`:
 |---|---|
 | `deploy/docker-compose.pi.yml` | The four services: Postgres, backend, nginx, tunnel |
 | `deploy/nginx.pi.conf` | Serves the built frontend, proxies `/api` to the backend |
+| `deploy/security-headers.conf` | CSP and other security headers for the static files, included by `nginx.pi.conf` |
 | `deploy/.env.example` | Template for the secrets and hostname; copy to `deploy/.env` |
 | `deploy/backup.sh` | `pg_dump` (nightly and before every deploy), checked by a test restore, keeps the last 14 |
 | `deploy/restore-check.sh` | Restores a dump into a throwaway Postgres and counts its rows |
