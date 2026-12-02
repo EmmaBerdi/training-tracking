@@ -61,3 +61,10 @@ so set them in `deploy/.env` first.
   `Content-Security-Policy`, `X-Frame-Options` and `Strict-Transport-Security`.
 - [ ] #66 — On the iPhone, open the app, show an exercise photo and run the timer to its sound.
   If anything is missing, Safari's Web Inspector console names the blocked CSP directive.
+- [ ] #68 — Every device lands on the login screen once: the refresh token moved into a cookie.
+  Log in on the iPhone home-screen app, close it completely and open it again: no login screen.
+  Then switch on flight mode, close and open it again: it still opens without the login screen.
+- [ ] #68 — `REFRESH_COOKIE_SECURE` needs no entry in `deploy/.env`: it defaults to `true`, which
+  the Pi needs.
+- [ ] #68 — Log out and back in: the login screen stays after closing and reopening the app, and
+  logging in works again.
