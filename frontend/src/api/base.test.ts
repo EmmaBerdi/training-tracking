@@ -9,6 +9,7 @@ vi.mock('../auth/tokenStore', () => ({
 }));
 
 vi.mock('../auth/authClient', () => ({
+  AuthError: class extends Error {},
   refresh: vi.fn(async () => ({ accessToken: 'new-access', refreshToken: 'new-refresh' })),
 }));
 

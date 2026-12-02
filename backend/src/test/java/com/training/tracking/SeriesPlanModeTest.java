@@ -72,7 +72,7 @@ class SeriesPlanModeTest {
         gymTypeId = post("/api/session-types", new CreateSessionTypeRequest("Gym", null, null),
                 SessionTypeDto.class).getBody().id();
         put("/api/state", new StateDto(new PlanDto(List.of(),
-                List.of(day("beine", "Beine"), day("arme", "Arme"), day("push", "Push"))), List.of()));
+                List.of(day("beine", "Beine"), day("arme", "Arme"), day("push", "Push"))), List.of(), null));
     }
 
     @Test

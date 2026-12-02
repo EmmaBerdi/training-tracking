@@ -1,6 +1,8 @@
 import { createContext } from 'react';
 
 export interface AuthUser {
+  /** Keys the account's data kept on the device for working offline. */
+  id: number;
   email: string;
   displayName: string | null;
   /** Only decides whether the admin menu shows; the server checks every admin call itself. */

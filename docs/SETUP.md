@@ -1,6 +1,6 @@
 # Training — Einrichtung
 
-Persönliche Trainings-App. Läuft als PWA auf dem iPhone, ohne App Store und ohne Apple-Developer-Konto. Die App selbst installiert sich offline, braucht zum Laden und Speichern der Daten aber eine Verbindung zum Backend — siehe zuerst [`docs/BACKEND.md`](BACKEND.md).
+Persönliche Trainings-App. Läuft als PWA auf dem iPhone, ohne App Store und ohne Apple-Developer-Konto. Die Daten liegen im Backend — siehe zuerst [`docs/BACKEND.md`](BACKEND.md). Die App hält eine Kopie auf dem Gerät: Sie öffnet auch ohne Netz, und offline Eingetragenes wird gesendet, sobald wieder Verbindung besteht.
 
 Die ganze App — Datenbank, Backend und Frontend — läuft auf einem Raspberry Pi und ist über deine eigene Subdomain per HTTPS erreichbar. Wie du den Pi einrichtest, steht in [`docs/DEPLOY-PI.md`](DEPLOY-PI.md). Danach baut sich der Pi bei jedem neuen Release selbst neu — du musst nichts lokal bauen oder hochladen.
 

@@ -1,6 +1,6 @@
 # Backend + Database
 
-The frontend (`index.html`/`app.js`) is now a thin client: it reads and writes the whole app state — plan and logged workouts — through one REST API, `GET`/`PUT /api/state`, backed by Postgres. Postgres is the only source of truth; there's no local/offline copy of the data anymore.
+The frontend (`index.html`/`app.js`) is now a thin client: it reads and writes the whole app state — plan and logged workouts — through one REST API, `GET`/`PUT /api/state`, backed by Postgres. Postgres is the source of truth. The app keeps a copy per account in the browser's IndexedDB, so it opens and logs without a connection, and sends what was logged offline once it has one again — see [Saving and offline edits](#saving-and-offline-edits).
 
 ## Quick start (Docker)
 
@@ -74,6 +74,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/008-step-target.sql` | Optional target value per progression step (`exercise_step.target`) |
 | `db/changelog/changes/014-email-change-request.sql` | Hashed one-time codes confirming a new email address — see [Email address](#email-address) |
 | `db/changelog/changes/015-calendar-feed.sql` | Hashed token of each account's calendar feed link — see [Calendar feed](#calendar-feed) |
+| `db/changelog/changes/016-user-state-revision.sql` | Save counter per user (`user.state_revision`) — see [Saving and offline edits](#saving-and-offline-edits) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -126,6 +127,15 @@ If you'd rather be explicit, `./mvnw liquibase:changelogSync` does the same mark
 starting the application.
 
 Every `PUT /api/state` call replaces the entire contents of these tables in one transaction (the app always saves the whole state at once, so there's no partial-update path to reconcile). Deleting an exercise from the plan also deletes its historical logged values, since they no longer have anything valid to reference.
+
+### Saving and offline edits
+
+| Call | Answer |
+|---|---|
+| `GET /api/state` | `200 {plan, logs, revision}` |
+| `PUT /api/state {plan, logs, revision}` | `200 {revision}`, the revision the next save is based on; `409` when `revision` is behind the stored one |
+
+`revision` counts the user's saves (`user.state_revision`). A save names the revision it was read at, and a device that was offline while another one saved gets `409` instead of overwriting that save. The app then reads the newer state, puts its own edits on top — per workout (date and plan) and per plan, its own version where it changed one — and saves again. A save without `revision` skips the check, for an installed app still running code from before it. Saves of one user run one after another, since each locks the user's row first.
 
 Each plan in the payload names its `sessionTypeId`. A type that is neither a seeded global nor one of the caller's own is rejected with `404`, the same answer the planned-session endpoints give, and `DELETE /api/session-types/{id}` answers `409` while a plan still belongs to the type.
 

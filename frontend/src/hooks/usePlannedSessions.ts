@@ -19,9 +19,10 @@ import {
 } from '../api/plannedSessions';
 import { loadSessionTypes, createSessionType, deleteSessionType } from '../api/sessionTypes';
 import { createRecurringRule, loadRecurringRule, updateRecurringRule } from '../api/recurringRules';
+import { loadKept } from '../api/offlineStore';
 import { monthRange } from '../utils/date';
 
-export function usePlannedSessions(notify: (message: string) => void) {
+export function usePlannedSessions(notify: (message: string) => void, userId: number) {
   const [sessions, setSessions] = useState<PlannedSession[]>([]);
   const [types, setTypes] = useState<SessionType[]>([]);
   const [range, setRange] = useState(() => monthRange(new Date()));
@@ -29,11 +30,11 @@ export function usePlannedSessions(notify: (message: string) => void) {
   /** Bumped to refetch the visible range after a change that touched a whole series. */
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // `notify` is stable, so this loads once on mount.
+  // `notify` is stable and the account doesn't change while this is mounted, so this loads once.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const data = await loadSessionTypes();
+      const data = await loadKept(userId, 'sessionTypes', loadSessionTypes);
       if (cancelled) return;
       if (data) setTypes(data);
       else notify('Kategorien konnten nicht geladen werden');
@@ -41,20 +42,22 @@ export function usePlannedSessions(notify: (message: string) => void) {
     return () => {
       cancelled = true;
     };
-  }, [notify]);
+  }, [notify, userId]);
 
   // Reloaded whenever the visible range changes, or a series edit invalidated it.
   const latestFetch = useRef(0);
   useEffect(() => {
     const token = ++latestFetch.current;
     (async () => {
-      const data = await loadPlannedSessions(range.from, range.to);
+      const data = await loadKept(userId, `sessions/${range.from}/${range.to}`, () =>
+        loadPlannedSessions(range.from, range.to),
+      );
       if (token !== latestFetch.current) return;
       if (data) setSessions(data);
       else notify('Termine konnten nicht geladen werden');
       setReady(true);
     })();
-  }, [range.from, range.to, reloadNonce, notify]);
+  }, [range.from, range.to, reloadNonce, notify, userId]);
 
   const setVisibleRange = useCallback((from: string, to: string) => {
     setRange((prev) => (prev.from === from && prev.to === to ? prev : { from, to }));

@@ -47,6 +47,10 @@ public class User {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /** Bumped by every save of the plan and logs; see StateService#saveState. */
+    @Column(name = "state_revision", nullable = false)
+    private long stateRevision;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -72,4 +76,7 @@ public class User {
 
     public Instant getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
+
+    public long getStateRevision() { return stateRevision; }
+    public void setStateRevision(long stateRevision) { this.stateRevision = stateRevision; }
 }

@@ -83,7 +83,7 @@ class StateServiceTest {
     }
 
     private static StateDto state(List<DayDto> days, List<SessionDto> logs) {
-        return new StateDto(new PlanDto(List.of("Hüfte kreisen"), days), logs);
+        return new StateDto(new PlanDto(List.of("Hüfte kreisen"), days), logs, null);
     }
 
     @Test
@@ -118,6 +118,47 @@ class StateServiceTest {
         assertThat(loaded.plan().days()).isEmpty();
         assertThat(loaded.plan().warmup()).isEmpty();
         assertThat(loaded.logs()).isEmpty();
+        assertThat(loaded.revision()).isZero();
+    }
+
+    @Test
+    void everySaveBumpsTheRevision() {
+        long first = stateService.saveState(userId, based(state(List.of(), List.of()), 0)).revision();
+        long second = stateService.saveState(userId, based(state(List.of(), List.of()), first)).revision();
+
+        assertThat(first).isEqualTo(1);
+        assertThat(second).isEqualTo(2);
+        assertThat(stateService.getState(userId).revision()).isEqualTo(2);
+    }
+
+    /** A device that was offline still holds the revision it loaded; its save must not win. */
+    @Test
+    void aSaveBasedOnAnOlderRevisionIsRefusedAndChangesNothing() {
+        stateService.saveState(userId, based(state(List.of(day("mo")), List.of()), 0));
+
+        assertThatThrownBy(() -> stateService.saveState(userId,
+                based(state(List.of(day("di")), List.of()), 0)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+        StateDto loaded = stateService.getState(userId);
+        assertThat(loaded.plan().days()).extracting(DayDto::id).containsExactly("mo");
+        assertThat(loaded.revision()).isEqualTo(1);
+    }
+
+    /** An installed PWA can run code from before revisions until its next reload. */
+    @Test
+    void aSaveWithoutARevisionIsStillAcceptedAndCounted() {
+        stateService.saveState(userId, based(state(List.of(), List.of()), 0));
+
+        long revision = stateService.saveState(userId, state(List.of(day("mo")), List.of())).revision();
+
+        assertThat(revision).isEqualTo(2);
+        assertThat(stateService.getState(userId).plan().days()).extracting(DayDto::id).containsExactly("mo");
+    }
+
+    private static StateDto based(StateDto state, long revision) {
+        return new StateDto(state.plan(), state.logs(), revision);
     }
 
     /**

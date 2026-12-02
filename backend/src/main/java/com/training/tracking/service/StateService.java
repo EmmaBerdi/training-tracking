@@ -11,6 +11,7 @@ import com.training.tracking.domain.SessionValue;
 import com.training.tracking.domain.SessionValueId;
 import com.training.tracking.domain.SessionWarmup;
 import com.training.tracking.domain.SessionWarmupId;
+import com.training.tracking.domain.User;
 import com.training.tracking.domain.WarmupItem;
 import com.training.tracking.dto.BlockDto;
 import com.training.tracking.dto.DayDto;
@@ -20,6 +21,7 @@ import com.training.tracking.dto.PlanDto;
 import com.training.tracking.dto.RatingDto;
 import com.training.tracking.dto.SessionDto;
 import com.training.tracking.dto.StateDto;
+import com.training.tracking.dto.StateRevisionDto;
 import com.training.tracking.repository.BlockRepository;
 import com.training.tracking.repository.DayRepository;
 import com.training.tracking.repository.ExerciseRepository;
@@ -27,9 +29,11 @@ import com.training.tracking.repository.SessionRatingRepository;
 import com.training.tracking.repository.SessionRepository;
 import com.training.tracking.repository.SessionValueRepository;
 import com.training.tracking.repository.SessionWarmupRepository;
+import com.training.tracking.repository.UserRepository;
 import com.training.tracking.repository.WarmupItemRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -54,6 +58,9 @@ import java.util.stream.Stream;
  *
  * <p>Logs reference their plan by {@code day_key} rather than a FK, so the history survives both
  * the wipe-and-reinsert and the plan itself being deleted.
+ *
+ * <p>Each save bumps the user's {@code state_revision}. A save based on an older revision is
+ * refused with 409: the client then reads the newer state and merges its own edits into it.
  */
 @Service
 public class StateService {
@@ -77,6 +84,7 @@ public class StateService {
     private final ExerciseImageService exerciseImageService;
     private final IntervalTimerService intervalTimerService;
     private final ScheduleRefs scheduleRefs;
+    private final UserRepository userRepository;
 
     public StateService(DayRepository dayRepository,
                          BlockRepository blockRepository,
@@ -88,7 +96,8 @@ public class StateService {
                          SessionRatingRepository sessionRatingRepository,
                          ExerciseImageService exerciseImageService,
                          IntervalTimerService intervalTimerService,
-                         ScheduleRefs scheduleRefs) {
+                         ScheduleRefs scheduleRefs,
+                         UserRepository userRepository) {
         this.dayRepository = dayRepository;
         this.blockRepository = blockRepository;
         this.exerciseRepository = exerciseRepository;
@@ -100,10 +109,18 @@ public class StateService {
         this.exerciseImageService = exerciseImageService;
         this.intervalTimerService = intervalTimerService;
         this.scheduleRefs = scheduleRefs;
+        this.userRepository = userRepository;
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Repeatable read, so the revision and the rows come from one snapshot: a save committing
+     * between the reads must not pair the new revision with the old rows.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public StateDto getState(Long userId) {
+        long revision = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED))
+                .getStateRevision();
         List<String> warmup = warmupItemRepository.findAllByUserIdOrderByPosition(userId).stream()
                 .map(WarmupItem::getText)
                 .toList();
@@ -130,7 +147,7 @@ public class StateService {
                         blocksByDay.getOrDefault(d.getId(), List.of())))
                 .toList();
 
-        return new StateDto(new PlanDto(warmup, dayDtos), buildLogs(userId, clientIdByExerciseId));
+        return new StateDto(new PlanDto(warmup, dayDtos), buildLogs(userId, clientIdByExerciseId), revision);
     }
 
     private List<SessionDto> buildLogs(Long userId, Map<Long, String> clientIdByExerciseId) {
@@ -218,7 +235,13 @@ public class StateService {
     }
 
     @Transactional
-    public void saveState(Long userId, StateDto state) {
+    public StateRevisionDto saveState(Long userId, StateDto state) {
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (state.revision() != null && state.revision() != user.getStateRevision()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "state changed since revision "
+                    + state.revision());
+        }
         PlanDto plan = state.plan() == null ? new PlanDto(List.of(), List.of()) : state.plan();
         List<DayDto> dayDtos = plan.days() == null ? List.of() : plan.days();
         List<SessionDto> logDtos = state.logs() == null ? List.of() : state.logs();
@@ -254,6 +277,9 @@ public class StateService {
 
         // After the exercises are back in place, so the surviving references are visible to the sweep.
         exerciseImageService.collectOrphans(userId);
+
+        user.setStateRevision(user.getStateRevision() + 1);
+        return new StateRevisionDto(user.getStateRevision());
     }
 
     /** Every image the submitted plan points at, in one pass, so ownership costs a single query. */

@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import * as authClient from './authClient';
 import { AuthContext, type AuthStatus, type AuthUser } from './authContext';
-import { getRefreshToken, setTokens, clearTokens, registerOnExpired } from './tokenStore';
+import {
+  getRefreshToken,
+  setTokens,
+  clearTokens,
+  registerOnExpired,
+  getStoredUser,
+  setStoredUser,
+} from './tokenStore';
 
 function toUser(result: authClient.AuthResult): AuthUser {
-  return { email: result.email, displayName: result.displayName, admin: result.admin };
+  return {
+    id: result.userId,
+    email: result.email,
+    displayName: result.displayName,
+    admin: result.admin,
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -28,10 +40,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .refresh(storedRefreshToken)
       .then((result) => {
         setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
-        setUser(toUser(result));
+        const signedIn = toUser(result);
+        setStoredUser(signedIn);
+        setUser(signedIn);
         setStatus('authenticated');
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        // No answer at all — no signal in the gym: open with the account from last time and keep
+        // the refresh token, which the first request that gets through will use.
+        const stored = getStoredUser();
+        if (!(err instanceof authClient.AuthError) && stored) {
+          setUser(stored);
+          setStatus('authenticated');
+          return;
+        }
         clearTokens();
         setStatus('anonymous');
       });
@@ -39,7 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const start = useCallback((result: authClient.AuthResult) => {
     setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
-    setUser(toUser(result));
+    const signedIn = toUser(result);
+    setStoredUser(signedIn);
+    setUser(signedIn);
     setNotice(null);
     setStatus('authenticated');
   }, []);
@@ -72,7 +96,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const updateEmail = useCallback((email: string) => {
-    setUser((current) => (current ? { ...current, email } : current));
+    setUser((current) => {
+      if (!current) return current;
+      const updated = { ...current, email };
+      setStoredUser(updated);
+      return updated;
+    });
   }, []);
 
   return (
