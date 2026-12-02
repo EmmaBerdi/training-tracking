@@ -12,6 +12,7 @@ import { PlanSheet } from './components/PlanSheet/PlanSheet';
 import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { ChangePasswordSheet } from './components/ChangePasswordSheet/ChangePasswordSheet';
 import { ChangeEmailSheet } from './components/ChangeEmailSheet/ChangeEmailSheet';
+import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
 import { EmptyTraining } from './components/EmptyTraining/EmptyTraining';
@@ -413,6 +414,7 @@ function TrainingApp({
         onOpenWhatsNew={openWhatsNew}
         onChangePassword={() => setSheet({ type: 'changePassword' })}
         onChangeEmail={() => setSheet({ type: 'changeEmail' })}
+        onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
         onLogout={() => signOut()}
@@ -689,6 +691,8 @@ function TrainingApp({
               onClose={closeSheet}
             />
           )}
+
+          {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}
 
           {sheet.type === 'adminUsers' && (
             <AdminUsersSheet currentEmail={userEmail} onError={toast.show} onClose={closeSheet} />

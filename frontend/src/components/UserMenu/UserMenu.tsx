@@ -8,6 +8,7 @@ interface UserMenuProps {
   onOpenWhatsNew: () => void;
   onChangePassword: () => void;
   onChangeEmail: () => void;
+  onOpenCalendarFeed: () => void;
   /** Only given to admins; without it the entry doesn't show. */
   onManageUsers?: () => void;
   onLogout: () => void;
@@ -19,6 +20,7 @@ export function UserMenu({
   onOpenWhatsNew,
   onChangePassword,
   onChangeEmail,
+  onOpenCalendarFeed,
   onManageUsers,
   onLogout,
 }: UserMenuProps) {
@@ -97,6 +99,14 @@ export function UserMenu({
             onClick={run(onChangeEmail)}
           >
             E-Mail-Adresse ändern
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
+            onClick={run(onOpenCalendarFeed)}
+          >
+            Kalender abonnieren
           </button>
           {onManageUsers && (
             <button

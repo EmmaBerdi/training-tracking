@@ -8,6 +8,8 @@ import {
   toDays,
   type ImportedPlan,
 } from './planImport';
+import guideFile from '../../public/plan-import.md?raw';
+import exampleFile from '../../public/plan-import-example.json?raw';
 
 const VALID = {
   warmup: ['Hip circles 10x', 'Cat-cow'],
@@ -136,5 +138,16 @@ describe('mergeImport', () => {
   it('only adds warmup items that are not on the list yet', () => {
     const plan = mergeImport(existing, [], parsed().warmup);
     expect(plan.warmup).toEqual(['cat-cow', 'Seilspringen', 'Hip circles 10x']);
+  });
+});
+
+describe('downloadable import files', () => {
+  it('ship an example that imports cleanly', () => {
+    expect(parsePlanImport(exampleFile)).toMatchObject({ ok: true });
+  });
+
+  it('keep the example file identical to the one in the guide', () => {
+    const inGuide = guideFile.match(/```json\n([\s\S]*?)\n```/)?.[1];
+    expect(inGuide && JSON.parse(inGuide)).toEqual(JSON.parse(exampleFile));
   });
 });

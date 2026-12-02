@@ -21,6 +21,7 @@ interface HeaderProps {
   onOpenWhatsNew: () => void;
   onChangePassword: () => void;
   onChangeEmail: () => void;
+  onOpenCalendarFeed: () => void;
   onManageUsers?: () => void;
   /** Edits are kept on the device because they couldn't be sent yet. */
   unsynced: boolean;
@@ -42,6 +43,7 @@ export function Header({
   onOpenWhatsNew,
   onChangePassword,
   onChangeEmail,
+  onOpenCalendarFeed,
   onManageUsers,
   unsynced,
   onLogout,
@@ -67,6 +69,7 @@ export function Header({
             onOpenWhatsNew={onOpenWhatsNew}
             onChangePassword={onChangePassword}
             onChangeEmail={onChangeEmail}
+            onOpenCalendarFeed={onOpenCalendarFeed}
             onManageUsers={onManageUsers}
             onLogout={onLogout}
           />

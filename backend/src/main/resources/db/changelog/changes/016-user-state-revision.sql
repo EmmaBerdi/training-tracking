@@ -4,7 +4,7 @@
 -- and PUT /api/state refuses one that is behind, so a device that was offline for a while can't
 -- overwrite what another device saved in the meantime.
 
---changeset emmaberdi:015-user-state-revision splitStatements:true endDelimiter:; dbms:postgresql
+--changeset emmaberdi:016-user-state-revision splitStatements:true endDelimiter:; dbms:postgresql
 --comment Save counter of each user's plan and logs, for rejecting saves based on an old state.
 --preconditions onFail:MARK_RAN onError:HALT
 --precondition-sql-check expectedResult:0 SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'user' AND column_name = 'state_revision'

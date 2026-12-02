@@ -1,16 +1,20 @@
 package com.training.tracking.web;
 
+import com.training.tracking.dto.CalendarFeedDto;
 import com.training.tracking.dto.auth.ChangeEmailRequest;
 import com.training.tracking.dto.auth.ChangeEmailResponse;
 import com.training.tracking.dto.auth.ChangePasswordRequest;
 import com.training.tracking.dto.auth.ConfirmEmailChangeRequest;
 import com.training.tracking.security.UserPrincipal;
 import com.training.tracking.service.AuthService;
+import com.training.tracking.service.CalendarFeedService;
 import com.training.tracking.service.EmailChangeService;
 import com.training.tracking.service.PasswordService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,13 +31,16 @@ public class AccountController {
     private final PasswordService passwordService;
     private final AuthService authService;
     private final EmailChangeService emailChangeService;
+    private final CalendarFeedService calendarFeedService;
 
     public AccountController(PasswordService passwordService,
                              AuthService authService,
-                             EmailChangeService emailChangeService) {
+                             EmailChangeService emailChangeService,
+                             CalendarFeedService calendarFeedService) {
         this.passwordService = passwordService;
         this.authService = authService;
         this.emailChangeService = emailChangeService;
+        this.calendarFeedService = calendarFeedService;
     }
 
     @PostMapping("/password")
@@ -60,5 +67,24 @@ public class AccountController {
     public ChangeEmailResponse confirmEmailChange(@AuthenticationPrincipal UserPrincipal principal,
                                                   @Valid @RequestBody ConfirmEmailChangeRequest request) {
         return emailChangeService.confirmChange(principal.id(), request.code());
+    }
+
+    /** 200 without the link, which can't be shown again; 204 when the account has no feed. */
+    @GetMapping("/calendar-feed")
+    public ResponseEntity<CalendarFeedDto> calendarFeed(@AuthenticationPrincipal UserPrincipal principal) {
+        return calendarFeedService.find(principal.id())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/calendar-feed")
+    public CalendarFeedDto createCalendarFeed(@AuthenticationPrincipal UserPrincipal principal) {
+        return calendarFeedService.create(principal.id());
+    }
+
+    @DeleteMapping("/calendar-feed")
+    public ResponseEntity<Void> revokeCalendarFeed(@AuthenticationPrincipal UserPrincipal principal) {
+        calendarFeedService.revoke(principal.id());
+        return ResponseEntity.noContent().build();
     }
 }
