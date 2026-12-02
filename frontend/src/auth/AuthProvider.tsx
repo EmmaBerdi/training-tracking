@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import * as authClient from './authClient';
 import { AuthContext, type AuthStatus, type AuthUser } from './authContext';
 import {
-  getRefreshToken,
-  setTokens,
+  setAccessToken,
   clearTokens,
   registerOnExpired,
   getStoredUser,
@@ -21,7 +20,7 @@ function toUser(result: authClient.AuthResult): AuthUser {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(() =>
-    getRefreshToken() ? 'loading' : 'anonymous',
+    getStoredUser() ? 'loading' : 'anonymous',
   );
   const [user, setUser] = useState<AuthUser | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -34,20 +33,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => registerOnExpired(signOut), [signOut]);
 
   useEffect(() => {
-    const storedRefreshToken = getRefreshToken();
-    if (!storedRefreshToken) return;
+    if (!getStoredUser()) return;
     authClient
-      .refresh(storedRefreshToken)
+      .refresh()
       .then((result) => {
-        setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+        setAccessToken(result.accessToken);
         const signedIn = toUser(result);
         setStoredUser(signedIn);
         setUser(signedIn);
         setStatus('authenticated');
       })
       .catch((err: unknown) => {
-        // No answer at all — no signal in the gym: open with the account from last time and keep
-        // the refresh token, which the first request that gets through will use.
+        // No answer at all — no signal in the gym: open with the account from last time; the
+        // first request that gets through refreshes with the cookie.
         const stored = getStoredUser();
         if (!(err instanceof authClient.AuthError) && stored) {
           setUser(stored);
@@ -60,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const start = useCallback((result: authClient.AuthResult) => {
-    setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+    setAccessToken(result.accessToken);
     const signedIn = toUser(result);
     setStoredUser(signedIn);
     setUser(signedIn);
@@ -74,23 +72,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const acceptInvitation = useCallback(
-    async (token: string, password: string, displayName?: string) => {
-      const result = await authClient.acceptInvitation(token, password, displayName);
-      // Only once the new account is in, so a failed attempt leaves the old session untouched.
-      const previous = getRefreshToken();
-      start(result);
-      if (previous) void authClient.logout(previous);
-    },
+    // The server ends a session this device was still signed in with, once the new one is in.
+    async (token: string, password: string, displayName?: string) =>
+      start(await authClient.acceptInvitation(token, password, displayName)),
     [start],
   );
 
   const logout = useCallback(
     (nextNotice?: string) => {
-      const rt = getRefreshToken();
       clearTokens();
       signOut();
       setNotice(nextNotice ?? null);
-      if (rt) void authClient.logout(rt);
+      void authClient.logout();
     },
     [signOut],
   );

@@ -5,7 +5,6 @@ import com.training.tracking.dto.auth.ChangeEmailRequest;
 import com.training.tracking.dto.auth.ChangeEmailResponse;
 import com.training.tracking.dto.auth.ConfirmEmailChangeRequest;
 import com.training.tracking.dto.auth.LoginRequest;
-import com.training.tracking.dto.auth.RefreshRequest;
 import com.training.tracking.repository.EmailChangeRequestRepository;
 import com.training.tracking.repository.UserRepository;
 import jakarta.mail.Message;
@@ -72,7 +71,7 @@ class EmailChangeFlowTest {
     // A raw map, not the request record, so the server is the one normalising the new address.
     @Test
     void changeMovesTheAccountTellsTheOldAddressAndKeepsTheSession() throws MessagingException {
-        AuthResponse session = createAccount("move-old@example.com", "password");
+        TestAccounts.Session session = createAccount("move-old@example.com", "password");
 
         ResponseEntity<String> requestRes = post(session, "/api/account/email/request",
                 Map.of("newEmail", " Move-New@Example.com", "currentPassword", "password"), String.class);
@@ -98,15 +97,15 @@ class EmailChangeFlowTest {
                 Map.of("email", "MOVE-NEW@example.com ", "password", "password"), String.class);
         assertEquals(HttpStatus.OK, loginRes.getStatusCode());
 
-        ResponseEntity<AuthResponse> refreshRes = restTemplate.postForEntity(
-                "/api/auth/refresh", new RefreshRequest(session.refreshToken()), AuthResponse.class);
+        ResponseEntity<AuthResponse> refreshRes =
+                TestAccounts.refresh(restTemplate, session.refreshToken(), AuthResponse.class);
         assertEquals(HttpStatus.OK, refreshRes.getStatusCode());
         assertEquals("move-new@example.com", refreshRes.getBody().email());
     }
 
     @Test
     void requestNeedsTokenAndCurrentPassword() {
-        AuthResponse session = createAccount("needs-password@example.com", "password");
+        TestAccounts.Session session = createAccount("needs-password@example.com", "password");
 
         ResponseEntity<String> noAuthRes = restTemplate.postForEntity("/api/account/email/request",
                 new ChangeEmailRequest("other@example.com", "password"), String.class);
@@ -122,7 +121,7 @@ class EmailChangeFlowTest {
 
     @Test
     void addressOfAnyAccountIsRefused() {
-        AuthResponse session = createAccount("taken-mine@example.com", "password");
+        TestAccounts.Session session = createAccount("taken-mine@example.com", "password");
         createAccount("taken-other@example.com", "password");
 
         assertEquals(HttpStatus.CONFLICT,
@@ -133,7 +132,7 @@ class EmailChangeFlowTest {
 
     @Test
     void addressTakenBeforeTheConfirmIsRefused() {
-        AuthResponse session = createAccount("race-mine@example.com", "password");
+        TestAccounts.Session session = createAccount("race-mine@example.com", "password");
         request(session, "race-new@example.com", "password");
         String code = codeIn(lastMail(1));
 
@@ -146,7 +145,7 @@ class EmailChangeFlowTest {
 
     @Test
     void codeLocksAfterTooManyWrongGuesses() {
-        AuthResponse session = createAccount("guess-old@example.com", "password");
+        TestAccounts.Session session = createAccount("guess-old@example.com", "password");
         request(session, "guess-new@example.com", "password");
         String code = codeIn(lastMail(1));
 
@@ -159,7 +158,7 @@ class EmailChangeFlowTest {
 
     @Test
     void expiredCodeIsRejected() {
-        AuthResponse session = createAccount("expired-old@example.com", "password");
+        TestAccounts.Session session = createAccount("expired-old@example.com", "password");
         request(session, "expired-new@example.com", "password");
         String code = codeIn(lastMail(1));
 
@@ -174,7 +173,7 @@ class EmailChangeFlowTest {
 
     @Test
     void newerRequestRetiresTheEarlierOne() {
-        AuthResponse session = createAccount("newer-old@example.com", "password");
+        TestAccounts.Session session = createAccount("newer-old@example.com", "password");
         request(session, "newer-first@example.com", "password");
         String first = codeIn(lastMail(1));
         request(session, "newer-second@example.com", "password");
@@ -192,7 +191,7 @@ class EmailChangeFlowTest {
 
     @Test
     void requestsAreLimitedPerHour() {
-        AuthResponse session = createAccount("limit-old@example.com", "password");
+        TestAccounts.Session session = createAccount("limit-old@example.com", "password");
 
         for (int i = 0; i < 3; i++) {
             assertEquals(HttpStatus.ACCEPTED, request(session, "limit-new@example.com", "password").getStatusCode());
@@ -202,7 +201,7 @@ class EmailChangeFlowTest {
         verify(mailSender, after(500).times(3)).send(any(MimeMessage.class));
     }
 
-    private AuthResponse createAccount(String email, String password) {
+    private TestAccounts.Session createAccount(String email, String password) {
         TestAccounts.create(userRepository, passwordEncoder, email, password);
         return TestAccounts.login(restTemplate, email, password);
     }
@@ -211,16 +210,16 @@ class EmailChangeFlowTest {
         return restTemplate.postForEntity("/api/auth/login", new LoginRequest(email, password), String.class);
     }
 
-    private ResponseEntity<String> request(AuthResponse session, String newEmail, String currentPassword) {
+    private ResponseEntity<String> request(TestAccounts.Session session, String newEmail, String currentPassword) {
         return post(session, "/api/account/email/request",
                 Map.of("newEmail", newEmail, "currentPassword", currentPassword), String.class);
     }
 
-    private <T> ResponseEntity<T> confirm(AuthResponse session, String code, Class<T> type) {
+    private <T> ResponseEntity<T> confirm(TestAccounts.Session session, String code, Class<T> type) {
         return post(session, "/api/account/email/confirm", new ConfirmEmailChangeRequest(code), type);
     }
 
-    private <T> ResponseEntity<T> post(AuthResponse session, String path, Object body, Class<T> type) {
+    private <T> ResponseEntity<T> post(TestAccounts.Session session, String path, Object body, Class<T> type) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(session.accessToken());
         return restTemplate.postForEntity(path, new HttpEntity<>(body, headers), type);

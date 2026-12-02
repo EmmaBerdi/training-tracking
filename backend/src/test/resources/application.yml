@@ -18,6 +18,8 @@ app:
     secret: test-secret-test-secret-test-secret-test-secret
     access-token-ttl: PT15M
     refresh-token-ttl: P30D
+  auth:
+    refresh-cookie-secure: true
   cors:
     allowed-origins: http://localhost:5500
   public-url: http://localhost:5500

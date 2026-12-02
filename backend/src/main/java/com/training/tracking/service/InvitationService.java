@@ -3,7 +3,6 @@ package com.training.tracking.service;
 import com.training.tracking.domain.Invitation;
 import com.training.tracking.domain.User;
 import com.training.tracking.dto.auth.AcceptInvitationRequest;
-import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.dto.auth.InvitationDto;
 import com.training.tracking.repository.InvitationRepository;
 import com.training.tracking.repository.UserRepository;
@@ -107,7 +106,7 @@ public class InvitationService {
     }
 
     @Transactional
-    public AuthResponse accept(AcceptInvitationRequest request) {
+    public AuthSession accept(AcceptInvitationRequest request) {
         OpenInvitation open = findOpen(request.token());
         Instant now = Instant.now();
         open.invitation().setUsedAt(now);

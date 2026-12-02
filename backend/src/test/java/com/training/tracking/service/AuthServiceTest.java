@@ -1,7 +1,6 @@
 package com.training.tracking.service;
 
 import com.training.tracking.domain.User;
-import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
@@ -76,9 +75,9 @@ class AuthServiceTest {
         when(userRepository.findByNormalizedEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "real-hash")).thenReturn(true);
 
-        AuthResponse response = service.login(new LoginRequest("user@example.com", "secret"));
+        AuthSession session = service.login(new LoginRequest("user@example.com", "secret"));
 
-        assertThat(response.email()).isEqualTo("user@example.com");
+        assertThat(session.response().email()).isEqualTo("user@example.com");
         assertThat(user.getLastLoginAt()).isNotNull();
     }
 
