@@ -71,6 +71,14 @@
   font-size: 14px;
   color: var(--mute);
 
+  // Touch browsers keep :hover on the last tapped element, so only pointers that can hover get it.
+  @media (hover: hover) {
+    &:hover {
+      background: var(--panel2);
+      color: var(--ink);
+    }
+  }
+
   &:active {
     background: var(--panel2);
     color: var(--ink);
