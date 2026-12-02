@@ -87,8 +87,9 @@ it whenever one changes.
 - Short beep at 3-2-1, long high beep when work starts, lower beep when rest starts, three-tone
   finish.
 - Scheduled on `AudioContext.currentTime` for exact timing; context created/resumed on the Start
-  tap (iOS requirement); `navigator.audioSession.type = 'playback'` where supported so the iOS mute
-  switch doesn't silence it.
+  tap (iOS requirement); `navigator.audioSession.type = 'ambient'` where supported, so music from
+  another app keeps playing under the beeps. With `'playback'` iOS paused that music for the whole
+  run. The cost is that the mute switch silences the beeps.
 - Sound on/off kept per device in `localStorage`.
 
 ## Order of work

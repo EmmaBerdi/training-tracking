@@ -33,11 +33,13 @@ let context: AudioContext | null = null;
 
 /**
  * Creates or wakes the audio context. Must run inside a tap: iOS keeps audio silent until a user
- * gesture has started it. 'playback' tells Safari this is media, which the mute switch leaves alone.
+ * gesture has started it. 'ambient' lets the beeps mix with music from other apps: 'playback' would
+ * pause that music for the whole run. The cost is that the mute switch silences the beeps. Ducking
+ * the music only during a beep isn't reliable from a page, because the context holds the session.
  */
 export function unlockAudio(): AudioContext | null {
   const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = 'playback';
+  if (session) session.type = 'ambient';
   try {
     context ??= new AudioContext();
   } catch (err) {
