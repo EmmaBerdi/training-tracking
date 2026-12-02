@@ -57,3 +57,7 @@ so set them in `deploy/.env` first.
   opens without the login screen and the set is still there. Switch flight mode off: within half a
   minute the toast "Offline-Einträge gespeichert" appears, and the set is there on another device.
 - [ ] #65 — The backend log of the deploy shows changeset `016-user-state-revision` ran.
+- [ ] #66 — `curl -sI https://<APP_HOSTNAME>/`, `…/sw.js` and one `…/assets/…` file each show
+  `Content-Security-Policy`, `X-Frame-Options` and `Strict-Transport-Security`.
+- [ ] #66 — On the iPhone, open the app, show an exercise photo and run the timer to its sound.
+  If anything is missing, Safari's Web Inspector console names the blocked CSP directive.
