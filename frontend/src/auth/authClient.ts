@@ -1,8 +1,8 @@
 import { apiBase } from '../api/base';
 
+/** The refresh token isn't in here: the server sets it as an HttpOnly cookie. */
 export interface AuthResult {
   accessToken: string;
-  refreshToken: string;
   expiresIn: number;
   email: string;
   displayName: string | null;
@@ -20,11 +20,13 @@ export class AuthError extends Error {}
 
 const TOO_MANY_ATTEMPTS = 'Zu viele Versuche — bitte später erneut versuchen.';
 
-async function post(path: string, body: unknown): Promise<Response> {
+async function post(path: string, body?: unknown): Promise<Response> {
   return fetch(`${apiBase()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    // Stores and sends the refresh cookie also when the API is on another origin (the dev server).
+    credentials: 'include',
   });
 }
 
@@ -47,14 +49,14 @@ export async function login(email: string, password: string): Promise<AuthResult
  * Throws `AuthError` only when the server refused the token. Any other failure — no connection, the
  * server down or busy — says nothing about the session, so the caller keeps it.
  */
-export async function refresh(refreshToken: string): Promise<AuthResult> {
-  const res = await post('/auth/refresh', { refreshToken });
+export async function refresh(): Promise<AuthResult> {
+  const res = await post('/auth/refresh');
   if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status} on refresh`);
   return parseOrThrow(res, 'Sitzung abgelaufen');
 }
 
-export async function logout(refreshToken: string): Promise<void> {
-  await post('/auth/logout', { refreshToken }).catch(() => undefined);
+export async function logout(): Promise<void> {
+  await post('/auth/logout').catch(() => undefined);
 }
 
 /** Answers the same whether or not the address has an account; the server only mails real ones. */

@@ -38,7 +38,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
+    public AuthSession login(LoginRequest request) {
         // The same answer, after the same single bcrypt check, for an unknown address, an invited
         // account (no hash yet), a deactivated one and a wrong password, so neither the response
         // nor its timing reveals whether or in which state the account exists.
@@ -54,8 +54,12 @@ public class AuthService {
         return issueTokens(user);
     }
 
+    /** {@code rawRefreshToken} is null when the request came without the cookie. */
     @Transactional
-    public AuthResponse refresh(String rawRefreshToken) {
+    public AuthSession refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null) {
+            throw invalidRefreshToken();
+        }
         String hash = jwtService.hashToken(rawRefreshToken);
         RefreshToken stored = refreshTokenRepository.findByTokenHash(hash)
                 .orElseThrow(AuthService::invalidRefreshToken);
@@ -67,8 +71,12 @@ public class AuthService {
         return issueTokens(stored.getUser());
     }
 
+    /** {@code rawRefreshToken} is null when the request came without the cookie. */
     @Transactional
     public void logout(String rawRefreshToken) {
+        if (rawRefreshToken == null) {
+            return;
+        }
         String hash = jwtService.hashToken(rawRefreshToken);
         refreshTokenRepository.findByTokenHash(hash).ifPresent(stored -> {
             stored.setRevoked(true);
@@ -86,7 +94,7 @@ public class AuthService {
     }
 
     /** Starts a session for an account that has just proven itself (login, refresh, accepted invitation). */
-    AuthResponse issueTokens(User user) {
+    AuthSession issueTokens(User user) {
         String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
         String rawRefreshToken = jwtService.generateOpaqueRefreshToken();
 
@@ -98,8 +106,9 @@ public class AuthService {
         refreshToken.setCreatedAt(Instant.now());
         refreshTokenRepository.save(refreshToken);
 
-        return new AuthResponse(accessToken, rawRefreshToken, jwtService.getAccessTokenTtlSeconds(),
+        AuthResponse response = new AuthResponse(accessToken, jwtService.getAccessTokenTtlSeconds(),
                 user.getEmail(), user.getDisplayName(), user.isAdmin(), user.getId());
+        return new AuthSession(response, rawRefreshToken);
     }
 
     private static ResponseStatusException invalidCredentials() {

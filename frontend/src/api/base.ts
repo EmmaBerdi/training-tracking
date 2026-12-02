@@ -1,4 +1,4 @@
-import { getAccessToken, getRefreshToken, setTokens, clearTokens } from '../auth/tokenStore';
+import { getAccessToken, setAccessToken, clearTokens } from '../auth/tokenStore';
 import { AuthError, refresh as refreshTokens } from '../auth/authClient';
 
 const DEFAULT_API_BASE = 'http://localhost:8080/api';
@@ -26,11 +26,9 @@ function refreshAccessToken(): Promise<string | null> {
 }
 
 async function doRefresh(): Promise<string | null> {
-  const rt = getRefreshToken();
-  if (!rt) return null;
   try {
-    const result = await refreshTokens(rt);
-    setTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+    const result = await refreshTokens();
+    setAccessToken(result.accessToken);
     return result.accessToken;
   } catch (err) {
     if (err instanceof AuthError) clearTokens();

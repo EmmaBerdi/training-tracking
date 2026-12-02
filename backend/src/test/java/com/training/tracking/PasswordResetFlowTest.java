@@ -1,6 +1,5 @@
 package com.training.tracking;
 
-import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.dto.auth.ChangePasswordRequest;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.dto.auth.PasswordResetConfirmRequest;
@@ -71,7 +70,7 @@ class PasswordResetFlowTest {
     @Test
     void resetEndsAllSessionsAndOnlyTheNewPasswordWorks() {
         String email = "reset-full@example.com";
-        AuthResponse session = createAccount(email, "old-password");
+        TestAccounts.Session session = createAccount(email, "old-password");
 
         assertEquals(HttpStatus.ACCEPTED, requestReset(email).getStatusCode());
         String code = lastMailedCode(1);
@@ -177,7 +176,7 @@ class PasswordResetFlowTest {
     @Test
     void changePasswordNeedsTokenAndCurrentPassword() {
         String email = "change@example.com";
-        AuthResponse session = createAccount(email, "old-password");
+        TestAccounts.Session session = createAccount(email, "old-password");
 
         ResponseEntity<String> noAuthRes = restTemplate.postForEntity(
                 "/api/account/password", new ChangePasswordRequest("old-password", "new-password"), String.class);
@@ -193,7 +192,7 @@ class PasswordResetFlowTest {
         assertEquals(HttpStatus.OK, login(email, "new-password").getStatusCode());
     }
 
-    private AuthResponse createAccount(String email, String password) {
+    private TestAccounts.Session createAccount(String email, String password) {
         TestAccounts.create(userRepository, passwordEncoder, email, password);
         return TestAccounts.login(restTemplate, email, password);
     }
@@ -212,7 +211,7 @@ class PasswordResetFlowTest {
                 new PasswordResetConfirmRequest(email, code, newPassword), String.class);
     }
 
-    private ResponseEntity<String> changePassword(AuthResponse session, String current, String next) {
+    private ResponseEntity<String> changePassword(TestAccounts.Session session, String current, String next) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(session.accessToken());
         return restTemplate.postForEntity("/api/account/password",

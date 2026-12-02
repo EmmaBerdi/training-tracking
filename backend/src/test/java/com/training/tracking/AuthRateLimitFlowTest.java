@@ -3,7 +3,6 @@ package com.training.tracking;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.dto.auth.PasswordResetConfirmRequest;
 import com.training.tracking.dto.auth.PasswordResetRequest;
-import com.training.tracking.dto.auth.RefreshRequest;
 import com.training.tracking.repository.UserRepository;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,7 +85,7 @@ class AuthRateLimitFlowTest {
     void refreshIsNotThrottled() {
         for (int i = 0; i < 5; i++) {
             assertEquals(HttpStatus.UNAUTHORIZED,
-                    post("/api/auth/refresh", new RefreshRequest("not-a-token"), "10.0.3.1"));
+                    post("/api/auth/refresh", null, "10.0.3.1"));
         }
     }
 

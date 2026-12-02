@@ -7,7 +7,6 @@ import com.training.tracking.dto.CalendarFeedDto;
 import com.training.tracking.dto.CreatePlannedSessionRequest;
 import com.training.tracking.dto.PlannedSessionDto;
 import com.training.tracking.dto.UpdateStatusRequest;
-import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.repository.DayRepository;
 import com.training.tracking.repository.SessionTypeRepository;
 import com.training.tracking.repository.UserRepository;
@@ -54,7 +53,7 @@ class CalendarFeedFlowTest {
 
     @Test
     void feedListsTheAccountsOwnSessionsWithoutTheSkippedOnes() {
-        AuthResponse session = createAccount("feed-own@example.com");
+        TestAccounts.Session session = createAccount("feed-own@example.com");
         Long userId = userRepository.findByNormalizedEmail("feed-own@example.com").orElseThrow().getId();
         SessionType kraft = sessionType(userId, "Kraft");
         plan(userId, kraft, "ok1", "Oberkörper");
@@ -67,7 +66,7 @@ class CalendarFeedFlowTest {
                 tomorrow.toString(), "07:00", kraft.getId(), null, "übersprungen"));
         put(session, "/api/planned-sessions/" + skipped.id() + "/status", new UpdateStatusRequest("skipped", null));
 
-        AuthResponse other = createAccount("feed-other@example.com");
+        TestAccounts.Session other = createAccount("feed-other@example.com");
         Long otherId = userRepository.findByNormalizedEmail("feed-other@example.com").orElseThrow().getId();
         planSession(other, new CreatePlannedSessionRequest(
                 tomorrow.toString(), "18:00", sessionType(otherId, "Fremdlauf").getId(), null, null));
@@ -91,7 +90,7 @@ class CalendarFeedFlowTest {
 
     @Test
     void aNewLinkRetiresTheOldOneAndRevokingEndsTheFeed() {
-        AuthResponse session = createAccount("feed-rotate@example.com");
+        TestAccounts.Session session = createAccount("feed-rotate@example.com");
         assertThat(exchange(session, HttpMethod.GET, String.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         String first = feedPath(createFeed(session));
@@ -111,7 +110,7 @@ class CalendarFeedFlowTest {
 
     @Test
     void aDeactivatedAccountsFeedIsGone() {
-        AuthResponse session = createAccount("feed-deactivated@example.com");
+        TestAccounts.Session session = createAccount("feed-deactivated@example.com");
         String path = feedPath(createFeed(session));
 
         User user = userRepository.findByNormalizedEmail("feed-deactivated@example.com").orElseThrow();
@@ -131,7 +130,7 @@ class CalendarFeedFlowTest {
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
-    private AuthResponse createAccount(String email) {
+    private TestAccounts.Session createAccount(String email) {
         TestAccounts.create(userRepository, passwordEncoder, email, "password");
         return TestAccounts.login(restTemplate, email, "password");
     }
@@ -154,30 +153,30 @@ class CalendarFeedFlowTest {
         dayRepository.save(day);
     }
 
-    private PlannedSessionDto planSession(AuthResponse session, CreatePlannedSessionRequest request) {
+    private PlannedSessionDto planSession(TestAccounts.Session session, CreatePlannedSessionRequest request) {
         ResponseEntity<PlannedSessionDto> res = restTemplate.postForEntity(
                 "/api/planned-sessions", new HttpEntity<>(request, bearer(session)), PlannedSessionDto.class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return res.getBody();
     }
 
-    private void put(AuthResponse session, String path, Object body) {
+    private void put(TestAccounts.Session session, String path, Object body) {
         ResponseEntity<String> res = restTemplate.exchange(
                 path, HttpMethod.PUT, new HttpEntity<>(body, bearer(session)), String.class);
         assertThat(res.getStatusCode().is2xxSuccessful()).isTrue();
     }
 
-    private CalendarFeedDto createFeed(AuthResponse session) {
+    private CalendarFeedDto createFeed(TestAccounts.Session session) {
         ResponseEntity<CalendarFeedDto> res = exchange(session, HttpMethod.POST, CalendarFeedDto.class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         return res.getBody();
     }
 
-    private <T> ResponseEntity<T> exchange(AuthResponse session, HttpMethod method, Class<T> type) {
+    private <T> ResponseEntity<T> exchange(TestAccounts.Session session, HttpMethod method, Class<T> type) {
         return restTemplate.exchange("/api/account/calendar-feed", method, new HttpEntity<>(bearer(session)), type);
     }
 
-    private static HttpHeaders bearer(AuthResponse session) {
+    private static HttpHeaders bearer(TestAccounts.Session session) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(session.accessToken());
         return headers;

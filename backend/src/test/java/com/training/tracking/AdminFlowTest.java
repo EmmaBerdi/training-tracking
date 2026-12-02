@@ -107,14 +107,14 @@ class AdminFlowTest {
     void onlyActiveAdminsReachTheAdminApi() {
         assertThat(get("/api/admin/users", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        AuthResponse member = session(createAccount("plain", false));
+        TestAccounts.Session member = session(createAccount("plain", false));
         assertThat(get("/api/admin/users", member).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(post("/api/admin/users", new InviteUserRequest("sneaky@example.com", null), member)
                 .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(userRepository.existsByNormalizedEmail("sneaky@example.com")).isFalse();
 
         User admin = createAccount("admin-rights", true);
-        AuthResponse adminSession = session(admin);
+        TestAccounts.Session adminSession = session(admin);
         assertThat(get("/api/admin/users", adminSession).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         // Checked against the database, so losing the flag takes effect before the token expires.
@@ -125,7 +125,7 @@ class AdminFlowTest {
 
     @Test
     void anInvitationIsAcceptedOnceAndOnlyThenTheAccountCanLogIn() {
-        AuthResponse admin = session(createAccount("admin-invite", true));
+        TestAccounts.Session admin = session(createAccount("admin-invite", true));
 
         ResponseEntity<InvitationResponse> invited = post("/api/admin/users",
                 Map.of("email", " New.Person@Example.com ", "displayName", "Neu"), admin, InvitationResponse.class);
@@ -155,11 +155,17 @@ class AdminFlowTest {
         assertThat(lookup.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(lookup.getBody()).isEqualTo(new InvitationDto("new.person@example.com", "Neu"));
 
-        ResponseEntity<AuthResponse> accepted = accept(token, "chosen-password", "Neue Person");
+        // Accepted on a device still signed in as the admin: that earlier session ends.
+        ResponseEntity<AuthResponse> accepted = restTemplate.postForEntity("/api/auth/invitation/accept",
+                new HttpEntity<>(new AcceptInvitationRequest(token, "chosen-password", "Neue Person"),
+                        TestAccounts.withRefreshCookie(admin.refreshToken())),
+                AuthResponse.class);
         assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(accepted.getBody().email()).isEqualTo("new.person@example.com");
         assertThat(accepted.getBody().displayName()).isEqualTo("Neue Person");
         assertThat(accepted.getBody().admin()).isFalse();
+        assertThat(TestAccounts.refreshCookie(accepted).getValue()).isNotBlank();
+        assertThat(TestAccounts.refresh(restTemplate, admin).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
         assertThat(accept(token, "other-password", null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(restTemplate.postForEntity("/api/auth/invitation/lookup",
@@ -173,7 +179,7 @@ class AdminFlowTest {
 
     @Test
     void resendingRetiresTheEarlierLink() {
-        AuthResponse admin = session(createAccount("admin-resend", true));
+        TestAccounts.Session admin = session(createAccount("admin-resend", true));
         Long id = post("/api/admin/users", new InviteUserRequest("resend@example.com", null), admin,
                 InvitationResponse.class).getBody().user().id();
         String first = lastMailedToken();
@@ -189,7 +195,7 @@ class AdminFlowTest {
 
     @Test
     void anExpiredOrUnknownLinkIsRejected() {
-        AuthResponse admin = session(createAccount("admin-expired", true));
+        TestAccounts.Session admin = session(createAccount("admin-expired", true));
         Long id = post("/api/admin/users", new InviteUserRequest("expired@example.com", null), admin,
                 InvitationResponse.class).getBody().user().id();
         String token = lastMailedToken();
@@ -209,7 +215,7 @@ class AdminFlowTest {
 
     @Test
     void anUndeliveredInvitationHandsTheLinkToTheAdmin() {
-        AuthResponse admin = session(createAccount("admin-nomail", true));
+        TestAccounts.Session admin = session(createAccount("admin-nomail", true));
         doThrow(new MailSendException("down")).when(mailSender).send(any(MimeMessage.class));
 
         InvitationResponse invited = post("/api/admin/users", new InviteUserRequest("nomail@example.com", null),
@@ -224,9 +230,9 @@ class AdminFlowTest {
     @Test
     void deactivatingEndsSessionsUntilReactivated() {
         User adminUser = createAccount("admin-deactivate", true);
-        AuthResponse admin = session(adminUser);
+        TestAccounts.Session admin = session(adminUser);
         User member = createAccount("deactivated", false);
-        AuthResponse memberSession = session(member);
+        TestAccounts.Session memberSession = session(member);
 
         assertThat(post("/api/admin/users/" + adminUser.getId() + "/deactivate", null, admin).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
@@ -246,9 +252,9 @@ class AdminFlowTest {
     @Test
     void deletingRemovesTheAccountWithAllItsDataWithoutShowingIt() {
         User adminUser = createAccount("admin-delete", true);
-        AuthResponse admin = session(adminUser);
+        TestAccounts.Session admin = session(adminUser);
         User member = createAccount("deleted", false);
-        AuthResponse memberSession = session(member);
+        TestAccounts.Session memberSession = session(member);
         fillWithTrainingData(memberSession);
 
         String list = get("/api/admin/users", admin).getBody();
@@ -270,7 +276,7 @@ class AdminFlowTest {
     }
 
     /** A plan under a custom type, a log, a series, a one-off session and a timer. */
-    private void fillWithTrainingData(AuthResponse owner) {
+    private void fillWithTrainingData(TestAccounts.Session owner) {
         Long typeId = post("/api/session-types", new CreateSessionTypeRequest("Klettern", null, null),
                 owner, SessionTypeDto.class).getBody().id();
         DayDto day = new DayDto("geheim", "GEH", typeId, "Geheimplan", List.of());
@@ -297,12 +303,12 @@ class AdminFlowTest {
         return userRepository.save(user);
     }
 
-    private AuthResponse session(User user) {
+    private TestAccounts.Session session(User user) {
         ResponseEntity<AuthResponse> res = restTemplate.postForEntity("/api/auth/login",
                 new LoginRequest(user.getEmail(), "correct-password"), AuthResponse.class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(res.getBody().admin()).isEqualTo(user.isAdmin());
-        return res.getBody();
+        return TestAccounts.session(res);
     }
 
     private ResponseEntity<String> login(String email, String password) {
@@ -314,24 +320,24 @@ class AdminFlowTest {
                 new AcceptInvitationRequest(token, password, displayName), AuthResponse.class);
     }
 
-    private ResponseEntity<String> get(String path, AuthResponse as) {
+    private ResponseEntity<String> get(String path, TestAccounts.Session as) {
         return exchange(HttpMethod.GET, path, null, as, String.class);
     }
 
-    private ResponseEntity<String> post(String path, Object body, AuthResponse as) {
+    private ResponseEntity<String> post(String path, Object body, TestAccounts.Session as) {
         return post(path, body, as, String.class);
     }
 
-    private <T> ResponseEntity<T> post(String path, Object body, AuthResponse as, Class<T> type) {
+    private <T> ResponseEntity<T> post(String path, Object body, TestAccounts.Session as, Class<T> type) {
         return exchange(HttpMethod.POST, path, body, as, type);
     }
 
-    private ResponseEntity<String> delete(Long id, String confirmEmail, AuthResponse as) {
+    private ResponseEntity<String> delete(Long id, String confirmEmail, TestAccounts.Session as) {
         return exchange(HttpMethod.DELETE, "/api/admin/users/" + id, new DeleteUserRequest(confirmEmail), as,
                 String.class);
     }
 
-    private <T> ResponseEntity<T> exchange(HttpMethod method, String path, Object body, AuthResponse as,
+    private <T> ResponseEntity<T> exchange(HttpMethod method, String path, Object body, TestAccounts.Session as,
                                            Class<T> type) {
         HttpHeaders headers = new HttpHeaders();
         if (as != null) {

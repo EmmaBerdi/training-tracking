@@ -17,9 +17,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -97,12 +100,60 @@ class AuthFlowTest {
     }
 
     @Test
+    void refreshTokenTravelsOnlyAsAStrictHttpOnlyCookie() {
+        TestAccounts.create(userRepository, passwordEncoder, "cookie@example.com", "correct-password");
+        ResponseEntity<String> res = restTemplate.postForEntity("/api/auth/login",
+                new LoginRequest("cookie@example.com", "correct-password"), String.class);
+
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertFalse(res.getBody().contains("refreshToken"), "token stays out of the body");
+        String setCookie = res.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        assertTrue(setCookie.startsWith("refreshToken="), setCookie);
+        for (String attribute : List.of("Path=/api/auth", "Secure", "HttpOnly", "SameSite=Strict")) {
+            assertTrue(setCookie.contains("; " + attribute), setCookie);
+        }
+    }
+
+    @Test
+    void refreshRotatesTheCookie() {
+        TestAccounts.create(userRepository, passwordEncoder, "rotate@example.com", "correct-password");
+        TestAccounts.Session session = TestAccounts.login(restTemplate, "rotate@example.com", "correct-password");
+
+        ResponseEntity<String> refreshed = TestAccounts.refresh(restTemplate, session);
+        assertEquals(HttpStatus.OK, refreshed.getStatusCode());
+        String rotated = TestAccounts.refreshCookie(refreshed).getValue();
+        assertNotEquals(session.refreshToken(), rotated);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, session).getStatusCode());
+        assertEquals(HttpStatus.OK, TestAccounts.refresh(restTemplate, rotated, String.class).getStatusCode());
+    }
+
+    @Test
+    void refreshWithoutTheCookieIsRefused() {
+        ResponseEntity<String> res = restTemplate.postForEntity("/api/auth/refresh", null, String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, res.getStatusCode());
+    }
+
+    @Test
+    void logoutEndsTheSessionAndClearsTheCookie() {
+        TestAccounts.create(userRepository, passwordEncoder, "leave@example.com", "correct-password");
+        TestAccounts.Session session = TestAccounts.login(restTemplate, "leave@example.com", "correct-password");
+
+        ResponseEntity<Void> res = restTemplate.exchange("/api/auth/logout", HttpMethod.POST,
+                new HttpEntity<>(TestAccounts.withRefreshCookie(session.refreshToken())), Void.class);
+        assertEquals(HttpStatus.NO_CONTENT, res.getStatusCode());
+        assertTrue(res.getHeaders().getFirst(HttpHeaders.SET_COOKIE).contains("Max-Age=0"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, session).getStatusCode());
+    }
+
+    @Test
     void logoutAllEndsEverySessionOfTheCallerOnly() {
         TestAccounts.create(userRepository, passwordEncoder, "everywhere@example.com", "correct-password");
         TestAccounts.create(userRepository, passwordEncoder, "bystander@example.com", "correct-password");
-        AuthResponse phone = TestAccounts.login(restTemplate, "everywhere@example.com", "correct-password");
-        AuthResponse laptop = TestAccounts.login(restTemplate, "everywhere@example.com", "correct-password");
-        AuthResponse bystander = TestAccounts.login(restTemplate, "bystander@example.com", "correct-password");
+        TestAccounts.Session phone = TestAccounts.login(restTemplate, "everywhere@example.com", "correct-password");
+        TestAccounts.Session laptop = TestAccounts.login(restTemplate, "everywhere@example.com", "correct-password");
+        TestAccounts.Session bystander = TestAccounts.login(restTemplate, "bystander@example.com", "correct-password");
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(phone.accessToken());

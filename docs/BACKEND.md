@@ -31,6 +31,7 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `DB_PASSWORD` | `training` | Database password |
 | `SERVER_PORT` | `8080` | Port the API listens on |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Comma-separated origins allowed to call the API from a browser |
+| `REFRESH_COOKIE_SECURE` | `true` | `Secure` flag on the refresh cookie. Off only for a local stack on plain http: not every browser keeps a `Secure` cookie from `http://localhost` — `docker-compose.yml` turns it off |
 | `MAIL_HOST` | *(empty)* | SMTP host for password reset codes and invitations; empty means no mail is sent |
 | `MAIL_PORT` | `587` | SMTP port (STARTTLS) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP login |
@@ -167,7 +168,17 @@ anonymous callers.
 
 | Call | Answer |
 |---|---|
+| `POST /api/auth/login {email, password}` | `200` with the access token, and the refresh token as a cookie |
+| `POST /api/auth/refresh` (refresh cookie) | `200` with a new access token and a rotated cookie, or `401` |
+| `POST /api/auth/logout` (refresh cookie) | `204`, revokes the token and clears the cookie |
 | `POST /api/account/logout-all` (bearer token) | `204` |
+
+The refresh token never appears in a response body: it is the `refreshToken` cookie,
+`HttpOnly; Secure; SameSite=Strict; Path=/api/auth`, so no script on the page can read it and only
+the auth calls carry it. Accepting an invitation sets it too, and revokes the session the browser
+was still signed in with. The frontend sends its auth calls with `credentials: 'include'`, which
+lets the dev server on another origin receive the cookie (CORS allows credentials for the listed
+origins).
 
 Logging out everywhere revokes every refresh token of the account, the calling device's included;
 as after a password change, an access token already issued stays valid until it expires.

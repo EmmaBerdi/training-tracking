@@ -7,12 +7,14 @@ import com.training.tracking.dto.auth.InvitationTokenRequest;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.dto.auth.PasswordResetConfirmRequest;
 import com.training.tracking.dto.auth.PasswordResetRequest;
-import com.training.tracking.dto.auth.RefreshRequest;
 import com.training.tracking.service.AuthService;
+import com.training.tracking.service.AuthSession;
 import com.training.tracking.service.InvitationService;
 import com.training.tracking.service.PasswordService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,29 +27,34 @@ public class AuthController {
     private final AuthService authService;
     private final PasswordService passwordService;
     private final InvitationService invitationService;
+    private final RefreshCookie refreshCookie;
 
     public AuthController(AuthService authService,
                           PasswordService passwordService,
-                          InvitationService invitationService) {
+                          InvitationService invitationService,
+                          RefreshCookie refreshCookie) {
         this.authService = authService;
         this.passwordService = passwordService;
         this.invitationService = invitationService;
+        this.refreshCookie = refreshCookie;
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        return withCookie(authService.login(request));
     }
 
     @PostMapping("/refresh")
-    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
-        return authService.refresh(request.refreshToken());
+    public ResponseEntity<AuthResponse> refresh(
+            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
+        return withCookie(authService.refresh(refreshToken));
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
-        authService.logout(request.refreshToken());
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
+        authService.logout(refreshToken);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, refreshCookie.clear()).build();
     }
 
     /** Always 202, whether or not the address has an account. */
@@ -69,7 +76,18 @@ public class AuthController {
     }
 
     @PostMapping("/invitation/accept")
-    public AuthResponse acceptInvitation(@Valid @RequestBody AcceptInvitationRequest request) {
-        return invitationService.accept(request);
+    public ResponseEntity<AuthResponse> acceptInvitation(
+            @Valid @RequestBody AcceptInvitationRequest request,
+            @CookieValue(name = RefreshCookie.NAME, required = false) String previousRefreshToken) {
+        AuthSession session = invitationService.accept(request);
+        // The new account's cookie replaces the old one, so nothing could end that session later.
+        authService.logout(previousRefreshToken);
+        return withCookie(session);
+    }
+
+    private ResponseEntity<AuthResponse> withCookie(AuthSession session) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.issue(session.refreshToken()))
+                .body(session.response());
     }
 }

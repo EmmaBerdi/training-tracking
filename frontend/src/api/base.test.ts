@@ -3,14 +3,13 @@ import { API_FAILURE, NO_CONTENT, call, request, requestOk } from './base';
 
 vi.mock('../auth/tokenStore', () => ({
   getAccessToken: () => 'access',
-  getRefreshToken: () => 'refresh',
-  setTokens: vi.fn(),
+  setAccessToken: vi.fn(),
   clearTokens: vi.fn(),
 }));
 
 vi.mock('../auth/authClient', () => ({
   AuthError: class extends Error {},
-  refresh: vi.fn(async () => ({ accessToken: 'new-access', refreshToken: 'new-refresh' })),
+  refresh: vi.fn(async () => ({ accessToken: 'new-access' })),
 }));
 
 const fetchMock = vi.fn<typeof fetch>();
