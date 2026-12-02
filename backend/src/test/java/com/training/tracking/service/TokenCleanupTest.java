@@ -77,6 +77,7 @@ class TokenCleanupTest {
     private Long refreshToken(User user, Instant expiresAt, boolean revoked) {
         RefreshToken token = new RefreshToken();
         token.setUser(user);
+        token.setFamilyId(UUID.randomUUID());
         token.setTokenHash(UUID.randomUUID().toString());
         token.setExpiresAt(expiresAt);
         token.setRevoked(revoked);

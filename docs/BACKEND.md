@@ -100,7 +100,7 @@ table is named after the thing a row holds. `"user"` is a reserved word in Postg
 double-quoted; `day` is reserved in H2, so both entities carry a backtick-quoted `@Table` name that
 Hibernate rewrites into whichever quote character the dialect wants.
 
-- `"user"`, `refresh_token` — accounts; refresh tokens are stored hashed so they stay revocable, and deleted by the nightly cleanup once expired (see [Sessions](#sessions)).
+- `"user"`, `refresh_token` — accounts; refresh tokens are stored hashed so they stay revocable, grouped into the family of the login they came from, and deleted by the nightly cleanup once expired (see [Sessions](#sessions)).
 - `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`.
 - `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items, per-set logged values and per-exercise effort ratings (`session_rating`) hanging off it.
 - `session_type`, `recurring_rule`, `recurring_rule_plan`, `recurring_rule_exception`, `planned_session` — the calendar: activity kinds, repeating series and the sessions they generate.
@@ -183,10 +183,18 @@ origins).
 Logging out everywhere revokes every refresh token of the account, the calling device's included;
 as after a password change, an access token already issued stays valid until it expires.
 
+Each refresh swaps the token for a new one of the same family — the chain one login rotates
+through. A rotated token that comes back means a copy exists, so the refresh is refused and the
+whole family revoked (RFC 9700 §4.14.2): that one session ends, on whichever side holds the newer
+token, and the account's other devices stay signed in. The backend logs a warning with the user
+and family id. A logged-out token coming back is only refused. Rotation claims the token with a
+single conditional `UPDATE`, so of two refreshes racing with one token only one succeeds — and the
+other then counts as reuse. Tabs of one browser therefore take turns (`navigator.locks` in
+`authClient.refresh`), so each refreshes with the cookie the one before it received.
+
 `TokenCleanup` runs daily at 04:15 Europe/Zurich (`app.token-cleanup.cron` and `.zone`). It deletes
 refresh tokens past their expiry and reset codes older than a day. A revoked refresh token is kept
-until it expires, so the reuse detection planned in #14 can recognise a rotated token presented
-again; a reset code is kept well past
+until it expires, so a rotated token presented again is still recognised; a reset code is kept well past
 the hour the per-account request limit counts. Invitations aren't touched: the admin list shows
 each account's newest one, expired or not.
 
