@@ -52,3 +52,8 @@ so set them in `deploy/.env` first.
   Cloudflare challenge. If Bot Fight Mode or a WAF rule challenges `/api/calendar/`, the calendars'
   servers can't fetch it and Proton shows no error; skip it for that path.
 - [ ] #64 — Make a new link: the old one answers `404`. Then subscribe again with the new one.
+- [ ] #65 — On the iPhone, open the app once online, then switch on flight mode and log a set: the
+  header shows "Offline". Close the app completely and open it again, still in flight mode: it
+  opens without the login screen and the set is still there. Switch flight mode off: within half a
+  minute the toast "Offline-Einträge gespeichert" appears, and the set is there on another device.
+- [ ] #65 — The backend log of the deploy shows changeset `016-user-state-revision` ran.
