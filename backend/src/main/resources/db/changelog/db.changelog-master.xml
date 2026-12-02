@@ -29,5 +29,6 @@
     <include file="changes/014-email-change-request.sql" relativeToChangelogFile="true"/>
     <include file="changes/015-calendar-feed.sql" relativeToChangelogFile="true"/>
     <include file="changes/016-user-state-revision.sql" relativeToChangelogFile="true"/>
+    <include file="changes/017-refresh-token-family.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

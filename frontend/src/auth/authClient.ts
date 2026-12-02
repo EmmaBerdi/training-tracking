@@ -48,8 +48,17 @@ export async function login(email: string, password: string): Promise<AuthResult
 /**
  * Throws `AuthError` only when the server refused the token. Any other failure — no connection, the
  * server down or busy — says nothing about the session, so the caller keeps it.
+ *
+ * Tabs of one browser share the refresh cookie, and the server takes a rotated token that comes back
+ * for a stolen copy and ends the session. So tabs take turns: each refreshes with the cookie the one
+ * before it received. `navigator.locks` is missing outside a secure context.
  */
 export async function refresh(): Promise<AuthResult> {
+  if (!('locks' in navigator)) return refreshOnce();
+  return navigator.locks.request('auth-refresh', refreshOnce);
+}
+
+async function refreshOnce(): Promise<AuthResult> {
   const res = await post('/auth/refresh');
   if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status} on refresh`);
   return parseOrThrow(res, 'Sitzung abgelaufen');

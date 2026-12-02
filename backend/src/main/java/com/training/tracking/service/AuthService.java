@@ -7,6 +7,8 @@ import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
 import com.training.tracking.security.JwtService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,8 @@ import java.util.UUID;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -54,21 +58,36 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    /** {@code rawRefreshToken} is null when the request came without the cookie. */
-    @Transactional
+    /**
+     * {@code rawRefreshToken} is null when the request came without the cookie. A token that was
+     * already rotated has been copied — the client got a newer one, and tabs of one browser take
+     * turns (authClient.refresh) — so it revokes its family, ending the session on whichever side
+     * holds the newer token. No rollback for the 401, or that revocation would be undone with it.
+     */
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public AuthSession refresh(String rawRefreshToken) {
         if (rawRefreshToken == null) {
             throw invalidRefreshToken();
         }
         String hash = jwtService.hashToken(rawRefreshToken);
-        RefreshToken stored = refreshTokenRepository.findByTokenHash(hash)
-                .orElseThrow(AuthService::invalidRefreshToken);
-        if (stored.isRevoked() || stored.getExpiresAt().isBefore(Instant.now()) || !stored.getUser().isActive()) {
+        if (refreshTokenRepository.rotate(hash, Instant.now()) == 0) {
+            refreshTokenRepository.findByTokenHash(hash)
+                    .filter(stored -> stored.getRotatedAt() != null)
+                    .ifPresent(this::revokeReusedFamily);
             throw invalidRefreshToken();
         }
-        stored.setRevoked(true);
-        refreshTokenRepository.save(stored);
-        return issueTokens(stored.getUser());
+        RefreshToken stored = refreshTokenRepository.findByTokenHash(hash)
+                .orElseThrow(AuthService::invalidRefreshToken);
+        if (!stored.getUser().isActive()) {
+            throw invalidRefreshToken();
+        }
+        return issueTokens(stored.getUser(), stored.getFamilyId());
+    }
+
+    private void revokeReusedFamily(RefreshToken reused) {
+        log.warn("Rotated refresh token reused for user {}; revoking token family {}",
+                reused.getUser().getId(), reused.getFamilyId());
+        refreshTokenRepository.revokeFamily(reused.getFamilyId());
     }
 
     /** {@code rawRefreshToken} is null when the request came without the cookie. */
@@ -95,11 +114,16 @@ public class AuthService {
 
     /** Starts a session for an account that has just proven itself (login, refresh, accepted invitation). */
     AuthSession issueTokens(User user) {
+        return issueTokens(user, UUID.randomUUID());
+    }
+
+    private AuthSession issueTokens(User user, UUID familyId) {
         String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
         String rawRefreshToken = jwtService.generateOpaqueRefreshToken();
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
+        refreshToken.setFamilyId(familyId);
         refreshToken.setTokenHash(jwtService.hashToken(rawRefreshToken));
         refreshToken.setExpiresAt(jwtService.refreshTokenExpiry());
         refreshToken.setRevoked(false);

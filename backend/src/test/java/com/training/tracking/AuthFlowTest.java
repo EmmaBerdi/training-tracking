@@ -13,12 +13,19 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -124,8 +131,70 @@ class AuthFlowTest {
         String rotated = TestAccounts.refreshCookie(refreshed).getValue();
         assertNotEquals(session.refreshToken(), rotated);
 
-        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, session).getStatusCode());
         assertEquals(HttpStatus.OK, TestAccounts.refresh(restTemplate, rotated, String.class).getStatusCode());
+    }
+
+    @Test
+    void reusingARotatedTokenEndsThatSessionOnly() {
+        TestAccounts.create(userRepository, passwordEncoder, "reuse@example.com", "correct-password");
+        TestAccounts.Session phone = TestAccounts.login(restTemplate, "reuse@example.com", "correct-password");
+        TestAccounts.Session laptop = TestAccounts.login(restTemplate, "reuse@example.com", "correct-password");
+        String rotated = TestAccounts.refreshCookie(TestAccounts.refresh(restTemplate, phone)).getValue();
+
+        // A copy of the old token comes back: refused, and the newer token of that login dies with it.
+        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, phone).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, rotated, String.class).getStatusCode());
+
+        assertEquals(HttpStatus.OK, TestAccounts.refresh(restTemplate, laptop).getStatusCode());
+    }
+
+    @Test
+    void aLoggedOutTokenComingBackIsNotTreatedAsReuse() {
+        TestAccounts.create(userRepository, passwordEncoder, "stale@example.com", "correct-password");
+        TestAccounts.Session session = TestAccounts.login(restTemplate, "stale@example.com", "correct-password");
+        TestAccounts.Session other = TestAccounts.login(restTemplate, "stale@example.com", "correct-password");
+        restTemplate.exchange("/api/auth/logout", HttpMethod.POST,
+                new HttpEntity<>(TestAccounts.withRefreshCookie(session.refreshToken())), Void.class);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, session).getStatusCode());
+        assertEquals(HttpStatus.OK, TestAccounts.refresh(restTemplate, other).getStatusCode());
+    }
+
+    // The server can't tell a duplicate request from a stolen copy, so the losers end the session the
+    // winner continued. Tabs of one browser never race like this: authClient.refresh takes turns.
+    @Test
+    void parallelRefreshesWithOneTokenRotateItOnce() throws Exception {
+        TestAccounts.create(userRepository, passwordEncoder, "race@example.com", "correct-password");
+        TestAccounts.Session session = TestAccounts.login(restTemplate, "race@example.com", "correct-password");
+
+        int attempts = 4;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(attempts);
+        List<ResponseEntity<String>> responses = new ArrayList<>();
+        try {
+            List<Future<ResponseEntity<String>>> results = new ArrayList<>();
+            for (int i = 0; i < attempts; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return TestAccounts.refresh(restTemplate, session);
+                }));
+            }
+            start.countDown();
+            for (Future<ResponseEntity<String>> result : results) {
+                responses.add(result.get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        List<HttpStatusCode> statuses = responses.stream().map(ResponseEntity::getStatusCode).toList();
+        assertEquals(1, statuses.stream().filter(HttpStatus.OK::equals).count(), statuses.toString());
+        assertEquals(attempts - 1, statuses.stream().filter(HttpStatus.UNAUTHORIZED::equals).count(),
+                statuses.toString());
+
+        String winner = responses.stream().filter(res -> res.getStatusCode() == HttpStatus.OK)
+                .map(res -> TestAccounts.refreshCookie(res).getValue()).findFirst().orElseThrow();
+        assertEquals(HttpStatus.UNAUTHORIZED, TestAccounts.refresh(restTemplate, winner, String.class).getStatusCode());
     }
 
     @Test

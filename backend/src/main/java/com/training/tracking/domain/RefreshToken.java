@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "refresh_token")
@@ -30,8 +31,16 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    /** Shared by every token one login rotates through. */
+    @Column(name = "family_id", nullable = false)
+    private UUID familyId;
+
     @Column(nullable = false)
     private boolean revoked;
+
+    /** Set when the token was swapped for a newer one; null when it is live or was logged out. */
+    @Column(name = "rotated_at")
+    private Instant rotatedAt;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -48,8 +57,14 @@ public class RefreshToken {
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
 
+    public UUID getFamilyId() { return familyId; }
+    public void setFamilyId(UUID familyId) { this.familyId = familyId; }
+
     public boolean isRevoked() { return revoked; }
     public void setRevoked(boolean revoked) { this.revoked = revoked; }
+
+    public Instant getRotatedAt() { return rotatedAt; }
+    public void setRotatedAt(Instant rotatedAt) { this.rotatedAt = rotatedAt; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
