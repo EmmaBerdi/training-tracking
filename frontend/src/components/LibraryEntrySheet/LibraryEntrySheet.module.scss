@@ -24,6 +24,11 @@
   composes: checkRow from '../../styles/shared.module.scss';
 }
 
+.hint {
+  composes: formHint from '../../styles/shared.module.scss';
+  margin-top: -6px;
+}
+
 .error {
   composes: formError from '../../styles/shared.module.scss';
 }

@@ -44,4 +44,15 @@ public interface LibraryExerciseRepository extends JpaRepository<LibraryExercise
             WHERE e.userId = :userId AND LOWER(e.name) = LOWER(:name) AND (:exceptId IS NULL OR e.id <> :exceptId)
             """)
     boolean nameTaken(@Param("userId") Long userId, @Param("name") String name, @Param("exceptId") Long exceptId);
+
+    /**
+     * Whether everyone already sees an entry by this name, ignoring case: a built-in one, or one
+     * another user shares. The caller's own entries are {@link #nameTaken}'s business.
+     */
+    @Query("""
+            SELECT COUNT(e) > 0 FROM LibraryExercise e
+            WHERE LOWER(e.name) = LOWER(:name)
+              AND (e.userId IS NULL OR (e.userId <> :userId AND e.visibility = :shared))
+            """)
+    boolean nameInLibrary(@Param("userId") Long userId, @Param("name") String name, @Param("shared") String shared);
 }

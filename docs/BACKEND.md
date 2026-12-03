@@ -354,7 +354,7 @@ Exercises to pick from in the plan editor instead of typing each one in:
 | Call | Answer |
 |---|---|
 | `GET /api/library?q=&type=&blockKind=` | up to 50 matches, names starting with `q` first; every filter is optional |
-| `POST /api/library {name, type, uni, blockKind?, sets?, reps?, description?, shared, imageIds?}` | `201` with the new own entry; `409` if the caller already has one by that name (any case), `422` at 500 entries, `400` for a photo that isn't the caller's |
+| `POST /api/library {name, type, uni, blockKind?, sets?, reps?, description?, shared, imageIds?}` | `201` with the new own entry; `409` if the caller already has one by that name (any case), or if it is shared under a name everyone already sees; `422` at 500 entries, `400` for a photo that isn't the caller's |
 | `PUT /api/library/{id}` (same body) | `200` with the entry; `404` unless it is the caller's own, `409` and `400` as above; without `imageIds` the photos stay as they are |
 | `POST /api/library/{id}/pick` | `200 {imageIds}`: the entry's photos as the caller's own; `404` for an entry the caller can't see, `409` when their photo quota is full |
 | `POST /api/admin/library/images` (multipart, field `file`; admins) | `201 {"id","width","height"}`: a library photo, owned by no account |
@@ -368,7 +368,12 @@ is. A shared entry never says whose it is.
 
 The body uses `ExerciseDto`'s limits, so an entry always fits into a plan once picked, but `type`
 can't be `interval`: an interval exercise runs one user's timer. A built-in entry's name is free
-for an own entry, and two users may each have an entry of the same name.
+for a private own entry, and two users may each have a private entry of the same name. Sharing is
+stricter. An entry can't be shared under a name everyone already sees, in any case: a built-in
+entry's, or one another user shares. Otherwise a copy picked from the library and shared back
+unchanged would show everyone the same exercise twice. Renaming it is what makes it an exercise of
+its own. Two users sharing the same new name at the same moment can still both get through; there
+is no database constraint behind the check.
 
 Picking an entry copies it into the plan as an ordinary exercise with a fresh client id, so the
 plan never refers to `library_exercise`: `PUT /api/state` recreates every exercise row on each
