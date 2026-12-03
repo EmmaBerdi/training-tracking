@@ -79,3 +79,7 @@ so set them in `deploy/.env` first.
   second account: it shows in the picker as "Geteilt", without your name, and has no
   "Bearbeiten". As the admin it offers "Entfernen". Then delete it from your own account under
   "Bearbeiten".
+- [ ] #75 — The backend log of the deploy shows changeset `019-warmup-sets` ran, and a workout
+  logged before the deploy still shows its sets and its numbers in the statistics.
+- [ ] #75 — Give an exercise two warm-up sets, log them and a working set, then reload on another
+  device: the warm-up chips keep their values, and the statistics show only the working set.

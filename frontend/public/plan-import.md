@@ -58,6 +58,7 @@ Exercise {
   reps:  string              // required, ≤ 64 characters (a plain number is also accepted)
   note?: string              // optional
   desc?: string              // optional
+  warmupSets?: integer 0–10  // optional; kg, band and bw only
 
   // either both sides together:
   sets:  integer 0–99        // required unless uni is true
@@ -119,6 +120,7 @@ Exercise {
 | `reps` | yes | The target per set, as text. Shown on the card as `sets × reps · unit`. See the table below for what it means per `type`. Ranges like `"6–8"` are fine. |
 | `note` | no | A short cue shown directly under the sets: rest, tempo, intensity, what to record. E.g. `"2 min Pause, RPE 8"`. Keep it to one line. |
 | `desc` | no | A longer how-to (execution, setup, common mistakes), shown behind the ⓘ button. Plain text, a few sentences. |
+| `warmupSets` | no | Ramp-up sets before the working sets, whole number 0–10, per side. Only for `kg`, `band` and `bw`. They are logged separately and left out of statistics and records, so `sets` counts the working sets only. |
 
 | `type` | The user logs per set | Shown as | `reps` means |
 |---|---|---|---|
@@ -142,7 +144,7 @@ reps → `bw`; holds and planks → `sek`; runs or rides by time → `min`; by d
 - `short` longer than 32 characters; `title`, `sessionType`, `name` longer than 255; `reps` longer
   than 64.
 - `kind` or `type` not one of the listed codes.
-- `sets` / `setsL` / `setsR` not a whole number from 0 to 99.
+- `sets` / `setsL` / `setsR` not a whole number from 0 to 99; `warmupSets` not one from 0 to 10.
 - `uni` anything other than `true` or `false`.
 - `days` missing or empty; `blocks` or `ex` not a list; `warmup` not a list of texts.
 

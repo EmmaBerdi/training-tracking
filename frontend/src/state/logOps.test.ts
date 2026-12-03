@@ -228,6 +228,50 @@ describe('the first entry of a workout', () => {
   });
 });
 
+describe('warm-up sets', () => {
+  it('are numbered apart from the working sets and never touch them', () => {
+    let logs = logOps.setVal([], '2026-08-20', 'mo', 'squat', 'B', 0, '80', '5');
+    logs = logOps.setVal(logs, '2026-08-20', 'mo', 'squat', 'B', 0, '40', '8', 'warmup');
+
+    expect(logs[0].vals).toEqual({ squat: { B: ['80'] } });
+    expect(logs[0].reps).toEqual({ squat: { B: ['5'] } });
+    expect(logs[0].warmupVals).toEqual({ squat: { B: ['40'] } });
+    expect(logs[0].warmupReps).toEqual({ squat: { B: ['8'] } });
+    expect(logOps.getVal(logs[0], 'squat', 'B', 0, 'warmup')).toBe('40');
+    expect(logOps.getReps(logs[0], 'squat', 'B', 0, 'warmup')).toBe('8');
+    expect(logOps.getVal(logs[0], 'squat', 'B', 0)).toBe('80');
+  });
+
+  it('keeps the field once cleared, so the save says they are gone', () => {
+    let logs = logOps.setVal([], '2026-08-20', 'mo', 'squat', 'B', 0, '40', '', 'warmup');
+    logs = logOps.setVal(logs, '2026-08-20', 'mo', 'squat', 'B', 0, '', '', 'warmup');
+    expect(logs[0].warmupVals).toEqual({ squat: { B: [''] } });
+  });
+
+  it('start the workout like a working set does', () => {
+    const warmedUp = { ...log('2026-08-20', 'mo'), warmupVals: { squat: { B: ['40'] } } };
+    expect(logOps.hasValues(warmedUp)).toBe(true);
+    expect(logOps.startsWorkout(warmedUp, '80')).toBe(false);
+  });
+
+  it('remember last time per warm-up position, never mixing it with the working sets', () => {
+    const earlier: WorkoutLog = {
+      ...log('2026-08-13', 'mo', { squat: { B: ['80'] } }),
+      warmupVals: { squat: { B: ['40', '60'] } },
+      warmupReps: { squat: { B: ['8', '5'] } },
+    };
+    const last = logOps.lastSets([earlier], '2026-08-20');
+
+    expect(last.get(logOps.positionKey('squat', 'B', 0))).toEqual({ value: '80', reps: '' });
+    expect(last.get(logOps.positionKey('squat', 'B', 0, 'warmup'))).toEqual({
+      value: '40',
+      reps: '8',
+    });
+    expect(last.get(logOps.positionKey('squat', 'B', 1, 'warmup'))?.value).toBe('60');
+    expect(last.get(logOps.positionKey('squat', 'B', 1))).toBeUndefined();
+  });
+});
+
 describe('ratings', () => {
   it('rates an exercise, starting the log if needed, and removes the rating again', () => {
     let logs: WorkoutLog[] = [];

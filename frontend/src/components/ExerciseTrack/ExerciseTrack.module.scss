@@ -56,6 +56,17 @@
     }
   }
 
+  // Ramp-up sets: dashed and a little narrower, so the working sets still read as the main row.
+  &.chipWarmup {
+    min-width: 48px;
+    border-style: dashed;
+    background: transparent;
+
+    &.chipFilled {
+      background: var(--panel2);
+    }
+  }
+
   &:focus-visible {
     outline: 2px solid var(--skill);
     outline-offset: 2px;

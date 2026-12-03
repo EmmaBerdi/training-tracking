@@ -39,10 +39,17 @@ public record ExerciseDto(
         /** Index into {@link #steps} of the step the exercise is at; null without steps. */
         @Min(0) Integer step,
         /** The interval timer this exercise runs; must be one of the caller's. */
-        Long timerId
+        Long timerId,
+        /**
+         * Planned warm-up sets before the working sets; null when there are none. Also null from a
+         * client that predates warm-up sets, whose save keeps the stored count, as with {@link #steps}.
+         */
+        @Min(0) @Max(MAX_WARMUP_SETS) Integer warmupSets
 ) {
 
     public static final int MAX_IMAGES = 10;
+    /** Mirrors the CHECK on {@code exercise.warmup_sets}. */
+    public static final int MAX_WARMUP_SETS = 10;
     public static final int MAX_STEPS = 20;
 
     /** The photos this exercise carries, whichever of the two fields the client sent them in. */

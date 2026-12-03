@@ -94,6 +94,17 @@ describe('parsePlanImport', () => {
     if (!result.ok) expect(result.errors).toHaveLength(2);
   });
 
+  it('reads warm-up sets and refuses a count outside 0 to 10', () => {
+    const data = structuredClone(VALID);
+    (data.days[0].blocks[0].ex[0] as Record<string, unknown>).warmupSets = 2;
+    expect(parsed(data).days[0].blocks[0].ex[0]).toMatchObject({ warmupSets: 2 });
+
+    (data.days[0].blocks[0].ex[0] as Record<string, unknown>).warmupSets = 11;
+    const result = parse(data);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join('\n')).toMatch(/Kniebeuge.*warmupSets/);
+  });
+
   it('requires at least one day', () => {
     expect(parse({ warmup: [] }).ok).toBe(false);
     expect(parse({ days: [] }).ok).toBe(false);

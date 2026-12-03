@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import type { BlockRef, Exercise, ExerciseType } from '../../types';
-import { EXERCISE_TYPES, MAX_IMAGES, MAX_STEPS, TEXTY, UNIT } from '../../data/constants';
+import {
+  EXERCISE_TYPES,
+  MAX_IMAGES,
+  MAX_STEPS,
+  MAX_WARMUP_SETS,
+  TEXTY,
+  UNIT,
+  WITH_WARMUP,
+} from '../../data/constants';
 import { useExerciseImage } from '../../hooks/useExerciseImage';
 import { timerSummary } from '../../state/timerOps';
 import type { ExerciseActions, TimerActions } from '../actions';
@@ -269,6 +277,20 @@ export function ExerciseEditor({
               inputMode="numeric"
               value={(!x.uni && x.sets) || 1}
               onChange={(e) => actions.setSets(blockRef, x.id, 'sets', Number(e.target.value))}
+            />
+          </div>
+        )}
+        {WITH_WARMUP[x.type] && (
+          <div className={styles.field}>
+            <label htmlFor={`warmup-${x.id}`}>Aufwärmsätze</label>
+            <input
+              id={`warmup-${x.id}`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={MAX_WARMUP_SETS}
+              value={x.warmupSets ?? 0}
+              onChange={(e) => actions.setWarmupSets(blockRef, x.id, Number(e.target.value))}
             />
           </div>
         )}

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { Exercise, ExerciseType, IntervalTimer, Rating, Side } from '../../types';
-import { EFFORTS, EFFORT_LABEL, TEXTY, UNIT } from '../../data/constants';
+import type { Exercise, ExerciseType, IntervalTimer, Rating, SetKind, Side } from '../../types';
+import { EFFORTS, EFFORT_LABEL, SET_KIND, TEXTY, UNIT } from '../../data/constants';
 import { useExerciseImage } from '../../hooks/useExerciseImage';
-import { currentStep, exerciseSpec, exerciseTracks } from '../../state/planOps';
+import { currentStep, exerciseSpec, exerciseTracks, warmupCount } from '../../state/planOps';
 import type { StepSuggestion } from '../../state/progression';
 import { timerSummary } from '../../state/timerOps';
 import { formatSet } from '../../utils/format';
@@ -11,12 +11,19 @@ import styles from './ExerciseCard.module.scss';
 
 interface ExerciseCardProps {
   exercise: Exercise;
-  getVal: (exId: string, side: Side, i: number) => string;
-  lastVal: (exId: string, side: Side, i: number) => string;
-  getReps: (exId: string, side: Side, i: number) => string;
-  lastReps: (exId: string, side: Side, i: number) => string;
+  getVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   onOpenInfo: (exId: string) => void;
-  onOpenEntry: (exId: string, side: Side, i: number, name: string, type: ExerciseType) => void;
+  onOpenEntry: (
+    exId: string,
+    side: Side,
+    i: number,
+    name: string,
+    type: ExerciseType,
+    kind: SetKind,
+  ) => void;
   rating: Rating | undefined;
   /** Null removes the rating. */
   onRate: (rating: Rating | null) => void;
@@ -41,7 +48,7 @@ function lastSummary(
   const parts: string[] = [];
   for (const { side, count } of exerciseTracks(x)) {
     const sets = Array.from({ length: count }, (_, i) =>
-      formatSet(lastVal(x.id, side, i), lastReps(x.id, side, i)),
+      formatSet(lastVal(x.id, side, i, SET_KIND.work), lastReps(x.id, side, i, SET_KIND.work)),
     );
     if (sets.some(Boolean)) parts.push(SIDE_PREFIX[side] + sets.map((v) => v || '–').join(' / '));
   }
@@ -159,6 +166,7 @@ export function ExerciseCard({
           type={x.type}
           side={side}
           count={count}
+          warmupCount={warmupCount(x)}
           getVal={getVal}
           lastVal={lastVal}
           getReps={getReps}

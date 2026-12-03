@@ -1,5 +1,5 @@
 import type { Block, BlockKind, Day, Exercise, ExerciseType, Plan, SessionType } from '../types';
-import { BLOCK_KIND_LABEL, UNIT } from '../data/constants';
+import { BLOCK_KIND_LABEL, MAX_WARMUP_SETS, UNIT } from '../data/constants';
 import { uid } from '../data/plan';
 
 /** A plan day as written in the import file: no id yet, and its activity named rather than numbered. */
@@ -87,7 +87,16 @@ export function parsePlanImport(text: string): ImportResult {
     );
     const note = str(raw.note, `${label} note`, Infinity, false);
     const desc = str(raw.desc, `${label} desc`, Infinity, false);
-    const base = { id: uid(), name, type, reps: reps ?? '', note, desc };
+    let warmupSets: number | undefined;
+    if (raw.warmupSets !== undefined) {
+      const w = raw.warmupSets;
+      if (typeof w !== 'number' || !Number.isInteger(w) || w < 0 || w > MAX_WARMUP_SETS) {
+        errors.push(`${label} warmupSets: ganze Zahl von 0 bis ${MAX_WARMUP_SETS} erwartet.`);
+      } else {
+        warmupSets = w;
+      }
+    }
+    const base = { id: uid(), name, type, reps: reps ?? '', note, desc, warmupSets };
     if (raw.uni === true) {
       return {
         ...base,

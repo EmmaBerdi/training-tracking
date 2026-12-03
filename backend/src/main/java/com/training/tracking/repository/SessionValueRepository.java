@@ -14,6 +14,8 @@ public interface SessionValueRepository extends JpaRepository<SessionValue, Sess
 
     List<SessionValue> findAllBySession_UserIdAndRepsNotNull(Long userId);
 
+    List<SessionValue> findAllBySession_UserIdAndId_Kind(Long userId, String kind);
+
     /** See {@link SessionWarmupRepository#deleteAllByUserId}. */
     @Modifying
     @Query("DELETE FROM SessionValue sv WHERE sv.session.id IN "

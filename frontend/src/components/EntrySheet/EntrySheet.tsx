@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExerciseType, ProgressionStep, Side } from '../../types';
+import type { ExerciseType, ProgressionStep, SetKind, Side } from '../../types';
 import {
   QUICK,
   REPS_MAX,
   REPS_MIN,
+  SET_KIND,
   SIDE_LABEL,
   TEXTY,
   UNIT,
@@ -19,6 +20,7 @@ interface EntrySheetProps {
   type: ExerciseType;
   side: Side;
   index: number;
+  kind: SetKind;
   current: string;
   last: string;
   currentReps: string;
@@ -37,6 +39,7 @@ export function EntrySheet({
   type,
   side,
   index,
+  kind,
   current,
   last,
   currentReps,
@@ -79,7 +82,7 @@ export function EntrySheet({
     <>
       <h2 className={styles.title}>{name}</h2>
       <div className={styles.sub}>
-        Satz {index + 1}
+        {kind === SET_KIND.warmup ? 'Aufwärmsatz' : 'Satz'} {index + 1}
         {sideTxt} · {UNIT[type]}
         {lastTxt !== '' ? `  ·  zuletzt ${lastTxt}` : ''}
       </div>

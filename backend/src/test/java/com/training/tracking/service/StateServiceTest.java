@@ -74,7 +74,7 @@ class StateServiceTest {
 
     private static ExerciseDto exercise(String id, String name, String... imageIds) {
         return new ExerciseDto(id, name, "kg", false, 3, null, null, "8", "Notiz", "Anleitung",
-                imageIds.length == 0 ? null : List.of(imageIds), null, null, null, null);
+                imageIds.length == 0 ? null : List.of(imageIds), null, null, null, null, null);
     }
 
     private DayDto day(String id, ExerciseDto... exercises) {
@@ -89,7 +89,7 @@ class StateServiceTest {
     @Test
     void roundTripsAPlanWithItsLoggedValues() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
-                Map.of("ex1", Map.of("B", List.of("60", "62", ""))), List.of(true, false), null, null);
+                Map.of("ex1", Map.of("B", List.of("60", "62", ""))), List.of(true, false), null, null, null, null);
         stateService.saveState(userId, state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log)));
 
         StateDto loaded = stateService.getState(userId);
@@ -168,7 +168,7 @@ class StateServiceTest {
     @Test
     void deletingEveryPlanKeepsTheHistory() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
-                Map.of("ex1", Map.of("B", List.of("60"))), List.of(true), null, null);
+                Map.of("ex1", Map.of("B", List.of("60"))), List.of(true), null, null, null, null);
         stateService.saveState(userId, state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log)));
 
         stateService.saveState(userId, state(List.of(), List.of(log)));
@@ -185,7 +185,7 @@ class StateServiceTest {
     @Test
     void editingThePlanKeepsValuesAttachedToTheirExercise() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
-                Map.of("ex1", Map.of("B", List.of("60"))), List.of(), null, null);
+                Map.of("ex1", Map.of("B", List.of("60"))), List.of(), null, null, null, null);
         stateService.saveState(userId, state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log)));
 
         // Same exercise id, renamed, plus a new sibling — the shape of a normal plan edit.
@@ -202,7 +202,7 @@ class StateServiceTest {
 
     @Test
     void logsForAPlanThatNoLongerExistsAreStillReadable() {
-        SessionDto orphan = new SessionDto("2026-08-20", "geloescht", Map.of(), List.of(), null, null);
+        SessionDto orphan = new SessionDto("2026-08-20", "geloescht", Map.of(), List.of(), null, null, null, null);
         stateService.saveState(userId, state(List.of(day("mo")), List.of(orphan)));
 
         StateDto loaded = stateService.getState(userId);
@@ -233,7 +233,7 @@ class StateServiceTest {
 
     @Test
     void rejectsTwoLogsForTheSameDayAndDate() {
-        SessionDto log = new SessionDto("2026-08-20", "mo", Map.of(), List.of(), null, null);
+        SessionDto log = new SessionDto("2026-08-20", "mo", Map.of(), List.of(), null, null, null, null);
 
         assertThatThrownBy(() -> stateService.saveState(userId, state(List.of(day("mo")), List.of(log, log))))
                 .isInstanceOf(ResponseStatusException.class)
@@ -244,7 +244,7 @@ class StateServiceTest {
     @Test
     void rejectsALoggedSideThatIsNotBLeftOrRight() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
-                Map.of("ex1", Map.of("X", List.of("60"))), List.of(), null, null);
+                Map.of("ex1", Map.of("X", List.of("60"))), List.of(), null, null, null, null);
         StateDto bad = state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log));
 
         assertThatThrownBy(() -> stateService.saveState(userId, bad))
@@ -275,7 +275,7 @@ class StateServiceTest {
     void roundTripsTheRepsOfEachSet() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
                 Map.of("ex1", Map.of("B", List.of("60", "62.5", "65"))), List.of(),
-                Map.of("ex1", Map.of("B", List.of("8", "", "6"))), null);
+                Map.of("ex1", Map.of("B", List.of("8", "", "6"))), null, null, null);
         stateService.saveState(userId, state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log)));
 
         SessionDto loaded = stateService.getState(userId).logs().get(0);
@@ -286,7 +286,7 @@ class StateServiceTest {
     @Test
     void leavesRepsOutOfALogThatHasNone() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
-                Map.of("ex1", Map.of("B", List.of("60"))), List.of(), Map.of(), null);
+                Map.of("ex1", Map.of("B", List.of("60"))), List.of(), Map.of(), null, null, null);
         stateService.saveState(userId, state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log)));
 
         assertThat(stateService.getState(userId).logs().get(0).reps()).isNull();
@@ -297,7 +297,7 @@ class StateServiceTest {
         for (String reps : List.of("0", "1000", "8.5", "acht")) {
             SessionDto log = new SessionDto("2026-08-20", "mo",
                     Map.of("ex1", Map.of("B", List.of("60"))), List.of(),
-                    Map.of("ex1", Map.of("B", List.of(reps))), null);
+                    Map.of("ex1", Map.of("B", List.of(reps))), null, null, null);
             StateDto bad = state(List.of(day("mo", exercise("ex1", "Kniebeuge"))), List.of(log));
 
             assertThatThrownBy(() -> stateService.saveState(userId, bad))
@@ -317,19 +317,88 @@ class StateServiceTest {
         List<DayDto> plan = List.of(day("mo", exercise("ex1", "Kniebeuge")));
         stateService.saveState(userId, state(plan, List.of(new SessionDto("2026-08-20", "mo",
                 Map.of("ex1", Map.of("B", List.of("60", "62.5"))), List.of(),
-                Map.of("ex1", Map.of("B", List.of("8", "6"))), null))));
+                Map.of("ex1", Map.of("B", List.of("8", "6"))), null, null, null))));
 
         // The old client re-sends the first set unchanged and corrects the second.
         stateService.saveState(userId, state(plan, List.of(new SessionDto("2026-08-20", "mo",
-                Map.of("ex1", Map.of("B", List.of("60", "65"))), List.of(), null, null))));
+                Map.of("ex1", Map.of("B", List.of("60", "65"))), List.of(), null, null, null, null))));
 
         SessionDto loaded = stateService.getState(userId).logs().get(0);
         assertThat(loaded.reps().get("ex1").get("B")).containsExactly("8", "");
     }
 
+    private static ExerciseDto squat(Integer warmupSets) {
+        return new ExerciseDto("ex1", "Kniebeuge", "kg", false, 3, null, null, "5",
+                null, null, null, null, null, null, null, warmupSets);
+    }
+
+    @Test
+    void roundTripsWarmupSetsApartFromTheWorkingSets() {
+        SessionDto log = new SessionDto("2026-08-20", "mo",
+                Map.of("ex1", Map.of("B", List.of("80", "80"))), List.of(),
+                Map.of("ex1", Map.of("B", List.of("5", "5"))), null,
+                Map.of("ex1", Map.of("B", List.of("40", "60"))),
+                Map.of("ex1", Map.of("B", List.of("8", ""))));
+        stateService.saveState(userId, state(List.of(day("mo", squat(2))), List.of(log)));
+
+        StateDto loaded = stateService.getState(userId);
+        assertThat(loaded.plan().days().get(0).blocks().get(0).ex().get(0).warmupSets()).isEqualTo(2);
+        SessionDto loadedLog = loaded.logs().get(0);
+        assertThat(loadedLog.vals().get("ex1").get("B")).containsExactly("80", "80");
+        assertThat(loadedLog.reps().get("ex1").get("B")).containsExactly("5", "5");
+        assertThat(loadedLog.warmupVals().get("ex1").get("B")).containsExactly("40", "60");
+        assertThat(loadedLog.warmupReps().get("ex1").get("B")).containsExactly("8", "");
+    }
+
+    @Test
+    void clearsWarmupSetsAnUpToDateClientRemoved() {
+        stateService.saveState(userId, state(List.of(day("mo", squat(2))), List.of(new SessionDto("2026-08-20",
+                "mo", Map.of(), List.of(), Map.of(), null, Map.of("ex1", Map.of("B", List.of("40"))), Map.of()))));
+
+        stateService.saveState(userId, state(List.of(day("mo", squat(0))), List.of(new SessionDto("2026-08-20",
+                "mo", Map.of(), List.of(), Map.of(), null, Map.of(), Map.of()))));
+
+        StateDto loaded = stateService.getState(userId);
+        assertThat(loaded.plan().days().get(0).blocks().get(0).ex().get(0).warmupSets()).isNull();
+        assertThat(loaded.logs().get(0).warmupVals()).isNull();
+        assertThat(loaded.logs().get(0).warmupReps()).isNull();
+    }
+
+    /**
+     * As with reps: an installed app running older code must not erase warm-ups it cannot see. Nor
+     * may the reps of a warm-up set end up on the working set that shares its number and value.
+     */
+    @Test
+    void keepsWarmupSetsWhenAnOlderClientSavesWithoutThem() {
+        stateService.saveState(userId, state(List.of(day("mo", squat(1))), List.of(new SessionDto("2026-08-20",
+                "mo", Map.of("ex1", Map.of("B", List.of("60"))), List.of(), Map.of("ex1", Map.of("B", List.of(""))),
+                null, Map.of("ex1", Map.of("B", List.of("60"))), Map.of("ex1", Map.of("B", List.of("8")))))));
+
+        stateService.saveState(userId, state(List.of(day("mo", squat(null))), List.of(new SessionDto("2026-08-20",
+                "mo", Map.of("ex1", Map.of("B", List.of("60"))), List.of(), null, null, null, null))));
+
+        StateDto loaded = stateService.getState(userId);
+        assertThat(loaded.plan().days().get(0).blocks().get(0).ex().get(0).warmupSets()).isEqualTo(1);
+        SessionDto loadedLog = loaded.logs().get(0);
+        assertThat(loadedLog.reps()).isNull();
+        assertThat(loadedLog.warmupVals().get("ex1").get("B")).containsExactly("60");
+        assertThat(loadedLog.warmupReps().get("ex1").get("B")).containsExactly("8");
+    }
+
+    @Test
+    void refusesAWarmupRepCountOutsideOneTo999() {
+        SessionDto log = new SessionDto("2026-08-20", "mo", Map.of(), List.of(), Map.of(), null,
+                Map.of("ex1", Map.of("B", List.of("40"))), Map.of("ex1", Map.of("B", List.of("0"))));
+        StateDto bad = state(List.of(day("mo", squat(1))), List.of(log));
+
+        assertThatThrownBy(() -> stateService.saveState(userId, bad))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
     private static ExerciseDto intervals(List<ExerciseStepDto> steps, Integer step) {
         return new ExerciseDto("ex1", "Rudern", "kcal", false, 3, null, null, "1",
-                "90 s Pause", null, null, null, steps, step, null);
+                "90 s Pause", null, null, null, steps, step, null, null);
     }
 
     private static final List<ExerciseStepDto> STEPS = List.of(
@@ -341,7 +410,7 @@ class StateServiceTest {
     void roundTripsKcalProgressionStepsAndRatings() {
         SessionDto log = new SessionDto("2026-08-20", "mo",
                 Map.of("ex1", Map.of("B", List.of("18", "17"))), List.of(), Map.of(),
-                Map.of("ex1", new RatingDto("schwer", "W2")));
+                Map.of("ex1", new RatingDto("schwer", "W2")), null, null);
         stateService.saveState(userId, state(List.of(day("mo", intervals(STEPS, 1))), List.of(log)));
 
         StateDto loaded = stateService.getState(userId);
@@ -355,11 +424,11 @@ class StateServiceTest {
     @Test
     void clearsStepsAndRatingsAnUpToDateClientRemoved() {
         List<SessionDto> rated = List.of(new SessionDto("2026-08-20", "mo", Map.of(), List.of(), Map.of(),
-                Map.of("ex1", new RatingDto("leicht", "W1"))));
+                Map.of("ex1", new RatingDto("leicht", "W1")), null, null));
         stateService.saveState(userId, state(List.of(day("mo", intervals(STEPS, 0))), rated));
 
         stateService.saveState(userId, state(List.of(day("mo", intervals(List.of(), null))),
-                List.of(new SessionDto("2026-08-20", "mo", Map.of(), List.of(), Map.of(), Map.of()))));
+                List.of(new SessionDto("2026-08-20", "mo", Map.of(), List.of(), Map.of(), Map.of(), null, null))));
 
         StateDto loaded = stateService.getState(userId);
         ExerciseDto ex = loaded.plan().days().get(0).blocks().get(0).ex().get(0);
@@ -373,10 +442,10 @@ class StateServiceTest {
     void keepsStepsAndRatingsWhenAnOlderClientSavesWithoutThem() {
         stateService.saveState(userId, state(List.of(day("mo", intervals(STEPS, 2))),
                 List.of(new SessionDto("2026-08-20", "mo", Map.of(), List.of(), Map.of(),
-                        Map.of("ex1", new RatingDto("mittel", "Taper"))))));
+                        Map.of("ex1", new RatingDto("mittel", "Taper")), null, null))));
 
         stateService.saveState(userId, state(List.of(day("mo", intervals(null, null))),
-                List.of(new SessionDto("2026-08-20", "mo", Map.of(), List.of(), null, null))));
+                List.of(new SessionDto("2026-08-20", "mo", Map.of(), List.of(), null, null, null, null))));
 
         StateDto loaded = stateService.getState(userId);
         ExerciseDto ex = loaded.plan().days().get(0).blocks().get(0).ex().get(0);
@@ -435,7 +504,7 @@ class StateServiceTest {
     void acceptsTheSinglePictureOfAnOlderClient() {
         String image = storeImage(userId, Instant.now()).getId().toString();
         ExerciseDto legacy = new ExerciseDto("ex1", "Sprungkasten", "kg", false, 3, null, null, "8",
-                null, null, null, image, null, null, null);
+                null, null, null, image, null, null, null, null);
 
         stateService.saveState(userId, state(List.of(day("mo", legacy)), List.of()));
 

@@ -103,6 +103,17 @@ describe('exerciseSeries', () => {
     ];
     expect(stats.exerciseSeries(same, 'sq', 'B', 'kg')).toMatchObject([{ best: 70, avg: 65 }]);
   });
+
+  it('leaves warm-up sets out of best, average, volume and e1RM', () => {
+    const warmedUp: WorkoutLog = {
+      ...log('2026-11-10', { sq: { B: ['80'] } }, { sq: { B: ['5'] } }),
+      warmupVals: { sq: { B: ['40', '60'] } },
+      warmupReps: { sq: { B: ['10', '8'] } },
+    };
+    expect(stats.exerciseSeries([warmedUp], 'sq', 'B', 'kg')).toMatchObject([
+      { best: 80, avg: 80, volume: 400 },
+    ]);
+  });
 });
 
 describe('records', () => {

@@ -5,6 +5,7 @@ import type {
   LibraryEntryInput,
   PlannedSession,
   RecurringRule,
+  SetKind,
   Side,
 } from '../../types';
 import type { Release } from '../../utils/whatsNew';
@@ -12,7 +13,15 @@ import type { Release } from '../../utils/whatsNew';
 /** Which sheet is open, and the subject it was opened for. */
 export type SheetState =
   | { type: 'info'; exId: string }
-  | { type: 'entry'; exId: string; side: Side; index: number; name: string; exType: ExerciseType }
+  | {
+      type: 'entry';
+      exId: string;
+      side: Side;
+      index: number;
+      kind: SetKind;
+      name: string;
+      exType: ExerciseType;
+    }
   | { type: 'newPlan' }
   | { type: 'importPlan' }
   | { type: 'editPlan'; day: Day }

@@ -81,6 +81,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/015-calendar-feed.sql` | Hashed token of each account's calendar feed link — see [Calendar feed](#calendar-feed) |
 | `db/changelog/changes/016-user-state-revision.sql` | Save counter per user (`user.state_revision`) — see [Saving and offline edits](#saving-and-offline-edits) |
 | `db/changelog/changes/018-exercise-library.sql` | Built-in and user-created exercises to copy into a plan (`library_exercise`) — see [Exercise library](#exercise-library) |
+| `db/changelog/changes/019-warmup-sets.sql` | Warm-up sets: planned count `exercise.warmup_sets` (0–10), `session_value.kind` (`work` / `warmup`) in the primary key |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -103,7 +104,7 @@ Hibernate rewrites into whichever quote character the dialect wants.
 
 - `"user"`, `refresh_token` — accounts; refresh tokens are stored hashed so they stay revocable, grouped into the family of the login they came from, and deleted by the nightly cleanup once expired (see [Sessions](#sessions)).
 - `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`.
-- `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items, per-set logged values and per-exercise effort ratings (`session_rating`) hanging off it.
+- `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items, per-set logged values (working and warm-up sets, told apart by `session_value.kind`) and per-exercise effort ratings (`session_rating`) hanging off it.
 - `session_type`, `recurring_rule`, `recurring_rule_plan`, `recurring_rule_exception`, `planned_session` — the calendar: activity kinds, repeating series and the sessions they generate.
 
 ### Adding a change

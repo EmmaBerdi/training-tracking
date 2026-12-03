@@ -13,6 +13,9 @@ import jakarta.persistence.Table;
 @Table(name = "session_value")
 public class SessionValue {
 
+    public static final String KIND_WORK = "work";
+    public static final String KIND_WARMUP = "warmup";
+
     @EmbeddedId
     private SessionValueId id;
 

@@ -43,6 +43,7 @@ import type {
   IntervalTimer,
   Mode,
   PlannedSession,
+  SetKind,
   Side,
   View,
 } from './types';
@@ -75,7 +76,7 @@ import {
 } from './state/planOps';
 import { toDays } from './state/planImport';
 import { startsWorkout } from './state/logOps';
-import { NAV } from './data/constants';
+import { NAV, SET_KIND } from './data/constants';
 
 export function App() {
   const { status, user, logout, updateEmail } = useAuth();
@@ -274,16 +275,29 @@ function TrainingApp({
    * Logging a value also ticks the session off — on the workout's first entry only, and only while
    * it is still "geplant", so a manual "übersprungen" or a deliberate reset is never overridden.
    */
-  const logValue = (exId: string, side: Side, index: number, value: string, reps: string) => {
+  const logValue = (
+    exId: string,
+    side: Side,
+    index: number,
+    kind: SetKind,
+    value: string,
+    reps: string,
+  ) => {
     const session = mode === 'log' ? activeSession : undefined;
     if (session?.status === 'planned' && startsWorkout(t.log, value)) {
       void sessions.markStatus(session.id, 'done');
     }
-    t.setVal(exId, side, index, value, reps);
+    t.setVal(exId, side, index, kind, value, reps);
   };
 
-  const openEntry = (exId: string, side: Side, index: number, name: string, exType: ExerciseType) =>
-    setSheet({ type: 'entry', exId, side, index, name, exType });
+  const openEntry = (
+    exId: string,
+    side: Side,
+    index: number,
+    name: string,
+    exType: ExerciseType,
+    kind: SetKind,
+  ) => setSheet({ type: 'entry', exId, side, index, kind, name, exType });
 
   const exerciseActions = {
     addExercise: t.addExercise,
@@ -301,6 +315,7 @@ function TrainingApp({
     setTimer: t.setExerciseTimer,
     setText: t.setExerciseText,
     setSets: t.setExerciseSets,
+    setWarmupSets: t.setExerciseWarmupSets,
     addStep: t.addExerciseStep,
     setStepField: t.setExerciseStepField,
     removeStep: t.removeExerciseStep,
@@ -513,40 +528,42 @@ function TrainingApp({
               return exercise ? <InfoSheet exercise={exercise} onClose={closeSheet} /> : null;
             })()}
 
-          {sheet.type === 'entry' && (
-            <EntrySheet
-              key={`${sheet.exId}-${sheet.side}-${sheet.index}`}
-              name={sheet.name}
-              type={sheet.exType}
-              side={sheet.side}
-              index={sheet.index}
-              current={t.getVal(sheet.exId, sheet.side, sheet.index)}
-              last={t.lastVal(sheet.exId, sheet.side, sheet.index)}
-              currentReps={t.getReps(sheet.exId, sheet.side, sheet.index)}
-              lastReps={t.lastReps(sheet.exId, sheet.side, sheet.index)}
-              planReps={(() => {
-                const exercise = t.findExercise(sheet.exId);
-                return exercise ? exerciseReps(exercise) : '';
-              })()}
-              step={(() => {
-                const exercise = t.findExercise(sheet.exId);
-                return exercise ? currentStep(exercise) : undefined;
-              })()}
-              // Index -1 reads as empty, so the first set has no previous one.
-              previous={{
-                value: t.getVal(sheet.exId, sheet.side, sheet.index - 1),
-                reps: t.getReps(sheet.exId, sheet.side, sheet.index - 1),
-              }}
-              onSubmit={(value, reps) => {
-                logValue(sheet.exId, sheet.side, sheet.index, value, reps);
-                closeSheet();
-              }}
-              onClear={() => {
-                t.setVal(sheet.exId, sheet.side, sheet.index, '');
-                closeSheet();
-              }}
-            />
-          )}
+          {sheet.type === 'entry' &&
+            (() => {
+              const { exId, side, index, kind } = sheet;
+              const exercise = t.findExercise(exId);
+              // The plan's reps and the step's target describe working sets, not the ramp to them.
+              const working = kind === SET_KIND.work && exercise;
+              return (
+                <EntrySheet
+                  key={`${exId}-${side}-${kind}-${index}`}
+                  name={sheet.name}
+                  type={sheet.exType}
+                  side={side}
+                  index={index}
+                  kind={kind}
+                  current={t.getVal(exId, side, index, kind)}
+                  last={t.lastVal(exId, side, index, kind)}
+                  currentReps={t.getReps(exId, side, index, kind)}
+                  lastReps={t.lastReps(exId, side, index, kind)}
+                  planReps={working ? exerciseReps(working) : ''}
+                  step={working ? currentStep(working) : undefined}
+                  // Index -1 reads as empty, so the first set has no previous one.
+                  previous={{
+                    value: t.getVal(exId, side, index - 1, kind),
+                    reps: t.getReps(exId, side, index - 1, kind),
+                  }}
+                  onSubmit={(value, reps) => {
+                    logValue(exId, side, index, kind, value, reps);
+                    closeSheet();
+                  }}
+                  onClear={() => {
+                    t.setVal(exId, side, index, kind, '');
+                    closeSheet();
+                  }}
+                />
+              );
+            })()}
 
           {sheet.type === 'newPlan' && (
             <PlanSheet

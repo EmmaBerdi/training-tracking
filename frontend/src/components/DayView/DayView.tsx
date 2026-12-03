@@ -5,6 +5,7 @@ import type {
   ExerciseType,
   Mode,
   SessionType,
+  SetKind,
   Side,
   WorkoutLog,
 } from '../../types';
@@ -31,12 +32,19 @@ interface DayViewProps {
   onToggleWarmOpen: () => void;
   onToggleWarmupItem: (index: number) => void;
   warmupActions: WarmupActions;
-  getVal: (exId: string, side: Side, i: number) => string;
-  lastVal: (exId: string, side: Side, i: number) => string;
-  getReps: (exId: string, side: Side, i: number) => string;
-  lastReps: (exId: string, side: Side, i: number) => string;
+  getVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   onOpenInfo: (exId: string) => void;
-  onOpenEntry: (exId: string, side: Side, i: number, name: string, type: ExerciseType) => void;
+  onOpenEntry: (
+    exId: string,
+    side: Side,
+    i: number,
+    name: string,
+    type: ExerciseType,
+    kind: SetKind,
+  ) => void;
   actions: ExerciseActions;
   progress: ProgressActions;
   timerActions: TimerActions;

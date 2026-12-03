@@ -43,6 +43,14 @@ describe('merging offline edits into a newer server state', () => {
     expect(mergeOfflineEdits(base, base, remote)).toEqual(remote);
   });
 
+  it('counts a workout changed only in its warm-up sets as changed', () => {
+    const base = state([log('2026-08-18', 'mo', { squat: { B: ['80'] } })]);
+    const edited = { ...base.logs[0], warmupVals: { squat: { B: ['40'] } } };
+    const remote = state([log('2026-08-18', 'mo', { squat: { B: ['82'] } })]);
+
+    expect(mergeOfflineEdits(base, state([edited]), remote).logs).toEqual([edited]);
+  });
+
   it('drops a workout the device removed', () => {
     const base = state([log('2026-08-18', 'mo'), log('2026-08-20', 'mo')]);
     const local = state([base.logs[1]]);
