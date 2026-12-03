@@ -80,6 +80,11 @@
   margin-left: auto;
 }
 
+.addRow {
+  display: flex;
+  gap: 8px;
+}
+
 .addButton {
   composes: addButton from '../../styles/shared.module.scss';
 }

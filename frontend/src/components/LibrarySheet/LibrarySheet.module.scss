@@ -1,0 +1,43 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.field {
+  composes: field from '../../styles/shared.module.scss';
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.error {
+  composes: formError from '../../styles/shared.module.scss';
+}
+
+.empty {
+  composes: emptyNote from '../../styles/shared.module.scss';
+}
+
+.row {
+  composes: listRow from '../../styles/shared.module.scss';
+  justify-content: space-between;
+  padding: 12px 14px;
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.rowSummary {
+  flex: none;
+  color: var(--mute);
+  font-size: 13px;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BilateralExercise, Day, Plan, UnilateralExercise } from '../types';
+import type { BilateralExercise, Day, LibraryExercise, Plan, UnilateralExercise } from '../types';
 import * as planOps from './planOps';
 
 function exercise(id: string, over: Partial<BilateralExercise> = {}): BilateralExercise {
@@ -118,6 +118,46 @@ describe('blocks', () => {
     );
     expect(planOps.moveBlock(p, { dayId: 'mo', index: 0 }, -1)).toEqual(p);
     expect(planOps.moveBlock(p, { dayId: 'mo', index: 1 }, 1)).toEqual(p);
+  });
+});
+
+describe('library exercises', () => {
+  const plank: LibraryExercise = {
+    id: 7,
+    name: 'Plank',
+    type: 'sek',
+    uni: false,
+    blockKind: 'core',
+    description: 'Hold it.',
+  };
+
+  it('copies a library entry to the end of the block as an exercise of its own', () => {
+    const p = planOps.addLibraryExercise(plan(day('mo')), FIRST_BLOCK, plank);
+    const added = p.days[0].blocks[0].ex[2];
+
+    expect(added).toMatchObject({ name: 'Plank', type: 'sek', uni: false, desc: 'Hold it.' });
+    expect(added.id).not.toBe(String(plank.id));
+    expect(planOps.addLibraryExercise(p, FIRST_BLOCK, plank).days[0].blocks[0].ex[3].id).not.toBe(
+      added.id,
+    );
+  });
+
+  it('starts open sets and reps like a new exercise, without reps for a timed one', () => {
+    expect(planOps.exerciseFromLibrary(plank)).toMatchObject({ sets: 3, reps: '' });
+    expect(planOps.exerciseFromLibrary({ ...plank, type: 'bw' })).toMatchObject({ reps: '8' });
+    const planned = planOps.exerciseFromLibrary({ ...plank, type: 'kg', sets: 5, reps: '5' });
+    expect(planned).toMatchObject({ sets: 5, reps: '5' });
+  });
+
+  it('gives a one-sided entry the same set count on each side', () => {
+    const row = planOps.exerciseFromLibrary({ ...plank, type: 'kg', uni: true, sets: 2 });
+    expect(row).toMatchObject({ uni: true, setsL: 2, setsR: 2 });
+  });
+
+  it('leaves the description out when the entry has none', () => {
+    expect(planOps.exerciseFromLibrary({ ...plank, description: undefined })).not.toHaveProperty(
+      'desc',
+    );
   });
 });
 

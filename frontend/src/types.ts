@@ -50,6 +50,22 @@ export interface UnilateralExercise extends ExerciseBase {
 
 export type Exercise = BilateralExercise | UnilateralExercise;
 
+/**
+ * An entry of the exercise library. Picking one copies it into the plan as an ordinary exercise, so
+ * the plan never refers back to it. Sets and reps are often unset; the plan's defaults apply then.
+ */
+export interface LibraryExercise {
+  id: number;
+  name: string;
+  /** Never `interval`: a timer belongs to one account, so the library can't hand one out. */
+  type: Exclude<ExerciseType, 'interval'>;
+  uni: boolean;
+  blockKind?: BlockKind;
+  sets?: number;
+  reps?: string;
+  description?: string;
+}
+
 export interface Block {
   kind: BlockKind;
   name: string;
