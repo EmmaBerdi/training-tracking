@@ -376,6 +376,18 @@ to have a plan linked.
 Built through the schedule-driven tab strip: yesterday's session is a tab like any other (earlier
 months via the steppers), and selecting it logs under its date.
 
+### US-5.7 Log warm-up sets apart from working sets ✅
+
+> Before 3 × 5 at 80 kg, Emma does 40 × 8 and 60 × 5. She logs them, but they must not count
+> as her squat sets.
+
+Built (#71): the plan gives an exercise of type kg, band or bw a number of warm-up sets
+(`warmupSets`). They show as dashed chips before the working sets and are stored apart
+(`warmupVals` / `warmupReps`, `session_value.kind`), numbered from 0 on their own. Statistics,
+records and "zuletzt" read the working sets only; a warm-up chip prefills from the same warm-up
+last time, never from a progression target. A logged warm-up set starts the workout like any set.
+Not built: extra warm-up sets during logging without changing the plan.
+
 ---
 
 ## E6 — Looking back

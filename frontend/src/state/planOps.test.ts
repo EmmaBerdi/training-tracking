@@ -289,6 +289,35 @@ describe('exerciseTracks', () => {
   });
 });
 
+describe('warm-up sets', () => {
+  it('clamps the count into what the backend accepts, keeping 0 rather than dropping it', () => {
+    let p = plan(day('mo'));
+    p = planOps.setExerciseWarmupSets(p, FIRST_BLOCK, 'a', 2);
+    expect(p.days[0].blocks[0].ex[0].warmupSets).toBe(2);
+    p = planOps.setExerciseWarmupSets(p, FIRST_BLOCK, 'a', 50);
+    expect(p.days[0].blocks[0].ex[0].warmupSets).toBe(10);
+    p = planOps.setExerciseWarmupSets(p, FIRST_BLOCK, 'a', -1);
+    expect(p.days[0].blocks[0].ex[0].warmupSets).toBe(0);
+  });
+
+  it('counts only for types that have something to ramp up', () => {
+    expect(planOps.warmupCount(exercise('sq', { warmupSets: 2 }))).toBe(2);
+    expect(planOps.warmupCount(exercise('pu', { type: 'bw', warmupSets: 1 }))).toBe(1);
+    expect(planOps.warmupCount(exercise('pl', { type: 'sek', warmupSets: 2 }))).toBe(0);
+    expect(planOps.warmupCount(exercise('sq'))).toBe(0);
+  });
+
+  it('survive a switch to per-side tracking', () => {
+    const p = plan(
+      day('mo', {
+        blocks: [{ kind: 'core', name: 'B', ex: [exercise('a', { warmupSets: 2 })] }],
+      }),
+    );
+    const uni = planOps.setExerciseUni(p, FIRST_BLOCK, 'a', true);
+    expect(uni.days[0].blocks[0].ex[0].warmupSets).toBe(2);
+  });
+});
+
 describe('progression steps', () => {
   const steps = [{ name: 'W1', sets: 3, reps: '4' }, { name: 'W2', reps: '5' }, { name: 'Taper' }];
 

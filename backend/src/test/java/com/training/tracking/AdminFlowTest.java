@@ -280,7 +280,7 @@ class AdminFlowTest {
         Long typeId = post("/api/session-types", new CreateSessionTypeRequest("Klettern", null, null),
                 owner, SessionTypeDto.class).getBody().id();
         DayDto day = new DayDto("geheim", "GEH", typeId, "Geheimplan", List.of());
-        SessionDto log = new SessionDto("2026-08-20", "geheim", Map.of(), List.of(), null, null);
+        SessionDto log = new SessionDto("2026-08-20", "geheim", Map.of(), List.of(), null, null, null, null);
         assertThat(exchange(HttpMethod.PUT, "/api/state",
                 new StateDto(new PlanDto(List.of("Hüfte kreisen"), List.of(day)), List.of(log), null), owner, String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.OK);

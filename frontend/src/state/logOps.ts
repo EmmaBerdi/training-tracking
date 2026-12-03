@@ -1,14 +1,28 @@
-import type { ProgressionStep, Rating, Side, WorkoutLog } from '../types';
+import type { ProgressionStep, Rating, SessionValues, SetKind, Side, WorkoutLog } from '../types';
+import { SET_KIND } from '../data/constants';
 import { planRepsHint } from './planOps';
+
+/** Where each kind of set is kept in a log: its values, and the reps done with them. */
+const FIELDS = {
+  work: { vals: 'vals', reps: 'reps' },
+  warmup: { vals: 'warmupVals', reps: 'warmupReps' },
+} as const satisfies Record<SetKind, { vals: keyof WorkoutLog; reps: keyof WorkoutLog }>;
+
+type Logged = Record<string, SessionValues> | undefined;
 
 export function findLog(logs: WorkoutLog[], date: string, dayId: string): WorkoutLog | undefined {
   return logs.find((s) => s.date === date && s.dayId === dayId);
 }
 
-/** True once anything has been entered; a log holding only checked warm-up items does not count. */
+/**
+ * True once any set has been entered, a warm-up set included; a log holding only checked warm-up
+ * items does not count.
+ */
 export function hasValues(log: WorkoutLog | undefined): boolean {
-  return Object.values(log?.vals ?? {}).some((sides) =>
-    Object.values(sides).some((values) => values?.some((v) => v !== '')),
+  return [log?.vals, log?.warmupVals].some((logged) =>
+    Object.values(logged ?? {}).some((sides) =>
+      Object.values(sides).some((values) => values?.some((v) => v !== '')),
+    ),
   );
 }
 
@@ -21,12 +35,26 @@ export function startsWorkout(log: WorkoutLog | undefined, value: string): boole
   return value !== '' && !hasValues(log);
 }
 
-export function getVal(log: WorkoutLog | undefined, exId: string, side: Side, i: number): string {
-  return log?.vals[exId]?.[side]?.[i] ?? '';
+export function getVal(
+  log: WorkoutLog | undefined,
+  exId: string,
+  side: Side,
+  i: number,
+  kind: SetKind = SET_KIND.work,
+): string {
+  const logged: Logged = log?.[FIELDS[kind].vals];
+  return logged?.[exId]?.[side]?.[i] ?? '';
 }
 
-export function getReps(log: WorkoutLog | undefined, exId: string, side: Side, i: number): string {
-  return log?.reps?.[exId]?.[side]?.[i] ?? '';
+export function getReps(
+  log: WorkoutLog | undefined,
+  exId: string,
+  side: Side,
+  i: number,
+  kind: SetKind = SET_KIND.work,
+): string {
+  const logged: Logged = log?.[FIELDS[kind].reps];
+  return logged?.[exId]?.[side]?.[i] ?? '';
 }
 
 /** A set as entered: its value, and the reps done with it ('' when none were logged). */
@@ -50,21 +78,30 @@ export function lastSets(logs: WorkoutLog[], beforeDate: string): Map<string, Se
 
   // Ascending, so a later workout overwrites an earlier one for the same position.
   for (const log of earlier) {
-    for (const [exId, sides] of Object.entries(log.vals)) {
-      for (const [side, values] of Object.entries(sides)) {
-        values?.forEach((value, i) => {
-          if (value === '') return;
-          const reps = getReps(log, exId, side as Side, i);
-          byPosition.set(positionKey(exId, side as Side, i), { value, reps });
-        });
+    for (const kind of [SET_KIND.work, SET_KIND.warmup]) {
+      const logged: Logged = log[FIELDS[kind].vals];
+      for (const [exId, sides] of Object.entries(logged ?? {})) {
+        for (const [side, values] of Object.entries(sides)) {
+          values?.forEach((value, i) => {
+            if (value === '') return;
+            const reps = getReps(log, exId, side as Side, i, kind);
+            byPosition.set(positionKey(exId, side as Side, i, kind), { value, reps });
+          });
+        }
       }
     }
   }
   return byPosition;
 }
 
-export function positionKey(exId: string, side: Side, i: number): string {
-  return `${exId}:${side}:${i}`;
+/** Warm-up sets number apart from working sets, so their positions get a key of their own. */
+export function positionKey(
+  exId: string,
+  side: Side,
+  i: number,
+  kind: SetKind = SET_KIND.work,
+): string {
+  return kind === SET_KIND.warmup ? `${exId}:${side}:w${i}` : `${exId}:${side}:${i}`;
 }
 
 export interface EntrySources {
@@ -108,17 +145,27 @@ export function setVal(
   i: number,
   value: string,
   reps = '',
+  kind: SetKind = SET_KIND.work,
 ): WorkoutLog[] {
+  const fields = FIELDS[kind];
   return upsert(logs, date, dayId, (log) => {
-    const sideVals = [...(log.vals[exId]?.[side] ?? [])];
+    const vals: Logged = log[fields.vals];
+    const sideVals = [...(vals?.[exId]?.[side] ?? [])];
     sideVals[i] = value;
-    const next = { ...log, vals: { ...log.vals, [exId]: { ...log.vals[exId], [side]: sideVals } } };
+    const next = {
+      ...log,
+      [fields.vals]: { ...vals, [exId]: { ...vals?.[exId], [side]: sideVals } },
+    };
     // Reps never outlive their value; and a log that never had any stays without the field.
     const setReps = value === '' ? '' : reps;
-    if (setReps === '' && !log.reps?.[exId]?.[side]) return next;
-    const sideReps = [...(log.reps?.[exId]?.[side] ?? [])];
+    const logged: Logged = log[fields.reps];
+    if (setReps === '' && !logged?.[exId]?.[side]) return next;
+    const sideReps = [...(logged?.[exId]?.[side] ?? [])];
     sideReps[i] = setReps;
-    return { ...next, reps: { ...log.reps, [exId]: { ...log.reps?.[exId], [side]: sideReps } } };
+    return {
+      ...next,
+      [fields.reps]: { ...logged, [exId]: { ...logged?.[exId], [side]: sideReps } },
+    };
   });
 }
 

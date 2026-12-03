@@ -13,7 +13,7 @@ import type {
   UnilateralExercise,
 } from '../types';
 import { uid } from '../data/plan';
-import { MAX_STEPS, WITH_REPS } from '../data/constants';
+import { MAX_STEPS, MAX_WARMUP_SETS, WITH_REPS, WITH_WARMUP } from '../data/constants';
 
 const NEW_SETS = 3;
 const NEW_REPS = '8';
@@ -82,6 +82,14 @@ export function exerciseTracks(x: Exercise): { side: Side; count: number }[] {
   ]
     .filter((t) => t.count > 0)
     .map((t) => ({ ...t, count: stepSets ?? t.count }));
+}
+
+/**
+ * How many warm-up sets lead up to each side's working sets. A type with nothing to ramp has none,
+ * whatever the plan kept from before its type was changed.
+ */
+export function warmupCount(x: Exercise): number {
+  return WITH_WARMUP[x.type] ? (x.warmupSets ?? 0) : 0;
 }
 
 /** The rep text in force: the current step's, else the plan's. */
@@ -236,8 +244,8 @@ export type ExerciseSetsField = 'sets' | 'setsL' | 'setsR';
 
 function convertUni(x: Exercise, uni: boolean): Exercise {
   if (x.uni === uni) return x;
-  const { id, name, type, reps, note, desc, imageIds, steps, step, timerId } = x;
-  const base = { id, name, type, reps, note, desc, imageIds, steps, step, timerId };
+  const { id, name, type, reps, note, desc, imageIds, steps, step, timerId, warmupSets } = x;
+  const base = { id, name, type, reps, note, desc, imageIds, steps, step, timerId, warmupSets };
   if (uni) {
     const fallback = (x as BilateralExercise).sets || 3;
     return { ...base, uni: true, setsL: fallback, setsR: fallback };
@@ -356,6 +364,17 @@ export function setExerciseSets(
 ): Plan {
   const clamped = Math.min(99, Math.max(0, value || 0));
   return withExercise(plan, ref, exId, (x) => ({ ...x, [field]: clamped }) as Exercise);
+}
+
+/** Kept as 0 rather than dropped: the backend reads a missing count as a client predating it. */
+export function setExerciseWarmupSets(
+  plan: Plan,
+  ref: BlockRef,
+  exId: string,
+  value: number,
+): Plan {
+  const clamped = Math.min(MAX_WARMUP_SETS, Math.max(0, Math.trunc(value) || 0));
+  return withExercise(plan, ref, exId, (x) => ({ ...x, warmupSets: clamped }));
 }
 
 export type StepField = 'name' | 'sets' | 'reps' | 'text' | 'target';

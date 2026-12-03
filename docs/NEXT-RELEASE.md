@@ -75,3 +75,7 @@ so set them in `deploy/.env` first.
   error. The next restart logs no `Exercise library:` line at all, since nothing changed.
 - [ ] #73 — On the iPhone, in Plan mode, tap "+ Aus Bibliothek" in a block, search "plank" and
   pick it: it lands at the end of the block as "Plank" in Sek with its instructions behind the i.
+- [ ] #71 — The backend log of the deploy shows changeset `019-warmup-sets` ran, and a workout
+  logged before the deploy still shows its sets and its numbers in the statistics.
+- [ ] #71 — Give an exercise two warm-up sets, log them and a working set, then reload on another
+  device: the warm-up chips keep their values, and the statistics show only the working set.

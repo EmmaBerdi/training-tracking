@@ -1,4 +1,13 @@
-import type { BlockKind, Effort, ExerciseType, Mode, Side, UserStatus, View } from '../types';
+import type {
+  BlockKind,
+  Effort,
+  ExerciseType,
+  Mode,
+  SetKind,
+  Side,
+  UserStatus,
+  View,
+} from '../types';
 import type { PhaseKind } from '../state/timerOps';
 
 /**
@@ -24,6 +33,21 @@ export const EXERCISE_TYPES = Object.keys(UNIT) as ExerciseType[];
  * already is the rep count; the remaining types measure something reps don't apply to.
  */
 export const WITH_REPS: Partial<Record<ExerciseType, true>> = { kg: true, band: true };
+
+/** Named set kinds, so no code compares against a bare `'warmup'`. */
+export const SET_KIND = {
+  work: 'work',
+  warmup: 'warmup',
+} as const satisfies Record<SetKind, SetKind>;
+
+/**
+ * Types whose working sets may follow warm-up sets: a load to ramp up to, or a rep count to build
+ * towards. Times, distances and intervals have nothing to ramp.
+ */
+export const WITH_WARMUP: Partial<Record<ExerciseType, true>> = { kg: true, band: true, bw: true };
+
+/** Warm-up sets one exercise can plan; mirrors the CHECK on `exercise.warmup_sets`. */
+export const MAX_WARMUP_SETS = 10;
 
 /** The rep counts a set accepts; mirrors the CHECK on `session_value.reps`. */
 export const REPS_MIN = 1;

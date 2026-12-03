@@ -35,6 +35,8 @@ interface ExerciseBase {
   step?: number;
   /** The interval timer an `interval` exercise runs, by its backend id. */
   timerId?: number;
+  /** Warm-up sets before the working sets, per side; sent as 0 once edited, like `steps` as []. */
+  warmupSets?: number;
 }
 
 export interface BilateralExercise extends ExerciseBase {
@@ -89,6 +91,9 @@ export interface Plan {
 /** Values logged for one exercise, keyed by side; each array is indexed by set number. */
 export type SessionValues = Partial<Record<Side, string[]>>;
 
+/** Whether a logged set counts or only led up to the ones that do; mirrors `session_value.kind`. */
+export type SetKind = 'work' | 'warmup';
+
 /** One logged workout: what was entered on `date` against the plan `dayId`. */
 export interface WorkoutLog {
   date: string;
@@ -99,6 +104,13 @@ export interface WorkoutLog {
   /** How hard each exercise felt, by exercise id; kept as {} once rated, like `steps`. */
   ratings?: Record<string, Rating>;
   warm: boolean[];
+  /**
+   * Warm-up sets, shaped like `vals` but numbered apart from the working sets, so stats and "last
+   * time" never mix the two. Kept as {} once logged, so the backend can tell a cleared one apart.
+   */
+  warmupVals?: Record<string, SessionValues>;
+  /** Reps per warm-up set, shaped like `warmupVals`. */
+  warmupReps?: Record<string, SessionValues>;
 }
 
 /** An effort rating with the progression step it was given at. */

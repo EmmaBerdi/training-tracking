@@ -27,6 +27,15 @@ public record SessionDto(
          * the stored ones, as with {@code reps}.
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        Map<String, @Valid RatingDto> ratings
+        Map<String, @Valid RatingDto> ratings,
+        /**
+         * The warm-up sets, shaped like {@code vals} and numbered apart from the working sets. Null
+         * when the client predates warm-up sets, which keeps the stored ones, as with {@code reps}.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Map<String, Map<String, List<String>>> warmupVals,
+        /** The reps of each warm-up set, shaped like {@code warmupVals}, as {@code reps} is to {@code vals}. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Map<String, Map<String, List<String>>> warmupReps
 ) {
 }

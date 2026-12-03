@@ -1,4 +1,4 @@
-import type { Block, BlockKind, BlockRef, ExerciseType, Side } from '../../types';
+import type { Block, BlockKind, BlockRef, ExerciseType, SetKind, Side } from '../../types';
 import { BLOCK_KINDS, BLOCK_KIND_LABEL } from '../../data/constants';
 import { blockAccent } from '../../utils/cssVar';
 import { ExerciseCard } from '../ExerciseCard/ExerciseCard';
@@ -12,12 +12,19 @@ interface BlockSectionProps {
   isFirst: boolean;
   isLast: boolean;
   editing: boolean;
-  getVal: (exId: string, side: Side, i: number) => string;
-  lastVal: (exId: string, side: Side, i: number) => string;
-  getReps: (exId: string, side: Side, i: number) => string;
-  lastReps: (exId: string, side: Side, i: number) => string;
+  getVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   onOpenInfo: (exId: string) => void;
-  onOpenEntry: (exId: string, side: Side, i: number, name: string, type: ExerciseType) => void;
+  onOpenEntry: (
+    exId: string,
+    side: Side,
+    i: number,
+    name: string,
+    type: ExerciseType,
+    kind: SetKind,
+  ) => void;
   actions: ExerciseActions;
   progress: ProgressActions;
   timerActions: TimerActions;

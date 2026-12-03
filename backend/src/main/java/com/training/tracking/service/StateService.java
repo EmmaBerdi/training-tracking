@@ -175,18 +175,30 @@ public class StateService {
 
         List<SessionDto> result = new ArrayList<>();
         for (Session s : sessions) {
-            List<SessionValue> values = valuesBySession.getOrDefault(s.getId(), List.of());
-            boolean anyReps = values.stream().anyMatch(sv -> sv.getReps() != null);
+            Map<Boolean, List<SessionValue>> byKind = valuesBySession.getOrDefault(s.getId(), List.of()).stream()
+                    .collect(Collectors.partitioningBy(sv -> SessionValue.KIND_WARMUP.equals(sv.getId().getKind())));
+            List<SessionValue> work = byKind.get(false);
+            List<SessionValue> warmups = byKind.get(true);
             result.add(new SessionDto(
                     s.getSessionDate().toString(),
                     s.getDayKey(),
-                    perSet(values, clientIdByExerciseId, SessionValue::getValue),
+                    perSet(work, clientIdByExerciseId, SessionValue::getValue),
                     warmupFlags(warmupBySession.getOrDefault(s.getId(), List.of())),
-                    anyReps ? perSet(values, clientIdByExerciseId,
-                            sv -> sv.getReps() == null ? "" : sv.getReps().toString()) : null,
-                    ratingsBySession.get(s.getId())));
+                    repsOrNull(work, clientIdByExerciseId),
+                    ratingsBySession.get(s.getId()),
+                    warmups.isEmpty() ? null : perSet(warmups, clientIdByExerciseId, SessionValue::getValue),
+                    repsOrNull(warmups, clientIdByExerciseId)));
         }
         return result;
+    }
+
+    /** The reps per set, or null when none of these sets has any. */
+    private static Map<String, Map<String, List<String>>> repsOrNull(
+            List<SessionValue> values, Map<Long, String> clientIdByExerciseId) {
+        if (values.stream().allMatch(sv -> sv.getReps() == null)) {
+            return null;
+        }
+        return perSet(values, clientIdByExerciseId, sv -> sv.getReps() == null ? "" : sv.getReps().toString());
     }
 
     /** Row presence means checked, so the flag list is only as long as its last checked position. */
@@ -231,7 +243,8 @@ public class StateService {
         return new ExerciseDto(e.getClientId(), e.getName(), e.getType(), e.isUni(),
                 e.getSets(), e.getSetsL(), e.getSetsR(), e.getReps(), e.getNote(), e.getDescription(),
                 images.isEmpty() ? null : images, images.isEmpty() ? null : images.get(0),
-                steps.isEmpty() ? null : steps, steps.isEmpty() ? null : e.getCurrentStep(), e.getTimerId());
+                steps.isEmpty() ? null : steps, steps.isEmpty() ? null : e.getCurrentStep(), e.getTimerId(),
+                e.getWarmupSets() == 0 ? null : (int) e.getWarmupSets());
     }
 
     @Transactional
@@ -261,6 +274,11 @@ public class StateService {
                 ? storedSteps(userId) : Map.of();
         Map<String, Map<String, RatingDto>> carriedRatings = logDtos.stream().anyMatch(l -> l.ratings() == null)
                 ? storedRatings(userId) : Map.of();
+        // And for warm-up sets: both the planned count and the sets logged.
+        Map<String, Short> carriedWarmupSets = submittedExercises(dayDtos).anyMatch(ex -> ex.warmupSets() == null)
+                ? storedWarmupSets(userId) : Map.of();
+        Map<String, LoggedSets> carriedWarmups = logDtos.stream().anyMatch(l -> l.warmupVals() == null)
+                ? storedWarmups(userId) : Map.of();
 
         wipe(userId);
 
@@ -272,8 +290,9 @@ public class StateService {
         }
         dayRepository.saveAllAndFlush(days);
 
-        Map<String, Exercise> exerciseByClientId = saveBlocksAndExercises(userId, dayDtos, days, carriedSteps);
-        saveLogs(userId, logDtos, exerciseByClientId, carriedReps, carriedRatings);
+        Map<String, Exercise> exerciseByClientId =
+                saveBlocksAndExercises(userId, dayDtos, days, carriedSteps, carriedWarmupSets);
+        saveLogs(userId, logDtos, exerciseByClientId, carriedReps, carriedRatings, carriedWarmups);
 
         // After the exercises are back in place, so the surviving references are visible to the sweep.
         exerciseImageService.collectOrphans(userId);
@@ -344,7 +363,8 @@ public class StateService {
     }
 
     private Map<String, Exercise> saveBlocksAndExercises(Long userId, List<DayDto> dayDtos, List<Day> days,
-                                                         Map<String, StoredSteps> carriedSteps) {
+                                                         Map<String, StoredSteps> carriedSteps,
+                                                         Map<String, Short> carriedWarmupSets) {
         Map<String, Day> dayByKey = new LinkedHashMap<>();
         days.forEach(d -> dayByKey.put(d.getDayKey(), d));
 
@@ -370,7 +390,7 @@ public class StateService {
         for (int bi = 0; bi < blocks.size(); bi++) {
             List<ExerciseDto> exDtos = exercisesPerBlock.get(bi);
             for (int i = 0; i < exDtos.size(); i++) {
-                exercises.add(toExercise(exDtos.get(i), blocks.get(bi), i, carriedSteps));
+                exercises.add(toExercise(exDtos.get(i), blocks.get(bi), i, carriedSteps, carriedWarmupSets));
             }
         }
         exerciseRepository.saveAllAndFlush(exercises);
@@ -381,7 +401,8 @@ public class StateService {
     }
 
     private void saveLogs(Long userId, List<SessionDto> logDtos, Map<String, Exercise> exerciseByClientId,
-                          Map<String, Short> carriedReps, Map<String, Map<String, RatingDto>> carriedRatings) {
+                          Map<String, Short> carriedReps, Map<String, Map<String, RatingDto>> carriedRatings,
+                          Map<String, LoggedSets> carriedWarmups) {
         List<Session> sessions = new ArrayList<>();
         for (SessionDto logDto : logDtos) {
             Session session = new Session();
@@ -398,7 +419,7 @@ public class StateService {
         for (int i = 0; i < logDtos.size(); i++) {
             SessionDto logDto = logDtos.get(i);
             collectWarmups(logDto, sessions.get(i), sessionWarmups);
-            collectValues(logDto, sessions.get(i), exerciseByClientId, carriedReps, sessionValues);
+            collectValues(logDto, sessions.get(i), exerciseByClientId, carriedReps, carriedWarmups, sessionValues);
             collectRatings(logDto.ratings() != null ? logDto.ratings()
                             : carriedRatings.getOrDefault(logKey(logDto.date(), logDto.dayId()), Map.of()),
                     sessions.get(i), sessionRatings);
@@ -433,7 +454,7 @@ public class StateService {
     }
 
     private Exercise toExercise(ExerciseDto ex, Block block, int position,
-                                Map<String, StoredSteps> carriedSteps) {
+                                Map<String, StoredSteps> carriedSteps, Map<String, Short> carriedWarmupSets) {
         Exercise entity = new Exercise();
         entity.setClientId(ex.id());
         entity.setBlock(block);
@@ -443,6 +464,8 @@ public class StateService {
         entity.setSets(ex.sets());
         entity.setSetsL(ex.setsL());
         entity.setSetsR(ex.setsR());
+        entity.setWarmupSets(ex.warmupSets() != null ? ex.warmupSets().shortValue()
+                : carriedWarmupSets.getOrDefault(ex.id(), (short) 0));
         entity.setReps(ex.reps());
         entity.setNote(ex.note());
         entity.setDescription(ex.desc());
@@ -496,6 +519,9 @@ public class StateService {
     private Map<String, Short> storedReps(Long userId) {
         Map<String, Short> reps = new HashMap<>();
         for (SessionValue sv : sessionValueRepository.findAllBySession_UserIdAndRepsNotNull(userId)) {
+            if (SessionValue.KIND_WARMUP.equals(sv.getId().getKind())) {
+                continue; // warm-ups number apart from the working sets; storedWarmups carries them
+            }
             Session s = sv.getSession();
             reps.put(setKey(s.getSessionDate().toString(), s.getDayKey(), sv.getExercise().getClientId(),
                     sv.getId().getSide(), sv.getId().getSetIndex(), sv.getValue()), sv.getReps());
@@ -515,6 +541,42 @@ public class StateService {
             byClientId.put(ex.getClientId(), new StoredSteps(List.copyOf(ex.getSteps()), ex.getCurrentStep()));
         }
         return byClientId;
+    }
+
+    /** The stored planned warm-up count per exercise client id, for those that have any. */
+    private Map<String, Short> storedWarmupSets(Long userId) {
+        Map<String, Short> byClientId = new HashMap<>();
+        for (Exercise ex : exerciseRepository.findAllByBlock_UserIdOrderByPosition(userId)) {
+            if (ex.getWarmupSets() > 0) {
+                byClientId.put(ex.getClientId(), ex.getWarmupSets());
+            }
+        }
+        return byClientId;
+    }
+
+    /** Logged sets of one kind in the shape the client sends them: values, and reps per set. */
+    private record LoggedSets(Map<String, Map<String, List<String>>> vals,
+                              Map<String, Map<String, List<String>>> reps) {
+        static final LoggedSets NONE = new LoggedSets(Map.of(), Map.of());
+    }
+
+    /** The stored warm-up sets, per workout as {@link #logKey} names it. */
+    private Map<String, LoggedSets> storedWarmups(Long userId) {
+        Map<Long, List<SessionValue>> bySession = new HashMap<>();
+        Map<Long, String> clientIdByExerciseId = new HashMap<>();
+        for (SessionValue sv : sessionValueRepository.findAllBySession_UserIdAndId_Kind(userId,
+                SessionValue.KIND_WARMUP)) {
+            bySession.computeIfAbsent(sv.getId().getSessionId(), k -> new ArrayList<>()).add(sv);
+            clientIdByExerciseId.put(sv.getId().getExerciseId(), sv.getExercise().getClientId());
+        }
+        Map<String, LoggedSets> warmups = new HashMap<>();
+        for (List<SessionValue> values : bySession.values()) {
+            Session s = values.get(0).getSession();
+            Map<String, Map<String, List<String>>> reps = repsOrNull(values, clientIdByExerciseId);
+            warmups.put(logKey(s.getSessionDate().toString(), s.getDayKey()), new LoggedSets(
+                    perSet(values, clientIdByExerciseId, SessionValue::getValue), reps == null ? Map.of() : reps));
+        }
+        return warmups;
     }
 
     /** The stored ratings, per workout as {@link #logKey} names it, then per exercise client id. */
@@ -556,9 +618,34 @@ public class StateService {
         throw badRequest("reps must be a whole number from " + MIN_REPS + " to " + MAX_REPS + ", got " + raw);
     }
 
+    /**
+     * The working sets, then the warm-up sets. A client that predates warm-ups sends neither of their
+     * fields and gets the stored ones carried over; one that knows them sends their reps alongside, so
+     * only working sets ever fall back on {@code carriedReps}.
+     */
     private void collectValues(SessionDto logDto, Session session, Map<String, Exercise> exerciseByClientId,
-                                Map<String, Short> carriedReps, List<SessionValue> out) {
-        Map<String, Map<String, List<String>>> vals = logDto.vals() == null ? Map.of() : logDto.vals();
+                                Map<String, Short> carriedReps, Map<String, LoggedSets> carriedWarmups,
+                                List<SessionValue> out) {
+        collectSets(session, SessionValue.KIND_WORK, logDto.vals(), logDto.reps(), exerciseByClientId,
+                (clientId, side, setIdx, value) -> carriedReps.get(
+                        setKey(logDto.date(), logDto.dayId(), clientId, side, setIdx, value)), out);
+        LoggedSets warmups = logDto.warmupVals() != null
+                ? new LoggedSets(logDto.warmupVals(), logDto.warmupReps() == null ? Map.of() : logDto.warmupReps())
+                : carriedWarmups.getOrDefault(logKey(logDto.date(), logDto.dayId()), LoggedSets.NONE);
+        collectSets(session, SessionValue.KIND_WARMUP, warmups.vals(), warmups.reps(), exerciseByClientId,
+                (clientId, side, setIdx, value) -> null, out);
+    }
+
+    /** The reps of a set whose workout came without any, looked up by what identifies the set. */
+    @FunctionalInterface
+    private interface CarriedReps {
+        Short of(String clientId, String side, int setIdx, String value);
+    }
+
+    private void collectSets(Session session, String kind, Map<String, Map<String, List<String>>> sets,
+                             Map<String, Map<String, List<String>>> reps, Map<String, Exercise> exerciseByClientId,
+                             CarriedReps carriedReps, List<SessionValue> out) {
+        Map<String, Map<String, List<String>>> vals = sets == null ? Map.of() : sets;
         for (Map.Entry<String, Map<String, List<String>>> exEntry : vals.entrySet()) {
             Exercise exercise = exerciseByClientId.get(exEntry.getKey());
             if (exercise == null) {
@@ -579,14 +666,13 @@ public class StateService {
                         throw badRequest("logged value must be at most " + MAX_VALUE_LENGTH + " characters");
                     }
                     SessionValue sv = new SessionValue();
-                    sv.setId(new SessionValueId(session.getId(), exercise.getId(), side, setIdx));
+                    sv.setId(new SessionValueId(session.getId(), exercise.getId(), side, kind, setIdx));
                     sv.setSession(session);
                     sv.setExercise(exercise);
                     sv.setValue(value);
-                    sv.setReps(logDto.reps() != null
-                            ? parseReps(logDto.reps(), exEntry.getKey(), side, setIdx)
-                            : carriedReps.get(setKey(logDto.date(), logDto.dayId(), exEntry.getKey(), side,
-                                    setIdx, value)));
+                    sv.setReps(reps != null
+                            ? parseReps(reps, exEntry.getKey(), side, setIdx)
+                            : carriedReps.of(exEntry.getKey(), side, setIdx, value));
                     out.add(sv);
                 }
             }

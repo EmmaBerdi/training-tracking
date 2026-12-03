@@ -51,6 +51,10 @@ public class Exercise {
     @Column(name = "sets_r")
     private Integer setsR;
 
+    /** Planned warm-up sets before the working sets; the same count on each side of a unilateral one. */
+    @Column(name = "warmup_sets", nullable = false)
+    private short warmupSets;
+
     @Column(nullable = false, length = 64)
     private String reps;
 
@@ -119,6 +123,9 @@ public class Exercise {
 
     public Integer getSetsR() { return setsR; }
     public void setSetsR(Integer setsR) { this.setsR = setsR; }
+
+    public short getWarmupSets() { return warmupSets; }
+    public void setWarmupSets(short warmupSets) { this.warmupSets = warmupSets; }
 
     public String getReps() { return reps; }
     public void setReps(String reps) { this.reps = reps; }

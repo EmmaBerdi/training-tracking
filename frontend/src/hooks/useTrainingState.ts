@@ -7,6 +7,7 @@ import type {
   Exercise,
   LibraryExercise,
   Rating,
+  SetKind,
   Side,
 } from '../types';
 import { emptyPlan, uid } from '../data/plan';
@@ -265,6 +266,11 @@ export function useTrainingState(
       updatePlan((p) => planOps.setExerciseSets(p, ref, exId, field, value)),
     [updatePlan],
   );
+  const setExerciseWarmupSets = useCallback(
+    (ref: BlockRef, exId: string, value: number) =>
+      updatePlan((p) => planOps.setExerciseWarmupSets(p, ref, exId, value)),
+    [updatePlan],
+  );
 
   const addExerciseStep = useCallback(
     (ref: BlockRef, exId: string) => updatePlan((p) => planOps.addExerciseStep(p, ref, exId)),
@@ -348,8 +354,8 @@ export function useTrainingState(
   );
 
   const setVal = useCallback(
-    (exId: string, side: Side, i: number, value: string, reps = '') =>
-      updateLogs((l) => logOps.setVal(l, selectedDate, dayId, exId, side, i, value, reps)),
+    (exId: string, side: Side, i: number, kind: SetKind, value: string, reps = '') =>
+      updateLogs((l) => logOps.setVal(l, selectedDate, dayId, exId, side, i, value, reps, kind)),
     [updateLogs, selectedDate, dayId],
   );
   const setRating = useCallback(
@@ -372,21 +378,22 @@ export function useTrainingState(
   );
 
   const getVal = useCallback(
-    (exId: string, side: Side, i: number) => logOps.getVal(log, exId, side, i),
+    (exId: string, side: Side, i: number, kind: SetKind) => logOps.getVal(log, exId, side, i, kind),
     [log],
   );
   const getReps = useCallback(
-    (exId: string, side: Side, i: number) => logOps.getReps(log, exId, side, i),
+    (exId: string, side: Side, i: number, kind: SetKind) =>
+      logOps.getReps(log, exId, side, i, kind),
     [log],
   );
   const lastVal = useCallback(
-    (exId: string, side: Side, i: number) =>
-      previous.get(logOps.positionKey(exId, side, i))?.value ?? '',
+    (exId: string, side: Side, i: number, kind: SetKind) =>
+      previous.get(logOps.positionKey(exId, side, i, kind))?.value ?? '',
     [previous],
   );
   const lastReps = useCallback(
-    (exId: string, side: Side, i: number) =>
-      previous.get(logOps.positionKey(exId, side, i))?.reps ?? '',
+    (exId: string, side: Side, i: number, kind: SetKind) =>
+      previous.get(logOps.positionKey(exId, side, i, kind))?.reps ?? '',
     [previous],
   );
   const getRating = useCallback((exId: string) => logOps.getRating(log, exId), [log]);
@@ -435,6 +442,7 @@ export function useTrainingState(
     clearTimer,
     setExerciseText,
     setExerciseSets,
+    setExerciseWarmupSets,
     addExerciseStep,
     setExerciseStepField,
     removeExerciseStep,
