@@ -26,8 +26,8 @@ public interface ExerciseImageRepository extends JpaRepository<ExerciseImage, UU
     List<UUID> findOwnedIds(@Param("userId") Long userId, @Param("ids") Collection<UUID> ids);
 
     /**
-     * Drops this user's pictures that no exercise points at any more — the plan no longer carries
-     * the reference, so nothing can ever reach them again.
+     * Drops this user's pictures that neither a plan exercise nor a library entry points at any
+     * more — nothing can ever reach them again.
      *
      * <p>{@code cutoff} spares images uploaded moments ago: the upload answers before the plan that
      * will reference it is saved, and a save arriving in between would otherwise collect a picture
@@ -35,6 +35,7 @@ public interface ExerciseImageRepository extends JpaRepository<ExerciseImage, UU
      */
     @Modifying
     @Query("DELETE FROM ExerciseImage i WHERE i.userId = :userId AND i.createdAt < :cutoff "
-            + "AND NOT EXISTS (SELECT 1 FROM Exercise e JOIN e.imageIds img WHERE img = i.id)")
+            + "AND NOT EXISTS (SELECT 1 FROM Exercise e JOIN e.imageIds img WHERE img = i.id) "
+            + "AND NOT EXISTS (SELECT 1 FROM LibraryExercise l JOIN l.imageIds limg WHERE limg = i.id)")
     int deleteUnreferenced(@Param("userId") Long userId, @Param("cutoff") Instant cutoff);
 }

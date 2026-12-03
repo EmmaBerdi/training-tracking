@@ -2,6 +2,7 @@ package com.training.tracking.web;
 
 import com.training.tracking.dto.LibraryExerciseDto;
 import com.training.tracking.dto.LibraryExerciseRequest;
+import com.training.tracking.dto.LibraryPickDto;
 import com.training.tracking.security.UserPrincipal;
 import com.training.tracking.service.LibraryExerciseService;
 import jakarta.validation.Valid;
@@ -51,6 +52,12 @@ public class LibraryExerciseController {
                                      @PathVariable Long id,
                                      @Valid @RequestBody LibraryExerciseRequest request) {
         return libraryExerciseService.update(principal.id(), id, request);
+    }
+
+    /** Picking an entry for the plan: hands back its setup photos as the caller's own. */
+    @PostMapping("/{id}/pick")
+    public LibraryPickDto pick(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+        return libraryExerciseService.pick(principal.id(), id);
     }
 
     @DeleteMapping("/{id}")

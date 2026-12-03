@@ -224,8 +224,8 @@ export function useTrainingState(
     [updatePlan],
   );
   const addLibraryExercise = useCallback(
-    (ref: BlockRef, entry: LibraryExercise) =>
-      updatePlan((p) => planOps.addLibraryExercise(p, ref, entry)),
+    (ref: BlockRef, entry: LibraryExercise, imageIds: string[]) =>
+      updatePlan((p) => planOps.addLibraryExercise(p, ref, entry, imageIds)),
     [updatePlan],
   );
   const deleteExercise = useCallback(

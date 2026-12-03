@@ -83,3 +83,7 @@ so set them in `deploy/.env` first.
   logged before the deploy still shows its sets and its numbers in the statistics.
 - [ ] #75 — Give an exercise two warm-up sets, log them and a working set, then reload on another
   device: the warm-up chips keep their values, and the statistics show only the working set.
+- [ ] #76 — The backend log of the deploy shows changeset `020-library-exercise-image` ran.
+- [ ] #76 — Save an exercise with a setup photo via "In Bibliothek", shared. Pick it as a second
+  account: the photo shows on its copy. Then remove the photo from the exercise in your own plan,
+  and after the next save the library entry still shows it under "Bearbeiten".

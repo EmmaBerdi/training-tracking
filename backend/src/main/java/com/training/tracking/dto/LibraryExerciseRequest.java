@@ -7,6 +7,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 /**
  * A user's own library entry, to create or replace. The limits match {@link ExerciseDto}'s, so an
  * entry always fits into a plan once picked; {@code interval} is missing because a timer belongs to
@@ -23,6 +25,11 @@ public record LibraryExerciseRequest(
         @Size(max = 64) String reps,
         @Size(max = 20000) String description,
         /** Seen by every user of the instance, not only its owner. */
-        boolean shared
+        boolean shared,
+        /**
+         * The setup photos in order, each one the caller's own. Null on an update keeps the entry's
+         * current ones; on a create it means none.
+         */
+        @Size(max = ExerciseDto.MAX_IMAGES) List<@NotBlank @Size(max = 36) String> imageIds
 ) {
 }

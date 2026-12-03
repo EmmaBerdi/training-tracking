@@ -9,7 +9,7 @@ import {
   UNIT,
   WITH_WARMUP,
 } from '../../data/constants';
-import { useExerciseImage } from '../../hooks/useExerciseImage';
+import { PhotoThumb } from '../PhotoThumb/PhotoThumb';
 import { timerSummary } from '../../state/timerOps';
 import type { ExerciseActions, TimerActions } from '../actions';
 import styles from './ExerciseEditor.module.scss';
@@ -19,28 +19,6 @@ interface ExerciseEditorProps {
   blockRef: BlockRef;
   actions: ExerciseActions;
   timerActions: TimerActions;
-}
-
-/** One attached photo with its remove button; its own component so each loads its own picture. */
-function Thumb({ imageId, onRemove }: { imageId: string; onRemove: () => void }) {
-  const preview = useExerciseImage(imageId);
-  return (
-    <div className={styles.thumb}>
-      {preview ? (
-        <img className={styles.preview} src={preview} alt="" />
-      ) : (
-        <span className={styles.preview} />
-      )}
-      <button
-        type="button"
-        className={styles.remove}
-        aria-label="Bild entfernen"
-        onClick={onRemove}
-      >
-        ×
-      </button>
-    </div>
-  );
 }
 
 /**
@@ -317,7 +295,7 @@ export function ExerciseEditor({
           {imageIds.length > 0 && (
             <div className={styles.thumbs}>
               {imageIds.map((id) => (
-                <Thumb
+                <PhotoThumb
                   key={id}
                   imageId={id}
                   onRemove={() => actions.removeImage(blockRef, x.id, id)}

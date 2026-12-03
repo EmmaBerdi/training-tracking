@@ -35,6 +35,7 @@ import { useTimers } from './hooks/useTimers';
 import { useToast } from './hooks/useToast';
 import { useAuth } from './auth/useAuth';
 import { forgetUser } from './api/offlineStore';
+import { pickLibraryEntry } from './api/library';
 import { SYNC_STATUS } from './utils/stateSync';
 import type { TabItem } from './components/Tabs/Tabs';
 import type {
@@ -712,10 +713,21 @@ function TrainingApp({
 
           {sheet.type === 'library' && (
             <LibrarySheet
-              onPick={(entry) => {
-                t.addLibraryExercise(sheet.ref, entry);
+              onPick={async (entry) => {
+                const { ref } = sheet;
+                // Photos come back as the user's own copies; without them the exercise still lands.
+                const photos = entry.imageCount > 0 ? await pickLibraryEntry(entry.id) : [];
+                t.addLibraryExercise(ref, entry, Array.isArray(photos) ? photos : []);
                 closeSheet();
-                toast.show(`„${entry.name}“ hinzugefügt`);
+                if (photos === 'quota') {
+                  toast.show(
+                    `„${entry.name}“ ohne Bilder hinzugefügt — Speicherlimit für Bilder erreicht`,
+                  );
+                } else if (photos === 'failed') {
+                  toast.show(`„${entry.name}“ ohne Bilder hinzugefügt — Bilder nicht erreichbar`);
+                } else {
+                  toast.show(`„${entry.name}“ hinzugefügt`);
+                }
               }}
               onEdit={(entry) =>
                 setSheet({

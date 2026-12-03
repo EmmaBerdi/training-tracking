@@ -132,6 +132,7 @@ describe('library exercises', () => {
     shared: false,
     own: false,
     removable: false,
+    imageCount: 0,
   };
 
   it('copies a library entry to the end of the block as an exercise of its own', () => {
@@ -163,6 +164,13 @@ describe('library exercises', () => {
     );
   });
 
+  it('attaches the photos picking the entry handed back, and none without them', () => {
+    const p = planOps.addLibraryExercise(plan(day('mo')), FIRST_BLOCK, plank, ['copy-1', 'copy-2']);
+
+    expect(p.days[0].blocks[0].ex[2].imageIds).toEqual(['copy-1', 'copy-2']);
+    expect(planOps.exerciseFromLibrary(plank)).not.toHaveProperty('imageIds');
+  });
+
   it('turns a plan exercise into a private entry with what describes it', () => {
     const x = exercise('a', {
       name: ' Kniebeuge ',
@@ -181,6 +189,7 @@ describe('library exercises', () => {
       sets: 3,
       reps: '6-8',
       description: 'Tief.',
+      imageIds: ['img-1'],
       shared: false,
     });
   });
@@ -201,6 +210,7 @@ describe('library exercises', () => {
     expect(entry).toMatchObject({ uni: true, sets: 3 });
     expect(entry).not.toHaveProperty('reps');
     expect(entry).not.toHaveProperty('description');
+    expect(entry).not.toHaveProperty('imageIds');
   });
 
   it('keeps interval exercises out of the library', () => {

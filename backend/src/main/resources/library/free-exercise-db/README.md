@@ -10,4 +10,6 @@ inserted, changed ones updated by their `id`, and entries no longer in the file 
 hold copies, so none of that touches anyone's plan.
 
 To update, replace `exercises.json` with the file from a newer commit and change the commit above.
-The images the dataset refers to are not included.
+The images the dataset refers to are not included and must not be: their origin is unknown and
+they are not royalty free (yuhonas/free-exercise-db#2, wrkout/exercises.json#305). Only the
+exercise data is public domain.

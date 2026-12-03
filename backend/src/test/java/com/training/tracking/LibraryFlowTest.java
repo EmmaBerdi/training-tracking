@@ -1,11 +1,15 @@
 package com.training.tracking;
 
+import com.training.tracking.domain.ExerciseImage;
 import com.training.tracking.domain.LibraryExercise;
 import com.training.tracking.domain.User;
 import com.training.tracking.dto.LibraryExerciseDto;
 import com.training.tracking.dto.LibraryExerciseRequest;
+import com.training.tracking.dto.LibraryPickDto;
+import com.training.tracking.repository.ExerciseImageRepository;
 import com.training.tracking.repository.LibraryExerciseRepository;
 import com.training.tracking.repository.UserRepository;
+import com.training.tracking.service.ExerciseImageService;
 import com.training.tracking.service.LibraryImporter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,10 +20,18 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,6 +53,15 @@ class LibraryFlowTest {
 
     @Autowired
     private LibraryImporter libraryImporter;
+
+    @Autowired
+    private ExerciseImageService exerciseImageService;
+
+    @Autowired
+    private ExerciseImageRepository exerciseImageRepository;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Test
     void theImportedLibraryIsSearchable() {
@@ -105,7 +126,7 @@ class LibraryFlowTest {
         TestAccounts.Session other = createAccount("library-crud-other@example.com");
 
         ResponseEntity<LibraryExerciseDto> created = send(owner, HttpMethod.POST, "/api/library",
-                new LibraryExerciseRequest("  Qwv Kniebeuge  ", "kg", true, "kraft", 4, " 6-8 ", "Tief runter.", false),
+                new LibraryExerciseRequest("  Qwv Kniebeuge  ", "kg", true, "kraft", 4, " 6-8 ", "Tief runter.", false, null),
                 LibraryExerciseDto.class);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         LibraryExerciseDto entry = created.getBody();
@@ -200,17 +221,94 @@ class LibraryFlowTest {
         TestAccounts.Session owner = createAccount("library-invalid@example.com");
 
         assertThat(send(owner, HttpMethod.POST, "/api/library",
-                new LibraryExerciseRequest("Timer", "interval", false, null, 3, null, null, false), String.class)
+                new LibraryExerciseRequest("Timer", "interval", false, null, 3, null, null, false, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(send(owner, HttpMethod.POST, "/api/library",
-                new LibraryExerciseRequest(" ", "kg", false, null, 3, null, null, false), String.class)
+                new LibraryExerciseRequest(" ", "kg", false, null, 3, null, null, false, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(send(owner, HttpMethod.POST, "/api/library",
-                new LibraryExerciseRequest("Viele", "kg", false, null, 100, null, null, false), String.class)
+                new LibraryExerciseRequest("Viele", "kg", false, null, 100, null, null, false, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(send(owner, HttpMethod.POST, "/api/library",
-                new LibraryExerciseRequest("Yoga", "kg", false, "yoga", 3, null, null, false), String.class)
+                new LibraryExerciseRequest("Yoga", "kg", false, "yoga", 3, null, null, false, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void photosTravelWithAnEntryAsCopiesForEveryoneElse() throws IOException {
+        TestAccounts.Session owner = createAccount("library-photo-owner@example.com");
+        TestAccounts.Session other = createAccount("library-photo-other@example.com");
+        Long ownerId = userRepository.findByNormalizedEmail("library-photo-owner@example.com").orElseThrow().getId();
+        UUID photo = photo(ownerId);
+        Long entryId = send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Qph Rudern", "kg", false, null, 3, "8", null, true, List.of(photo.toString())),
+                LibraryExerciseDto.class).getBody().id();
+
+        assertThat(search(owner, "?q={q}", "qph")).singleElement()
+                .extracting(LibraryExerciseDto::imageCount, LibraryExerciseDto::imageIds)
+                .containsExactly(1, List.of(photo.toString()));
+        assertThat(search(other, "?q={q}", "qph")).singleElement()
+                .extracting(LibraryExerciseDto::imageCount, LibraryExerciseDto::imageIds)
+                .containsExactly(1, null);
+
+        List<String> ownPick = pick(owner, entryId).imageIds();
+        List<String> otherPick = pick(other, entryId).imageIds();
+
+        assertThat(ownPick).containsExactly(photo.toString());
+        assertThat(otherPick).hasSize(1).doesNotContain(photo.toString());
+        assertThat(send(other, HttpMethod.GET, "/api/exercise-images/" + otherPick.get(0), null, byte[].class)
+                .getBody()).isEqualTo(exerciseImageRepository.findById(photo).orElseThrow().getData());
+        assertThat(send(other, HttpMethod.GET, "/api/exercise-images/" + photo, null, String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void anEntryTakesOnlyTheCallersOwnPhotos() throws IOException {
+        TestAccounts.Session other = createAccount("library-photo-thief@example.com");
+        createAccount("library-photo-victim@example.com");
+        Long victimId = userRepository.findByNormalizedEmail("library-photo-victim@example.com").orElseThrow().getId();
+
+        assertThat(send(other, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Qth Fremd", "kg", false, null, 3, "8", null, true,
+                        List.of(photo(victimId).toString())), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void anEntryKeepsItsPhotosThroughTheSweepUntilItIsDeleted() throws IOException {
+        TestAccounts.Session owner = createAccount("library-photo-sweep@example.com");
+        Long ownerId = userRepository.findByNormalizedEmail("library-photo-sweep@example.com").orElseThrow().getId();
+        UUID photo = photo(ownerId);
+        Long entryId = send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Qsw Dips", "bw", false, null, 3, "8", null, false, List.of(photo.toString())),
+                LibraryExerciseDto.class).getBody().id();
+        // Past the upload grace, so only the library's reference keeps it.
+        ExerciseImage stored = exerciseImageRepository.findById(photo).orElseThrow();
+        stored.setCreatedAt(Instant.now().minus(Duration.ofDays(1)));
+        exerciseImageRepository.save(stored);
+
+        transactionTemplate.executeWithoutResult(status -> exerciseImageService.collectOrphans(ownerId));
+        assertThat(exerciseImageRepository.findById(photo)).isPresent();
+
+        // An update without imageIds keeps them.
+        send(owner, HttpMethod.PUT, "/api/library/" + entryId, entry("Qsw Dips", false), String.class);
+        assertThat(search(owner, "?q={q}", "qsw").get(0).imageIds()).containsExactly(photo.toString());
+
+        send(owner, HttpMethod.DELETE, "/api/library/" + entryId, null, String.class);
+        assertThat(exerciseImageRepository.findById(photo)).isEmpty();
+    }
+
+    @Test
+    void someoneElsesPrivateEntryCannotBePicked() {
+        TestAccounts.Session owner = createAccount("library-pick-owner@example.com");
+        TestAccounts.Session other = createAccount("library-pick-other@example.com");
+        Long privateId = send(owner, HttpMethod.POST, "/api/library", entry("Qpk Privat", false),
+                LibraryExerciseDto.class).getBody().id();
+        Long builtInId = search(other, "?q={q}", "plank").get(0).id();
+
+        assertThat(send(other, HttpMethod.POST, "/api/library/" + privateId + "/pick", null, String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(pick(other, builtInId).imageIds()).isEmpty();
     }
 
     @Test
@@ -264,8 +362,23 @@ class LibraryFlowTest {
         libraryExerciseRepository.save(entry);
     }
 
+    /** A stored photo of the user's, as an upload leaves it. */
+    private UUID photo(Long userId) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(12, 8, BufferedImage.TYPE_INT_RGB), "jpeg", out);
+        return exerciseImageService.store(userId,
+                new MockMultipartFile("file", "setup.jpg", "image/jpeg", out.toByteArray())).getId();
+    }
+
+    private LibraryPickDto pick(TestAccounts.Session session, Long entryId) {
+        ResponseEntity<LibraryPickDto> res = send(session, HttpMethod.POST, "/api/library/" + entryId + "/pick", null,
+                LibraryPickDto.class);
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return res.getBody();
+    }
+
     private static LibraryExerciseRequest entry(String name, boolean shared) {
-        return new LibraryExerciseRequest(name, "kg", false, null, 3, "8", null, shared);
+        return new LibraryExerciseRequest(name, "kg", false, null, 3, "8", null, shared, null);
     }
 
     private <T> ResponseEntity<T> send(TestAccounts.Session session, HttpMethod method, String path, Object body,

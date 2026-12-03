@@ -17,13 +17,17 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Setup photos for exercises. The client downscales and re-encodes before uploading, so what
@@ -77,6 +81,37 @@ public class ExerciseImageService {
         image.setData(bytes);
         image.setCreatedAt(Instant.now());
         return repository.save(image);
+    }
+
+    /**
+     * Copies pictures into {@code userId}'s own, in the given order, and returns the copies' ids.
+     * The caller decides the user may have them; from then on the copies are theirs, so reading
+     * them back needs no exception to the owner scope. Each counts against the quota like an
+     * upload, and like an upload it is spared by the sweep until the plan that uses it is saved.
+     */
+    @Transactional
+    public List<UUID> copyTo(Long userId, List<UUID> sourceIds) {
+        Map<UUID, ExerciseImage> sources = repository.findAllById(sourceIds).stream()
+                .collect(Collectors.toMap(ExerciseImage::getId, Function.identity()));
+        List<UUID> copies = new ArrayList<>();
+        for (UUID sourceId : sourceIds) {
+            ExerciseImage source = sources.get(sourceId);
+            if (source == null) {
+                continue;
+            }
+            requireQuota(userId, source.getByteSize());
+            ExerciseImage copy = new ExerciseImage();
+            copy.setId(UUID.randomUUID());
+            copy.setUserId(userId);
+            copy.setContentType(source.getContentType());
+            copy.setByteSize(source.getByteSize());
+            copy.setWidth(source.getWidth());
+            copy.setHeight(source.getHeight());
+            copy.setData(source.getData());
+            copy.setCreatedAt(Instant.now());
+            copies.add(repository.save(copy).getId());
+        }
+        return copies;
     }
 
     @Transactional(readOnly = true)

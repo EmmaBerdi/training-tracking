@@ -224,6 +224,26 @@
   border: 1px solid var(--line);
 }
 
+/** A small round × that removes the item it sits on or beside: a photo, a progression step. */
+.roundRemove {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1;
+}
+
+/** The attached photos of a form, side by side and wrapping. */
+.photoRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 /* --- Accent marks, driven by the --k custom property --- */
 
 /** The thin vertical rule that opens a block heading. */

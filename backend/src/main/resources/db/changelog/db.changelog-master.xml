@@ -32,5 +32,6 @@
     <include file="changes/017-refresh-token-family.sql" relativeToChangelogFile="true"/>
     <include file="changes/018-exercise-library.sql" relativeToChangelogFile="true"/>
     <include file="changes/019-warmup-sets.sql" relativeToChangelogFile="true"/>
+    <include file="changes/020-library-exercise-image.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
