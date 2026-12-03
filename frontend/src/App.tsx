@@ -24,6 +24,7 @@ import { AuthScreen } from './components/AuthScreen/AuthScreen';
 import { PlainSession } from './components/PlainSession/PlainSession';
 import { StatsView } from './components/StatsView/StatsView';
 import { TimersSheet } from './components/TimersSheet/TimersSheet';
+import { LibrarySheet } from './components/LibrarySheet/LibrarySheet';
 import { TimerRun } from './components/TimerRun/TimerRun';
 import type { SheetState } from './components/Sheet/sheetState';
 import type { TimerActions } from './components/actions';
@@ -35,7 +36,15 @@ import { useAuth } from './auth/useAuth';
 import { forgetUser } from './api/offlineStore';
 import { SYNC_STATUS } from './utils/stateSync';
 import type { TabItem } from './components/Tabs/Tabs';
-import type { ExerciseType, IntervalTimer, Mode, PlannedSession, Side, View } from './types';
+import type {
+  BlockRef,
+  ExerciseType,
+  IntervalTimer,
+  Mode,
+  PlannedSession,
+  Side,
+  View,
+} from './types';
 import {
   addMonths,
   formatMonthLabel,
@@ -276,6 +285,7 @@ function TrainingApp({
 
   const exerciseActions = {
     addExercise: t.addExercise,
+    pickFromLibrary: (ref: BlockRef) => setSheet({ type: 'library', ref }),
     deleteExercise: t.deleteExercise,
     moveExercise: t.moveExercise,
     setUni: t.setExerciseUni,
@@ -672,6 +682,16 @@ function TrainingApp({
                 return true;
               }}
               onTest={(timer) => setTimerRun({ timer, rounds: 2, title: 'Test' })}
+            />
+          )}
+
+          {sheet.type === 'library' && (
+            <LibrarySheet
+              onPick={(entry) => {
+                t.addLibraryExercise(sheet.ref, entry);
+                closeSheet();
+                toast.show(`„${entry.name}“ hinzugefügt`);
+              }}
             />
           )}
 

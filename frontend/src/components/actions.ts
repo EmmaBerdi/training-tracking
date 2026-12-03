@@ -13,6 +13,8 @@ export interface BlockActions {
 
 export interface ExerciseActions {
   addExercise: (ref: BlockRef) => void;
+  /** Opens the library to pick an exercise for the block from. */
+  pickFromLibrary: (ref: BlockRef) => void;
   deleteExercise: (ref: BlockRef, exId: string) => void;
   moveExercise: (ref: BlockRef, exId: string, dir: -1 | 1) => void;
   setUni: (ref: BlockRef, exId: string, uni: boolean) => void;

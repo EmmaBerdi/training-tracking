@@ -5,6 +5,7 @@ import type {
   BlockRef,
   Day,
   Exercise,
+  LibraryExercise,
   Plan,
   ProgressionStep,
   SessionType,
@@ -12,10 +13,33 @@ import type {
   UnilateralExercise,
 } from '../types';
 import { uid } from '../data/plan';
-import { MAX_STEPS } from '../data/constants';
+import { MAX_STEPS, WITH_REPS } from '../data/constants';
+
+const NEW_SETS = 3;
+const NEW_REPS = '8';
 
 function newExercise(): BilateralExercise {
-  return { id: uid(), name: 'Neue Übung', type: 'kg', uni: false, sets: 3, reps: '8' };
+  return { id: uid(), name: 'Neue Übung', type: 'kg', uni: false, sets: NEW_SETS, reps: NEW_REPS };
+}
+
+/**
+ * A plan exercise copied from a library entry, with a fresh id so the copy is the plan's own. Sets
+ * and reps the entry leaves open start like a new exercise's, except that a type which doesn't
+ * count reps (seconds, minutes) gets no rep text rather than an "8" that would mean nothing.
+ */
+export function exerciseFromLibrary(entry: LibraryExercise): Exercise {
+  const sets = entry.sets ?? NEW_SETS;
+  const countsReps = WITH_REPS[entry.type] || entry.type === 'bw';
+  const base = {
+    id: uid(),
+    name: entry.name,
+    type: entry.type,
+    reps: entry.reps ?? (countsReps ? NEW_REPS : ''),
+    ...(entry.description ? { desc: entry.description } : {}),
+  };
+  return entry.uni
+    ? { ...base, uni: true, setsL: sets, setsR: sets }
+    : { ...base, uni: false, sets };
 }
 
 /** Undefined when nothing is selected, or the selected plan is gone. */
@@ -184,6 +208,10 @@ export function setBlockKind(plan: Plan, ref: BlockRef, kind: BlockKind): Plan {
 
 export function addExercise(plan: Plan, ref: BlockRef): Plan {
   return withBlock(plan, ref, (b) => ({ ...b, ex: [...b.ex, newExercise()] }));
+}
+
+export function addLibraryExercise(plan: Plan, ref: BlockRef, entry: LibraryExercise): Plan {
+  return withBlock(plan, ref, (b) => ({ ...b, ex: [...b.ex, exerciseFromLibrary(entry)] }));
 }
 
 export function deleteExercise(plan: Plan, ref: BlockRef, exId: string): Plan {

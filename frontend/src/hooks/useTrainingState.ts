@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppState, BlockKind, BlockRef, Day, Exercise, Rating, Side } from '../types';
+import type {
+  AppState,
+  BlockKind,
+  BlockRef,
+  Day,
+  Exercise,
+  LibraryExercise,
+  Rating,
+  Side,
+} from '../types';
 import { emptyPlan, uid } from '../data/plan';
 import { API_FAILURE, type ApiResult } from '../api/base';
 import { loadState, saveState } from '../api/client';
@@ -213,6 +222,11 @@ export function useTrainingState(
     (ref: BlockRef) => updatePlan((p) => planOps.addExercise(p, ref)),
     [updatePlan],
   );
+  const addLibraryExercise = useCallback(
+    (ref: BlockRef, entry: LibraryExercise) =>
+      updatePlan((p) => planOps.addLibraryExercise(p, ref, entry)),
+    [updatePlan],
+  );
   const deleteExercise = useCallback(
     (ref: BlockRef, exId: string) => updatePlan((p) => planOps.deleteExercise(p, ref, exId)),
     [updatePlan],
@@ -412,6 +426,7 @@ export function useTrainingState(
     setBlockName,
     setBlockKind,
     addExercise,
+    addLibraryExercise,
     deleteExercise,
     moveExercise,
     setExerciseUni,

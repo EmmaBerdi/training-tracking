@@ -22,4 +22,6 @@ export type SheetState =
   /** With `link`, opened from an exercise's picker: a new timer goes straight onto that exercise. */
   | { type: 'timers'; link?: { ref: BlockRef; exId: string } }
   | { type: 'whatsNew'; releases: Release[] }
+  /** Picking an entry adds it to the block at `ref`. */
+  | { type: 'library'; ref: BlockRef }
   | null;

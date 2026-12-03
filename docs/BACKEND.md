@@ -80,6 +80,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/014-email-change-request.sql` | Hashed one-time codes confirming a new email address — see [Email address](#email-address) |
 | `db/changelog/changes/015-calendar-feed.sql` | Hashed token of each account's calendar feed link — see [Calendar feed](#calendar-feed) |
 | `db/changelog/changes/016-user-state-revision.sql` | Save counter per user (`user.state_revision`) — see [Saving and offline edits](#saving-and-offline-edits) |
+| `db/changelog/changes/018-exercise-library.sql` | Built-in and user-created exercises to copy into a plan (`library_exercise`) — see [Exercise library](#exercise-library) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -340,6 +341,37 @@ longer written and empties itself on each user's next save. The other
 side of that is orphans: a save also deletes this user's images that no exercise points at any more,
 skipping any uploaded within the last hour, since the upload necessarily answers before the plan
 that will reference it has been saved.
+
+## Exercise library
+
+Exercises to pick from in the plan editor instead of typing each one in:
+
+| Call | Answer |
+|---|---|
+| `GET /api/library?q=&type=&blockKind=` (bearer token) | up to 50 matches, names starting with `q` first; every filter is optional |
+
+`q` matches anywhere in the name, case-insensitively; `%` and `_` in it are searched for literally.
+An unknown `type` or `blockKind` matches nothing.
+
+Picking an entry copies it into the plan as an ordinary exercise with a fresh client id, so the
+plan never refers to `library_exercise`: `PUT /api/state` recreates every exercise row on each
+save, and an entry changed or removed later must not change anyone's plan or history.
+
+Rows are scoped like `session_type`: `user_id IS NULL` is built-in and seen by everyone. A row
+with a `user_id` belongs to that user and is seen by others only with `visibility = 'shared'`.
+Nothing creates such rows yet; that comes with custom entries (#72).
+
+The built-in entries are the [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+dataset (public domain), kept as a pinned snapshot in
+`src/main/resources/library/free-exercise-db/`. `LibraryImporter` syncs it on every start by its
+ids (`source`, `source_ref`): it inserts new entries, updates changed ones and deletes the ones
+the snapshot dropped. A failed import is logged and leaves the library as it was instead of
+stopping the start. The dataset has no sets or reps, and its type and block kind are a best guess
+from its category and equipment; the user adjusts both in the plan. The names stay English.
+The dataset's images are not included.
+
+To update the dataset, replace the snapshot as its `README.md` there describes; the next start
+applies the difference.
 
 ## Deploying for real use
 

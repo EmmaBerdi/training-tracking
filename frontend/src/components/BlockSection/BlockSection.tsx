@@ -138,13 +138,22 @@ export function BlockSection({
       </div>
 
       {editing && (
-        <button
-          type="button"
-          className={styles.addButton}
-          onClick={() => actions.addExercise(blockRef)}
-        >
-          + Übung
-        </button>
+        <div className={styles.addRow}>
+          <button
+            type="button"
+            className={styles.addButton}
+            onClick={() => actions.addExercise(blockRef)}
+          >
+            + Übung
+          </button>
+          <button
+            type="button"
+            className={styles.addButton}
+            onClick={() => actions.pickFromLibrary(blockRef)}
+          >
+            + Aus Bibliothek
+          </button>
+        </div>
       )}
     </section>
   );
