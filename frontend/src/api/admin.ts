@@ -1,5 +1,5 @@
-import type { UserStatus } from '../types';
-import { API_FAILURE, call, request } from './base';
+import type { LibraryExercise, UserStatus } from '../types';
+import { API_FAILURE, authorizedFetch, call, request } from './base';
 
 /** What an admin may see of an account: its metadata, never its plans, logs or images. */
 export interface AdminUser {
@@ -65,4 +65,31 @@ export async function deleteUser(id: number, confirmEmail: string): Promise<Dele
   const result = await call(`/admin/users/${id}`, { method: 'DELETE', body: { confirmEmail } });
   if (result.ok) return 'ok';
   return result.kind === API_FAILURE.invalid ? 'mismatch' : 'failed';
+}
+
+/**
+ * A photo for the built-in library, owned by no account; it shows once a built-in entry is given it
+ * with `setLibraryPhotos`. `null` on any failure.
+ */
+export async function uploadLibraryPhoto(blob: Blob): Promise<string | null> {
+  const body = new FormData();
+  // The filename is required by the multipart format but ignored — the bytes decide the type.
+  body.append('file', blob, 'setup.jpg');
+  try {
+    // No Content-Type header: the browser sets it itself to include the multipart boundary.
+    const res = await authorizedFetch('/admin/library/images', { method: 'POST', body });
+    if (!res.ok) throw new Error(`HTTP ${res.status} on POST /admin/library/images`);
+    return ((await res.json()) as { id: string }).id;
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+/** Replaces a built-in entry's photos with these library photos, in order. */
+export function setLibraryPhotos(id: number, imageIds: string[]): Promise<LibraryExercise | null> {
+  return request<LibraryExercise>(`/admin/library/${id}/images`, {
+    method: 'PUT',
+    body: { imageIds },
+  });
 }

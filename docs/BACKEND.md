@@ -83,6 +83,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/018-exercise-library.sql` | Built-in and user-created exercises to copy into a plan (`library_exercise`) — see [Exercise library](#exercise-library) |
 | `db/changelog/changes/019-warmup-sets.sql` | Warm-up sets: planned count `exercise.warmup_sets` (0–10), `session_value.kind` (`work` / `warmup`) in the primary key |
 | `db/changelog/changes/020-library-exercise-image.sql` | Ordered setup photos of an own library entry (`library_exercise_image`) — see [Exercise library](#exercise-library) |
+| `db/changelog/changes/021-library-photo.sql` | `exercise_image.user_id` nullable: `NULL` is a library photo of a built-in entry — see [Exercise library](#exercise-library) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -318,7 +319,9 @@ JSON is the wrong envelope for image bytes:
 | `GET /api/exercise-images/{id}` | the bytes, `Cache-Control: private, immutable` |
 
 Both require the bearer token, and every query is scoped by owner — another user's id answers `404`,
-not `403`, so the endpoint doesn't confirm that the id exists. A plan naming an id its owner doesn't
+not `403`, so the endpoint doesn't confirm that the id exists. The one exception is a library photo
+(`user_id IS NULL`, see [Exercise library](#exercise-library)), which every logged-in user may
+read. A plan naming an id its owner doesn't
 hold is rejected by `PUT /api/state` with `400`; without that check, pasting a stranger's id into
 your own plan would read their picture back out of your own `GET /api/state`.
 
@@ -354,6 +357,8 @@ Exercises to pick from in the plan editor instead of typing each one in:
 | `POST /api/library {name, type, uni, blockKind?, sets?, reps?, description?, shared, imageIds?}` | `201` with the new own entry; `409` if the caller already has one by that name (any case), `422` at 500 entries, `400` for a photo that isn't the caller's |
 | `PUT /api/library/{id}` (same body) | `200` with the entry; `404` unless it is the caller's own, `409` and `400` as above; without `imageIds` the photos stay as they are |
 | `POST /api/library/{id}/pick` | `200 {imageIds}`: the entry's photos as the caller's own; `404` for an entry the caller can't see, `409` when their photo quota is full |
+| `POST /api/admin/library/images` (multipart, field `file`; admins) | `201 {"id","width","height"}`: a library photo, owned by no account |
+| `PUT /api/admin/library/{id}/images {imageIds}` (admins) | `200` with the entry; `404` unless it is built in, `400` for an id that isn't a library photo |
 | `DELETE /api/library/{id}` | `204`; `404` unless the caller may remove it (see below) |
 
 All need the bearer token. `q` matches anywhere in the name, case-insensitively; `%` and `_` in it
@@ -387,6 +392,20 @@ as they are. An entry lists its `imageIds` only to its owner; everyone else sees
 The orphan sweep counts a reference from an entry like one from the plan, so a photo stays as long
 as either still shows it. Deleting or changing an entry sweeps right away.
 
+**Library photos.** A built-in entry can have up to ten photos too, which admins add through
+`/api/admin/library/**`. Name and text can't be changed there, since the next import would put
+them back. These photos belong to the library, not to the admin who uploaded them
+(`exercise_image.user_id IS NULL`, changeset 021):
+- They count against no one's quota.
+- They stay when the admin's account is deleted.
+- Any active admin can manage them.
+- Every logged-in user may read them, so a built-in entry lists its `imageIds`, and the picker shows the first one as a preview.
+
+Picking still copies them like any other entry's photos. A plan and a user's own entry accept only
+the user's own photos, never a library photo directly, and a built-in entry accepts only library
+photos. A library photo is deleted once no built-in entry shows it, after an admin's change or when
+the import drops an entry. An upload never assigned to an entry goes the same way after an hour.
+
 The built-in entries are the [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 dataset (public domain), kept as a pinned snapshot in
 `src/main/resources/library/free-exercise-db/`. `LibraryImporter` syncs it on every start by its
@@ -395,7 +414,8 @@ the snapshot dropped. A failed import is logged and leaves the library as it was
 stopping the start. The dataset has no sets or reps, and its type and block kind are a best guess
 from its category and equipment; the user adjusts both in the plan. The names stay English.
 The dataset's images are not included: their origin is unknown and they are not royalty free
-(yuhonas/free-exercise-db#2, wrkout/exercises.json#305).
+(yuhonas/free-exercise-db#2, wrkout/exercises.json#305). Admins add their own instead, as library
+photos.
 
 To update the dataset, replace the snapshot as its `README.md` there describes; the next start
 applies the difference.

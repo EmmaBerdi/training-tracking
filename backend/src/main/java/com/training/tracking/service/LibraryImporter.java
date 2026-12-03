@@ -66,13 +66,16 @@ public class LibraryImporter implements ApplicationRunner {
     }
 
     private final LibraryExerciseRepository repository;
+    private final ExerciseImageService exerciseImageService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
 
     public LibraryImporter(LibraryExerciseRepository repository,
+                           ExerciseImageService exerciseImageService,
                            ObjectMapper objectMapper,
                            TransactionTemplate transactionTemplate) {
         this.repository = repository;
+        this.exerciseImageService = exerciseImageService;
         this.objectMapper = objectMapper;
         this.transactionTemplate = transactionTemplate;
     }
@@ -108,6 +111,8 @@ public class LibraryImporter implements ApplicationRunner {
                 .toList();
         repository.deleteAll(dropped);
         repository.flush();
+        // The photos admins gave a dropped entry; plans that copied them keep their copies.
+        exerciseImageService.collectLibraryOrphans();
 
         Instant now = Instant.now();
         int inserted = 0;

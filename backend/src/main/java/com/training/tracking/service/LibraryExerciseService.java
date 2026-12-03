@@ -91,9 +91,29 @@ public class LibraryExerciseService {
     }
 
     /**
+     * Replaces the photos of a built-in entry, the one thing about it an admin can change: name and
+     * text come from the dataset and the next import would put them back. Only library photos, so a
+     * built-in entry never shows anyone's own picture. The caller is an active admin, which
+     * {@code /api/admin/**} checks before this runs.
+     */
+    @Transactional
+    public LibraryExerciseDto setLibraryPhotos(Long adminId, Long id, List<String> rawImageIds) {
+        LibraryExercise entry = repository.findById(id)
+                .filter(e -> e.getUserId() == null)
+                .orElseThrow(LibraryExerciseService::notFound);
+        List<UUID> imageIds = rawImageIds.stream().map(ExerciseImageService::parseId).toList();
+        exerciseImageService.requireLibraryPhotos(imageIds);
+        entry.setImageIds(new ArrayList<>(imageIds));
+        entry.setUpdatedAt(Instant.now());
+        repository.saveAndFlush(entry);
+        exerciseImageService.collectLibraryOrphans();
+        return toDto(entry, adminId, true);
+    }
+
+    /**
      * The photos an entry the caller may see brings into their plan. Their own entry's photos are
-     * already theirs; anyone else's are copied to them, since images are only ever read by their
-     * owner. A full photo quota answers 409, as an upload does.
+     * already theirs; anyone else's, library photos included, are copied to them, since a plan only
+     * ever holds the user's own pictures. A full photo quota answers 409, as an upload does.
      */
     @Transactional
     public LibraryPickDto pick(Long userId, Long id) {
@@ -168,12 +188,16 @@ public class LibraryExerciseService {
 
     private static LibraryExerciseDto toDto(LibraryExercise e, Long userId, boolean admin) {
         boolean own = userId.equals(e.getUserId());
+        boolean builtIn = e.getUserId() == null;
+        // The caller can read these photos: their own, or a built-in entry's library photos.
+        boolean readable = own || builtIn;
         return new LibraryExerciseDto(e.getId(), e.getName(), e.getType(), e.isUni(), e.getBlockKind(),
                 e.getSets(), e.getReps(), e.getDescription(),
                 own,
+                builtIn,
                 LibraryExercise.VISIBILITY_SHARED.equals(e.getVisibility()),
                 canRemove(e, userId, admin),
                 e.getImageIds().size(),
-                own ? e.getImageIds().stream().map(UUID::toString).toList() : null);
+                readable ? e.getImageIds().stream().map(UUID::toString).toList() : null);
     }
 }

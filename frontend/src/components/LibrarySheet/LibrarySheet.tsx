@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { BlockKind, ExerciseType, LibraryExercise } from '../../types';
 import { BLOCK_KINDS, BLOCK_KIND_LABEL, LIBRARY_TYPES, UNIT } from '../../data/constants';
 import { deleteLibraryEntry, searchLibrary, type LibraryFilter } from '../../api/library';
+import { useExerciseImage } from '../../hooks/useExerciseImage';
 import styles from './LibrarySheet.module.scss';
 
 /** Typing pauses this long before a search goes out, so each keystroke doesn't cost a request. */
@@ -12,6 +13,18 @@ interface LibrarySheetProps {
   onPick: (entry: LibraryExercise) => Promise<void>;
   /** Opens one of the user's own entries for editing. */
   onEdit: (entry: LibraryExercise) => void;
+  /** For admins only: opens a built-in entry's photos. */
+  onManagePhotos?: (entry: LibraryExercise) => void;
+}
+
+/** An entry's first photo, where the user can see it before picking; its own component for the hook. */
+function Preview({ imageId }: { imageId: string }) {
+  const src = useExerciseImage(imageId);
+  return src ? (
+    <img className={styles.preview} src={src} alt="" />
+  ) : (
+    <span className={styles.preview} />
+  );
 }
 
 /** Where an entry comes from, unless it's built in; a shared one never says whose it is. */
@@ -32,7 +45,7 @@ function summary(entry: LibraryExercise): string {
     .join(' · ');
 }
 
-export function LibrarySheet({ onPick, onEdit }: LibrarySheetProps) {
+export function LibrarySheet({ onPick, onEdit, onManagePhotos }: LibrarySheetProps) {
   const [filter, setFilter] = useState<LibraryFilter>({ query: '' });
   // `undefined` until the first answer, `null` when the last search failed.
   const [results, setResults] = useState<LibraryExercise[] | null | undefined>(undefined);
@@ -141,6 +154,7 @@ export function LibrarySheet({ onPick, onEdit }: LibrarySheetProps) {
                   void onPick(entry).finally(() => setPicking(false));
                 }}
               >
+                {entry.imageIds?.[0] && <Preview imageId={entry.imageIds[0]} />}
                 <span className={styles.rowName}>{entry.name}</span>
                 <span className={styles.rowSummary}>{summary(entry)}</span>
               </button>
@@ -153,6 +167,17 @@ export function LibrarySheet({ onPick, onEdit }: LibrarySheetProps) {
                 >
                   Bearbeiten
                 </button>
+              ) : entry.builtIn ? (
+                onManagePhotos && (
+                  <button
+                    type="button"
+                    className={styles.side}
+                    aria-label={`Bilder von ${entry.name}`}
+                    onClick={() => onManagePhotos(entry)}
+                  >
+                    Bilder
+                  </button>
+                )
               ) : (
                 entry.removable && (
                   <button

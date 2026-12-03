@@ -40,6 +40,11 @@
   padding: 12px 14px;
 }
 
+.preview {
+  composes: photoThumb from '../../styles/shared.module.scss';
+  flex: none;
+}
+
 .rowName {
   flex: 1;
   min-width: 0;

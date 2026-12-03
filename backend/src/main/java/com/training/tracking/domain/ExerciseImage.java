@@ -9,7 +9,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A setup photo for one exercise. Owned by a user, referenced by {@link Exercise#getImageIds()}.
+ * A setup photo for one exercise. Owned by a user and referenced by {@link Exercise#getImageIds()},
+ * or, without an owner, a library photo of a built-in {@link LibraryExercise}; see changeset 021.
  *
  * <p>The id is assigned by the application rather than the database: the upload has to answer with
  * it before any exercise references it.
@@ -24,7 +25,8 @@ public class ExerciseImage {
     @Id
     private UUID id;
 
-    @Column(name = "user_id", nullable = false)
+    /** Null for a library photo, which belongs to no account and every logged-in user may read. */
+    @Column(name = "user_id")
     private Long userId;
 
     @Column(name = "content_type", nullable = false, length = 32)
