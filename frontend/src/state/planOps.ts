@@ -207,10 +207,11 @@ function withBlock(plan: Plan, ref: BlockRef, updater: (block: Block) => Block):
   }));
 }
 
+/** Empty, so the first exercise can come from the library as well as from a blank form. */
 export function addBlockToDay(plan: Plan, dayId: string): Plan {
   return withDay(plan, dayId, (d) => ({
     ...d,
-    blocks: [...d.blocks, { kind: 'core', name: 'Neuer Block', ex: [newExercise()] }],
+    blocks: [...d.blocks, { kind: 'core', name: 'Neuer Block', ex: [] }],
   }));
 }
 

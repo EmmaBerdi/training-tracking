@@ -80,11 +80,11 @@ describe('plans', () => {
 });
 
 describe('blocks', () => {
-  it('adds a block with one starter exercise', () => {
+  it('adds an empty block', () => {
     const p = planOps.addBlockToDay(plan(day('mo')), 'mo');
     expect(p.days[0].blocks).toHaveLength(2);
     expect(p.days[0].blocks[1]).toMatchObject({ kind: 'core', name: 'Neuer Block' });
-    expect(p.days[0].blocks[1].ex).toHaveLength(1);
+    expect(p.days[0].blocks[1].ex).toEqual([]);
   });
 
   it('renames and retypes a block in place', () => {
