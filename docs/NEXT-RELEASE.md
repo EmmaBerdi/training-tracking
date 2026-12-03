@@ -70,3 +70,8 @@ so set them in `deploy/.env` first.
   devices that were signed in before stay signed in.
 - [ ] #69 — Open the app in two browser tabs and reload both at once (each refreshes on startup):
   both stay signed in, and the backend log shows no `Rotated refresh token reused` warning.
+- [ ] #73 — The backend log of the deploy shows changeset `018-exercise-library` ran and
+  `Exercise library: 876 added, 0 updated, 0 removed`, with no `Exercise library import failed`
+  error. The next restart logs no `Exercise library:` line at all, since nothing changed.
+- [ ] #73 — On the iPhone, in Plan mode, tap "+ Aus Bibliothek" in a block, search "plank" and
+  pick it: it lands at the end of the block as "Plank" in Sek with its instructions behind the i.
