@@ -2,6 +2,7 @@ import type {
   BlockKind,
   Effort,
   ExerciseType,
+  LibraryEntryInput,
   Mode,
   SetKind,
   Side,
@@ -27,6 +28,11 @@ export const UNIT: Record<ExerciseType, string> = {
 };
 
 export const EXERCISE_TYPES = Object.keys(UNIT) as ExerciseType[];
+
+/** The types a library entry can have: an interval exercise's timer belongs to one account. */
+export const LIBRARY_TYPES = EXERCISE_TYPES.filter(
+  (t): t is LibraryEntryInput['type'] => t !== 'interval',
+);
 
 /**
  * Types whose value is a load, so the reps done with it are logged next to it. For `bw` the value
@@ -130,6 +136,9 @@ export const PHASE_LABEL: Record<PhaseKind, string> = {
 
 /** Photos one exercise can carry; mirrors `ExerciseDto.MAX_IMAGES` on the backend. */
 export const MAX_IMAGES = 10;
+
+/** Own library entries one account can keep; mirrors `LibraryExerciseService.MAX_ENTRIES_PER_USER`. */
+export const MAX_LIBRARY_ENTRIES = 500;
 
 /** Named account states, so no code compares against a bare `'invited'`. */
 export const USER_STATUS = {

@@ -349,10 +349,19 @@ Exercises to pick from in the plan editor instead of typing each one in:
 
 | Call | Answer |
 |---|---|
-| `GET /api/library?q=&type=&blockKind=` (bearer token) | up to 50 matches, names starting with `q` first; every filter is optional |
+| `GET /api/library?q=&type=&blockKind=` | up to 50 matches, names starting with `q` first; every filter is optional |
+| `POST /api/library {name, type, uni, blockKind?, sets?, reps?, description?, shared}` | `201` with the new own entry; `409` if the caller already has one by that name (any case), `422` at 500 entries |
+| `PUT /api/library/{id}` (same body) | `200` with the entry; `404` unless it is the caller's own, `409` as above |
+| `DELETE /api/library/{id}` | `204`; `404` unless the caller may remove it (see below) |
 
-`q` matches anywhere in the name, case-insensitively; `%` and `_` in it are searched for literally.
-An unknown `type` or `blockKind` matches nothing.
+All need the bearer token. `q` matches anywhere in the name, case-insensitively; `%` and `_` in it
+are searched for literally. An unknown `type` or `blockKind` matches nothing. Every entry carries
+`own`, `shared` and `removable`, so the picker knows what to offer without knowing who the caller
+is. A shared entry never says whose it is.
+
+The body uses `ExerciseDto`'s limits, so an entry always fits into a plan once picked, but `type`
+can't be `interval`: an interval exercise runs one user's timer. A built-in entry's name is free
+for an own entry, and two users may each have an entry of the same name.
 
 Picking an entry copies it into the plan as an ordinary exercise with a fresh client id, so the
 plan never refers to `library_exercise`: `PUT /api/state` recreates every exercise row on each
@@ -360,7 +369,10 @@ save, and an entry changed or removed later must not change anyone's plan or his
 
 Rows are scoped like `session_type`: `user_id IS NULL` is built-in and seen by everyone. A row
 with a `user_id` belongs to that user and is seen by others only with `visibility = 'shared'`.
-Nothing creates such rows yet; that comes with custom entries (#72).
+Only the owner edits an entry. The owner can also delete it. An active admin can delete an entry
+someone else shared, but never a private or built-in one; like `AdminAccess`, that is checked
+against the database on every call. Another user's entry answers `404`, not `403`, as for images.
+Deleting an account deletes its entries with it, and plans that copied one keep their copy.
 
 The built-in entries are the [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 dataset (public domain), kept as a pinned snapshot in

@@ -129,6 +129,9 @@ describe('library exercises', () => {
     uni: false,
     blockKind: 'core',
     description: 'Hold it.',
+    shared: false,
+    own: false,
+    removable: false,
   };
 
   it('copies a library entry to the end of the block as an exercise of its own', () => {
@@ -158,6 +161,52 @@ describe('library exercises', () => {
     expect(planOps.exerciseFromLibrary({ ...plank, description: undefined })).not.toHaveProperty(
       'desc',
     );
+  });
+
+  it('turns a plan exercise into a private entry with what describes it', () => {
+    const x = exercise('a', {
+      name: ' Kniebeuge ',
+      reps: '6-8',
+      desc: 'Tief.',
+      note: 'linkes Knie',
+      steps: [{ name: 'W1' }],
+      imageIds: ['img-1'],
+    });
+
+    expect(planOps.libraryEntryFromExercise(x, 'kraft')).toEqual({
+      name: 'Kniebeuge',
+      type: 'kg',
+      uni: false,
+      blockKind: 'kraft',
+      sets: 3,
+      reps: '6-8',
+      description: 'Tief.',
+      shared: false,
+    });
+  });
+
+  it('keeps the larger side of a left/right exercise and leaves out empty text', () => {
+    const x: UnilateralExercise = {
+      id: 'u',
+      name: 'Ausfallschritt',
+      type: 'bw',
+      uni: true,
+      setsL: 2,
+      setsR: 3,
+      reps: ' ',
+      desc: '',
+    };
+    const entry = planOps.libraryEntryFromExercise(x, 'core');
+
+    expect(entry).toMatchObject({ uni: true, sets: 3 });
+    expect(entry).not.toHaveProperty('reps');
+    expect(entry).not.toHaveProperty('description');
+  });
+
+  it('keeps interval exercises out of the library', () => {
+    expect(
+      planOps.libraryEntryFromExercise(exercise('t', { type: 'interval' }), 'ausdauer'),
+    ).toBeNull();
   });
 });
 

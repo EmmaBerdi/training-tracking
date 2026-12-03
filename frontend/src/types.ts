@@ -52,12 +52,8 @@ export interface UnilateralExercise extends ExerciseBase {
 
 export type Exercise = BilateralExercise | UnilateralExercise;
 
-/**
- * An entry of the exercise library. Picking one copies it into the plan as an ordinary exercise, so
- * the plan never refers back to it. Sets and reps are often unset; the plan's defaults apply then.
- */
-export interface LibraryExercise {
-  id: number;
+/** What a library entry holds of an exercise, and what saving one sends. */
+export interface LibraryEntryInput {
   name: string;
   /** Never `interval`: a timer belongs to one account, so the library can't hand one out. */
   type: Exclude<ExerciseType, 'interval'>;
@@ -66,6 +62,20 @@ export interface LibraryExercise {
   sets?: number;
   reps?: string;
   description?: string;
+  /** Seen by every account, not only its owner. Never says whose it is. */
+  shared: boolean;
+}
+
+/**
+ * An entry of the exercise library. Picking one copies it into the plan as an ordinary exercise, so
+ * the plan never refers back to it. Sets and reps are often unset; the plan's defaults apply then.
+ */
+export interface LibraryExercise extends LibraryEntryInput {
+  id: number;
+  /** The caller's own entry, which they may edit. */
+  own: boolean;
+  /** The caller may delete it: their own, or, for an admin, one someone else shared. */
+  removable: boolean;
 }
 
 export interface Block {

@@ -25,6 +25,7 @@ import { PlainSession } from './components/PlainSession/PlainSession';
 import { StatsView } from './components/StatsView/StatsView';
 import { TimersSheet } from './components/TimersSheet/TimersSheet';
 import { LibrarySheet } from './components/LibrarySheet/LibrarySheet';
+import { LibraryEntrySheet } from './components/LibraryEntrySheet/LibraryEntrySheet';
 import { TimerRun } from './components/TimerRun/TimerRun';
 import type { SheetState } from './components/Sheet/sheetState';
 import type { TimerActions } from './components/actions';
@@ -68,6 +69,7 @@ import {
   currentStep,
   exerciseReps,
   intervalRounds,
+  libraryEntryFromExercise,
   plansForType,
   sortByType,
   timerUses,
@@ -300,6 +302,12 @@ function TrainingApp({
   const exerciseActions = {
     addExercise: t.addExercise,
     pickFromLibrary: (ref: BlockRef) => setSheet({ type: 'library', ref }),
+    saveToLibrary: (ref: BlockRef, exId: string) => {
+      const block = t.plan.days.find((d) => d.id === ref.dayId)?.blocks[ref.index];
+      const exercise = block?.ex.find((x) => x.id === exId);
+      const input = block && exercise && libraryEntryFromExercise(exercise, block.kind);
+      if (input) setSheet({ type: 'libraryEntry', input });
+    },
     deleteExercise: t.deleteExercise,
     moveExercise: t.moveExercise,
     setUni: t.setExerciseUni,
@@ -709,8 +717,37 @@ function TrainingApp({
                 closeSheet();
                 toast.show(`„${entry.name}“ hinzugefügt`);
               }}
+              onEdit={(entry) =>
+                setSheet({
+                  type: 'libraryEntry',
+                  input: entry,
+                  edit: { id: entry.id, ref: sheet.ref },
+                })
+              }
             />
           )}
+
+          {sheet.type === 'libraryEntry' &&
+            (() => {
+              const { edit } = sheet;
+              // An edit goes back to the picker it came from; a save from the plan just closes.
+              const back = edit ? () => setSheet({ type: 'library', ref: edit.ref }) : undefined;
+              return (
+                <LibraryEntrySheet
+                  initial={sheet.input}
+                  id={edit?.id}
+                  onSaved={(entry) => {
+                    if (back) {
+                      back();
+                    } else {
+                      closeSheet();
+                      toast.show(`„${entry.name}“ in deiner Bibliothek gespeichert`);
+                    }
+                  }}
+                  onDeleted={back}
+                />
+              );
+            })()}
 
           {sheet.type === 'changePassword' && (
             <ChangePasswordSheet

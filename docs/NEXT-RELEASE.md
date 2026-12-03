@@ -75,6 +75,10 @@ so set them in `deploy/.env` first.
   error. The next restart logs no `Exercise library:` line at all, since nothing changed.
 - [ ] #73 — On the iPhone, in Plan mode, tap "+ Aus Bibliothek" in a block, search "plank" and
   pick it: it lands at the end of the block as "Plank" in Sek with its instructions behind the i.
+- [ ] #74 — Save one of your exercises with "In Bibliothek" and "Mit allen teilen". Log in as a
+  second account: it shows in the picker as "Geteilt", without your name, and has no
+  "Bearbeiten". As the admin it offers "Entfernen". Then delete it from your own account under
+  "Bearbeiten".
 - [ ] #75 — The backend log of the deploy shows changeset `019-warmup-sets` ran, and a workout
   logged before the deploy still shows its sets and its numbers in the statistics.
 - [ ] #75 — Give an exercise two warm-up sets, log them and a working set, then reload on another

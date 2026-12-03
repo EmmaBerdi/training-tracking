@@ -5,6 +5,7 @@ import type {
   BlockRef,
   Day,
   Exercise,
+  LibraryEntryInput,
   LibraryExercise,
   Plan,
   ProgressionStep,
@@ -40,6 +41,28 @@ export function exerciseFromLibrary(entry: LibraryExercise): Exercise {
   return entry.uni
     ? { ...base, uni: true, setsL: sets, setsR: sets }
     : { ...base, uni: false, sets };
+}
+
+/**
+ * A plan exercise as a new library entry, private until the user shares it. Only what describes
+ * the exercise goes along: note, progression and photos are about this user's training. A left/right
+ * exercise keeps its larger side's sets. Null for an interval exercise, whose timer is the user's own.
+ */
+export function libraryEntryFromExercise(
+  x: Exercise,
+  blockKind: BlockKind,
+): LibraryEntryInput | null {
+  if (x.type === 'interval') return null;
+  return {
+    name: x.name.trim(),
+    type: x.type,
+    uni: x.uni,
+    blockKind,
+    sets: x.uni ? Math.max(x.setsL, x.setsR) : x.sets,
+    ...(x.reps.trim() ? { reps: x.reps.trim() } : {}),
+    ...(x.desc?.trim() ? { description: x.desc } : {}),
+    shared: false,
+  };
 }
 
 /** Undefined when nothing is selected, or the selected plan is gone. */

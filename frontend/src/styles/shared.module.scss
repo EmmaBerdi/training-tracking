@@ -160,6 +160,23 @@
   margin-top: 12px;
 }
 
+/** A checkbox with its label beside it, as a form's yes/no option. */
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+  font-size: 13.5px;
+  color: var(--ink);
+
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    accent-color: var(--ink);
+  }
+}
+
 /**
  * A field label with a control opposite it. Pairs with `.clearButton` on optional date/time
  * inputs, whose native pickers offer no way back to an empty value once one is chosen.

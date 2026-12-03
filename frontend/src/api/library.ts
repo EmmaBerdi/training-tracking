@@ -1,5 +1,10 @@
-import type { BlockKind, ExerciseType, LibraryExercise } from '../types';
-import { request } from './base';
+import type { BlockKind, ExerciseType, LibraryEntryInput, LibraryExercise } from '../types';
+import { API_FAILURE, call, request, requestOk } from './base';
+
+const PATH = '/library';
+
+/** What the backend answers when the caller's library is at `MAX_LIBRARY_ENTRIES`. */
+const LIBRARY_FULL_STATUS = 422;
 
 export interface LibraryFilter {
   query: string;
@@ -18,5 +23,30 @@ export function searchLibrary({
   if (type) params.set('type', type);
   if (blockKind) params.set('blockKind', blockKind);
   const search = params.toString();
-  return request<LibraryExercise[]>(`/library${search ? `?${search}` : ''}`);
+  return request<LibraryExercise[]>(`${PATH}${search ? `?${search}` : ''}`);
+}
+
+/**
+ * The two refusals the user can act on are told apart: a name they already use for another entry,
+ * and a library that has reached its limit.
+ */
+export type SaveLibraryEntryResult = LibraryExercise | 'name-taken' | 'full' | 'failed';
+
+/** Creates an entry, or with `id` replaces the caller's own one. */
+export async function saveLibraryEntry(
+  input: LibraryEntryInput,
+  id?: number,
+): Promise<SaveLibraryEntryResult> {
+  const result = await call<LibraryExercise>(id == null ? PATH : `${PATH}/${id}`, {
+    method: id == null ? 'POST' : 'PUT',
+    body: input,
+  });
+  if (result.ok) return result.data;
+  if (result.kind === API_FAILURE.conflict) return 'name-taken';
+  if (result.status === LIBRARY_FULL_STATUS) return 'full';
+  return 'failed';
+}
+
+export function deleteLibraryEntry(id: number): Promise<boolean> {
+  return requestOk(`${PATH}/${id}`, { method: 'DELETE' });
 }

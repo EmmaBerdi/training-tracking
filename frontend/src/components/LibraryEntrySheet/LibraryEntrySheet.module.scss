@@ -1,0 +1,34 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.field {
+  composes: field from '../../styles/shared.module.scss';
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 8px;
+}
+
+.checkRow {
+  composes: checkRow from '../../styles/shared.module.scss';
+}
+
+.error {
+  composes: formError from '../../styles/shared.module.scss';
+}
+
+.solid {
+  composes: solid from '../../styles/shared.module.scss';
+}
+
+.danger {
+  composes: ghost from '../../styles/shared.module.scss';
+  color: var(--kraft);
+}

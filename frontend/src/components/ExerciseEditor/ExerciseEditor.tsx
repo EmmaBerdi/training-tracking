@@ -358,6 +358,15 @@ export function ExerciseEditor({
         >
           ↓ Runter
         </button>
+        {!interval && (
+          <button
+            type="button"
+            className={styles.smallButton}
+            onClick={() => actions.saveToLibrary(blockRef, x.id)}
+          >
+            In Bibliothek
+          </button>
+        )}
         <button
           type="button"
           className={`${styles.smallButton} ${styles.danger} ${styles.pushRight}`}

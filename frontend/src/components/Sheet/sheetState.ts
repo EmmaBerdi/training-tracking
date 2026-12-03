@@ -2,6 +2,7 @@ import type {
   BlockRef,
   Day,
   ExerciseType,
+  LibraryEntryInput,
   PlannedSession,
   RecurringRule,
   SetKind,
@@ -40,4 +41,9 @@ export type SheetState =
   | { type: 'whatsNew'; releases: Release[] }
   /** Picking an entry adds it to the block at `ref`. */
   | { type: 'library'; ref: BlockRef }
+  /**
+   * Saving an exercise to the user's library. With `edit`, an own entry is being changed, and the
+   * picker it was opened from at `edit.ref` comes back afterwards.
+   */
+  | { type: 'libraryEntry'; input: LibraryEntryInput; edit?: { id: number; ref: BlockRef } }
   | null;
