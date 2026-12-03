@@ -8,6 +8,7 @@ import {
   UNIT,
 } from '../../data/constants';
 import { deleteLibraryEntry, saveLibraryEntry } from '../../api/library';
+import { PhotoThumb } from '../PhotoThumb/PhotoThumb';
 import styles from './LibraryEntrySheet.module.scss';
 
 interface LibraryEntrySheetProps {
@@ -28,6 +29,7 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
   const [reps, setReps] = useState(initial.reps ?? '');
   const [description, setDescription] = useState(initial.description ?? '');
   const [shared, setShared] = useState(initial.shared);
+  const [imageIds, setImageIds] = useState(initial.imageIds ?? []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const editing = id != null;
@@ -45,6 +47,7 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
         reps: reps.trim() || undefined,
         description: description.trim() ? description : undefined,
         shared,
+        imageIds,
       },
       id,
     );
@@ -72,7 +75,7 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
       <div className={styles.sub}>
         {editing
           ? 'Übungen, die schon in einem Plan stehen, bleiben, wie sie sind.'
-          : 'Notiz, Progression und Bilder bleiben im Plan — sie gehören zu deinem Training.'}
+          : 'Notiz und Progression bleiben im Plan — sie gehören zu deinem Training.'}
       </div>
 
       <div className={styles.field}>
@@ -150,6 +153,20 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
           onChange={(e) => setDescription(e.target.value)}
         />
       </div>
+      {imageIds.length > 0 && (
+        <div className={styles.field}>
+          <label>Bilder — wer die Übung übernimmt, bekommt eine Kopie</label>
+          <div className={styles.photos}>
+            {imageIds.map((imageId) => (
+              <PhotoThumb
+                key={imageId}
+                imageId={imageId}
+                onRemove={() => setImageIds(imageIds.filter((i) => i !== imageId))}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <label className={styles.checkRow}>
         <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
         <span>Mit allen teilen — ohne deinen Namen</span>

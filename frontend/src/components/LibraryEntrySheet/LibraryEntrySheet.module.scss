@@ -16,6 +16,10 @@
   column-gap: 8px;
 }
 
+.photos {
+  composes: photoRow from '../../styles/shared.module.scss';
+}
+
 .checkRow {
   composes: checkRow from '../../styles/shared.module.scss';
 }

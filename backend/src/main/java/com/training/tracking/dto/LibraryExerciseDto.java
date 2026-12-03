@@ -2,6 +2,8 @@ package com.training.tracking.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import java.util.List;
+
 /**
  * A library entry as the picker shows it; picking one copies the exercise fields into the plan.
  * Neither flag names anyone: a shared entry doesn't say whose it is.
@@ -21,6 +23,13 @@ public record LibraryExerciseDto(
         /** Seen by every user; for an entry that isn't the caller's own, someone else shared it. */
         boolean shared,
         /** The caller may delete it: their own, or, for an admin, one someone else shared. */
-        boolean removable
+        boolean removable,
+        /** How many setup photos picking the entry brings along. */
+        int imageCount,
+        /**
+         * The photos themselves, only on the caller's own entry: anyone else's are copied to them on
+         * picking it, and can't be read before.
+         */
+        List<String> imageIds
 ) {
 }

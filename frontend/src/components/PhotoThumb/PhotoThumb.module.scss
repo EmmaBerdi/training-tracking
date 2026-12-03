@@ -1,0 +1,17 @@
+.thumb {
+  position: relative;
+  flex: none;
+}
+
+.preview {
+  composes: photoThumb from '../../styles/shared.module.scss';
+  display: block;
+}
+
+/** Sits on the photo's corner, so each picture carries its own way out. */
+.remove {
+  composes: roundRemove from '../../styles/shared.module.scss';
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}

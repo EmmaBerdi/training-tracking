@@ -82,6 +82,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/016-user-state-revision.sql` | Save counter per user (`user.state_revision`) — see [Saving and offline edits](#saving-and-offline-edits) |
 | `db/changelog/changes/018-exercise-library.sql` | Built-in and user-created exercises to copy into a plan (`library_exercise`) — see [Exercise library](#exercise-library) |
 | `db/changelog/changes/019-warmup-sets.sql` | Warm-up sets: planned count `exercise.warmup_sets` (0–10), `session_value.kind` (`work` / `warmup`) in the primary key |
+| `db/changelog/changes/020-library-exercise-image.sql` | Ordered setup photos of an own library entry (`library_exercise_image`) — see [Exercise library](#exercise-library) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -350,8 +351,9 @@ Exercises to pick from in the plan editor instead of typing each one in:
 | Call | Answer |
 |---|---|
 | `GET /api/library?q=&type=&blockKind=` | up to 50 matches, names starting with `q` first; every filter is optional |
-| `POST /api/library {name, type, uni, blockKind?, sets?, reps?, description?, shared}` | `201` with the new own entry; `409` if the caller already has one by that name (any case), `422` at 500 entries |
-| `PUT /api/library/{id}` (same body) | `200` with the entry; `404` unless it is the caller's own, `409` as above |
+| `POST /api/library {name, type, uni, blockKind?, sets?, reps?, description?, shared, imageIds?}` | `201` with the new own entry; `409` if the caller already has one by that name (any case), `422` at 500 entries, `400` for a photo that isn't the caller's |
+| `PUT /api/library/{id}` (same body) | `200` with the entry; `404` unless it is the caller's own, `409` and `400` as above; without `imageIds` the photos stay as they are |
+| `POST /api/library/{id}/pick` | `200 {imageIds}`: the entry's photos as the caller's own; `404` for an entry the caller can't see, `409` when their photo quota is full |
 | `DELETE /api/library/{id}` | `204`; `404` unless the caller may remove it (see below) |
 
 All need the bearer token. `q` matches anywhere in the name, case-insensitively; `%` and `_` in it
@@ -374,6 +376,17 @@ someone else shared, but never a private or built-in one; like `AdminAccess`, th
 against the database on every call. Another user's entry answers `404`, not `403`, as for images.
 Deleting an account deletes its entries with it, and plans that copied one keep their copy.
 
+**Photos.** An own entry can carry up to ten setup photos, which must be the owner's own uploads
+(`library_exercise_image`, changeset 020). Saving an exercise from the plan reuses its photos
+instead of storing them twice. Photo reads stay scoped to their owner (see
+[Exercise setup photos](#exercise-setup-photos)), so nobody else ever reads them. Instead,
+`/pick` copies the bytes into the picker's own `exercise_image` rows and returns the copies' ids
+for the plan. Each copy counts against the picker's quota like an upload, and the sweep leaves it
+alone for an hour, until the plan that uses it is saved. Picking an own entry returns its photos
+as they are. An entry lists its `imageIds` only to its owner; everyone else sees `imageCount`.
+The orphan sweep counts a reference from an entry like one from the plan, so a photo stays as long
+as either still shows it. Deleting or changing an entry sweeps right away.
+
 The built-in entries are the [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 dataset (public domain), kept as a pinned snapshot in
 `src/main/resources/library/free-exercise-db/`. `LibraryImporter` syncs it on every start by its
@@ -381,7 +394,8 @@ ids (`source`, `source_ref`): it inserts new entries, updates changed ones and d
 the snapshot dropped. A failed import is logged and leaves the library as it was instead of
 stopping the start. The dataset has no sets or reps, and its type and block kind are a best guess
 from its category and equipment; the user adjusts both in the plan. The names stay English.
-The dataset's images are not included.
+The dataset's images are not included: their origin is unknown and they are not royalty free
+(yuhonas/free-exercise-db#2, wrkout/exercises.json#305).
 
 To update the dataset, replace the snapshot as its `README.md` there describes; the next start
 applies the difference.

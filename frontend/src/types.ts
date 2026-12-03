@@ -64,6 +64,11 @@ export interface LibraryEntryInput {
   description?: string;
   /** Seen by every account, not only its owner. Never says whose it is. */
   shared: boolean;
+  /**
+   * The setup photos, the user's own uploads in display order. Only ever filled for an own entry:
+   * anyone else's are copied to the user when they pick it, and can't be read before.
+   */
+  imageIds?: string[];
 }
 
 /**
@@ -76,6 +81,8 @@ export interface LibraryExercise extends LibraryEntryInput {
   own: boolean;
   /** The caller may delete it: their own, or, for an admin, one someone else shared. */
   removable: boolean;
+  /** How many setup photos picking it brings along. */
+  imageCount: number;
 }
 
 export interface Block {

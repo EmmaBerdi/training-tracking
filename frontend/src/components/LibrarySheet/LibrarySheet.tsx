@@ -8,7 +8,8 @@ import styles from './LibrarySheet.module.scss';
 const SEARCH_DELAY_MS = 250;
 
 interface LibrarySheetProps {
-  onPick: (entry: LibraryExercise) => void;
+  /** Resolves once the entry is in the plan; copying its photos takes a moment. */
+  onPick: (entry: LibraryExercise) => Promise<void>;
   /** Opens one of the user's own entries for editing. */
   onEdit: (entry: LibraryExercise) => void;
 }
@@ -25,6 +26,7 @@ function summary(entry: LibraryExercise): string {
     UNIT[entry.type],
     entry.blockKind && BLOCK_KIND_LABEL[entry.blockKind],
     entry.uni && 'L/R',
+    entry.imageCount > 0 && (entry.imageCount === 1 ? '1 Bild' : `${entry.imageCount} Bilder`),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -35,6 +37,7 @@ export function LibrarySheet({ onPick, onEdit }: LibrarySheetProps) {
   // `undefined` until the first answer, `null` when the last search failed.
   const [results, setResults] = useState<LibraryExercise[] | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +131,16 @@ export function LibrarySheet({ onPick, onEdit }: LibrarySheetProps) {
         <div>
           {results.map((entry) => (
             <div key={entry.id} className={styles.item}>
-              <button type="button" className={styles.row} onClick={() => onPick(entry)}>
+              <button
+                type="button"
+                className={styles.row}
+                disabled={picking}
+                onClick={() => {
+                  // One pick at a time: a second tap while photos copy would add the exercise twice.
+                  setPicking(true);
+                  void onPick(entry).finally(() => setPicking(false));
+                }}
+              >
                 <span className={styles.rowName}>{entry.name}</span>
                 <span className={styles.rowSummary}>{summary(entry)}</span>
               </button>

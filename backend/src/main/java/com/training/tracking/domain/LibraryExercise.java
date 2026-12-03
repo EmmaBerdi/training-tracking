@@ -1,13 +1,21 @@
 package com.training.tracking.domain;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /** An exercise to copy into a plan; never referenced by one. See changeset 018. */
 @Entity
@@ -61,6 +69,17 @@ public class LibraryExercise {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    /**
+     * The owner's own setup photos, in display order; see changeset 020. Batched so a search
+     * doesn't query once per entry.
+     */
+    @ElementCollection
+    @CollectionTable(name = "library_exercise_image", joinColumns = @JoinColumn(name = "library_exercise_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "image_id", nullable = false)
+    @BatchSize(size = 100)
+    private List<UUID> imageIds = new ArrayList<>();
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -102,6 +121,9 @@ public class LibraryExercise {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public List<UUID> getImageIds() { return imageIds; }
+    public void setImageIds(List<UUID> imageIds) { this.imageIds = imageIds; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

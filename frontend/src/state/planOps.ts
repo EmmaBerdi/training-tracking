@@ -28,7 +28,7 @@ function newExercise(): BilateralExercise {
  * and reps the entry leaves open start like a new exercise's, except that a type which doesn't
  * count reps (seconds, minutes) gets no rep text rather than an "8" that would mean nothing.
  */
-export function exerciseFromLibrary(entry: LibraryExercise): Exercise {
+export function exerciseFromLibrary(entry: LibraryExercise, imageIds: string[] = []): Exercise {
   const sets = entry.sets ?? NEW_SETS;
   const countsReps = WITH_REPS[entry.type] || entry.type === 'bw';
   const base = {
@@ -37,6 +37,7 @@ export function exerciseFromLibrary(entry: LibraryExercise): Exercise {
     type: entry.type,
     reps: entry.reps ?? (countsReps ? NEW_REPS : ''),
     ...(entry.description ? { desc: entry.description } : {}),
+    ...(imageIds.length ? { imageIds } : {}),
   };
   return entry.uni
     ? { ...base, uni: true, setsL: sets, setsR: sets }
@@ -44,9 +45,10 @@ export function exerciseFromLibrary(entry: LibraryExercise): Exercise {
 }
 
 /**
- * A plan exercise as a new library entry, private until the user shares it. Only what describes
- * the exercise goes along: note, progression and photos are about this user's training. A left/right
- * exercise keeps its larger side's sets. Null for an interval exercise, whose timer is the user's own.
+ * A plan exercise as a new library entry, private until the user shares it. What describes the
+ * exercise goes along, setup photos included; note and progression are about this user's training.
+ * A left/right exercise keeps its larger side's sets. Null for an interval exercise, whose timer is
+ * the user's own.
  */
 export function libraryEntryFromExercise(
   x: Exercise,
@@ -61,6 +63,7 @@ export function libraryEntryFromExercise(
     sets: x.uni ? Math.max(x.setsL, x.setsR) : x.sets,
     ...(x.reps.trim() ? { reps: x.reps.trim() } : {}),
     ...(x.desc?.trim() ? { description: x.desc } : {}),
+    ...(x.imageIds?.length ? { imageIds: x.imageIds } : {}),
     shared: false,
   };
 }
@@ -241,8 +244,17 @@ export function addExercise(plan: Plan, ref: BlockRef): Plan {
   return withBlock(plan, ref, (b) => ({ ...b, ex: [...b.ex, newExercise()] }));
 }
 
-export function addLibraryExercise(plan: Plan, ref: BlockRef, entry: LibraryExercise): Plan {
-  return withBlock(plan, ref, (b) => ({ ...b, ex: [...b.ex, exerciseFromLibrary(entry)] }));
+/** `imageIds` are the entry's photos as the user's own, which picking it handed back. */
+export function addLibraryExercise(
+  plan: Plan,
+  ref: BlockRef,
+  entry: LibraryExercise,
+  imageIds: string[] = [],
+): Plan {
+  return withBlock(plan, ref, (b) => ({
+    ...b,
+    ex: [...b.ex, exerciseFromLibrary(entry, imageIds)],
+  }));
 }
 
 export function deleteExercise(plan: Plan, ref: BlockRef, exId: string): Plan {

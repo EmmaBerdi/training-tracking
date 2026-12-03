@@ -3,6 +3,7 @@ package com.training.tracking.service;
 import com.training.tracking.domain.LibraryExercise;
 import com.training.tracking.dto.LibraryExerciseDto;
 import com.training.tracking.dto.LibraryExerciseRequest;
+import com.training.tracking.dto.LibraryPickDto;
 import com.training.tracking.repository.LibraryExerciseRepository;
 import com.training.tracking.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -13,8 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class LibraryExerciseService {
@@ -30,10 +33,14 @@ public class LibraryExerciseService {
 
     private final LibraryExerciseRepository repository;
     private final UserRepository userRepository;
+    private final ExerciseImageService exerciseImageService;
 
-    public LibraryExerciseService(LibraryExerciseRepository repository, UserRepository userRepository) {
+    public LibraryExerciseService(LibraryExerciseRepository repository,
+                                  UserRepository userRepository,
+                                  ExerciseImageService exerciseImageService) {
         this.repository = repository;
         this.userRepository = userRepository;
+        this.exerciseImageService = exerciseImageService;
     }
 
     /** Blank filters match everything; an unknown type or block kind matches nothing. */
@@ -69,7 +76,8 @@ public class LibraryExerciseService {
 
     /**
      * The owner may delete their entry; an active admin may also delete one someone else shared,
-     * but never a private one or a built-in one. Copies already in plans stay as they are.
+     * but never a private one or a built-in one. Copies already in plans stay as they are, and the
+     * owner's photos go once neither the plan nor another entry shows them.
      */
     @Transactional
     public void delete(Long userId, Long id) {
@@ -78,12 +86,37 @@ public class LibraryExerciseService {
             throw notFound();
         }
         repository.delete(entry);
+        repository.flush();
+        exerciseImageService.collectOrphans(entry.getUserId());
+    }
+
+    /**
+     * The photos an entry the caller may see brings into their plan. Their own entry's photos are
+     * already theirs; anyone else's are copied to them, since images are only ever read by their
+     * owner. A full photo quota answers 409, as an upload does.
+     */
+    @Transactional
+    public LibraryPickDto pick(Long userId, Long id) {
+        LibraryExercise entry = repository.findById(id)
+                .filter(e -> e.getUserId() == null || e.getUserId().equals(userId)
+                        || LibraryExercise.VISIBILITY_SHARED.equals(e.getVisibility()))
+                .orElseThrow(LibraryExerciseService::notFound);
+        List<UUID> imageIds = userId.equals(entry.getUserId())
+                ? entry.getImageIds()
+                : exerciseImageService.copyTo(userId, List.copyOf(entry.getImageIds()));
+        return new LibraryPickDto(imageIds.stream().map(UUID::toString).toList());
     }
 
     private LibraryExerciseDto save(Long userId, LibraryExercise entry, LibraryExerciseRequest request) {
         String name = request.name().strip();
         if (repository.nameTaken(userId, name, entry.getId())) {
             throw nameTaken();
+        }
+        if (request.imageIds() != null) {
+            List<UUID> imageIds = request.imageIds().stream().map(ExerciseImageService::parseId).toList();
+            // Only the caller's own photos, or an entry could hand out a stranger's picture on picking.
+            exerciseImageService.requireOwnership(userId, imageIds);
+            entry.setImageIds(new ArrayList<>(imageIds));
         }
         entry.setName(name);
         entry.setType(request.type());
@@ -100,6 +133,7 @@ public class LibraryExerciseService {
         } catch (DataIntegrityViolationException e) {
             throw nameTaken();
         }
+        exerciseImageService.collectOrphans(userId);
         return toDto(entry, userId, false);
     }
 
@@ -133,10 +167,13 @@ public class LibraryExerciseService {
     }
 
     private static LibraryExerciseDto toDto(LibraryExercise e, Long userId, boolean admin) {
+        boolean own = userId.equals(e.getUserId());
         return new LibraryExerciseDto(e.getId(), e.getName(), e.getType(), e.isUni(), e.getBlockKind(),
                 e.getSets(), e.getReps(), e.getDescription(),
-                userId.equals(e.getUserId()),
+                own,
                 LibraryExercise.VISIBILITY_SHARED.equals(e.getVisibility()),
-                canRemove(e, userId, admin));
+                canRemove(e, userId, admin),
+                e.getImageIds().size(),
+                own ? e.getImageIds().stream().map(UUID::toString).toList() : null);
     }
 }
