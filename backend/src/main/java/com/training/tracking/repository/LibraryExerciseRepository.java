@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface LibraryExerciseRepository extends JpaRepository<LibraryExercise, Long> {
 
@@ -32,4 +33,15 @@ public interface LibraryExerciseRepository extends JpaRepository<LibraryExercise
                                  Pageable page);
 
     List<LibraryExercise> findAllBySource(String source);
+
+    Optional<LibraryExercise> findByIdAndUserId(Long id, Long userId);
+
+    long countByUserId(Long userId);
+
+    /** Whether the user already has another entry by this name, ignoring case; {@code exceptId} may be null. */
+    @Query("""
+            SELECT COUNT(e) > 0 FROM LibraryExercise e
+            WHERE e.userId = :userId AND LOWER(e.name) = LOWER(:name) AND (:exceptId IS NULL OR e.id <> :exceptId)
+            """)
+    boolean nameTaken(@Param("userId") Long userId, @Param("name") String name, @Param("exceptId") Long exceptId);
 }

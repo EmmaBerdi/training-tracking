@@ -15,6 +15,8 @@ export interface ExerciseActions {
   addExercise: (ref: BlockRef) => void;
   /** Opens the library to pick an exercise for the block from. */
   pickFromLibrary: (ref: BlockRef) => void;
+  /** Opens the form that saves a copy of the exercise to the user's own library. */
+  saveToLibrary: (ref: BlockRef, exId: string) => void;
   deleteExercise: (ref: BlockRef, exId: string) => void;
   moveExercise: (ref: BlockRef, exId: string, dir: -1 | 1) => void;
   setUni: (ref: BlockRef, exId: string, uni: boolean) => void;

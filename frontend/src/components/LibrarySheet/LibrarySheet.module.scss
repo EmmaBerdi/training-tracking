@@ -24,9 +24,19 @@
   composes: emptyNote from '../../styles/shared.module.scss';
 }
 
+/* One entry: picking it fills the row, editing or removing sits beside it. */
+.item {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
 .row {
   composes: listRow from '../../styles/shared.module.scss';
+  flex: 1;
+  min-width: 0;
   justify-content: space-between;
+  margin-bottom: 0;
   padding: 12px 14px;
 }
 
@@ -40,4 +50,12 @@
   flex: none;
   color: var(--mute);
   font-size: 13px;
+}
+
+.side {
+  composes: smallButton from '../../styles/shared.module.scss';
+}
+
+.danger {
+  composes: dangerOutline from '../../styles/shared.module.scss';
 }

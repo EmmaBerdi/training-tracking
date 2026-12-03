@@ -2,11 +2,17 @@ package com.training.tracking.service;
 
 import com.training.tracking.domain.LibraryExercise;
 import com.training.tracking.dto.LibraryExerciseDto;
+import com.training.tracking.dto.LibraryExerciseRequest;
 import com.training.tracking.repository.LibraryExerciseRepository;
+import com.training.tracking.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
@@ -19,21 +25,94 @@ public class LibraryExerciseService {
      */
     static final int SEARCH_LIMIT = 50;
 
-    private final LibraryExerciseRepository repository;
+    /** Entries one user may keep, so a single account can't fill the database with them. */
+    static final int MAX_ENTRIES_PER_USER = 500;
 
-    public LibraryExerciseService(LibraryExerciseRepository repository) {
+    private final LibraryExerciseRepository repository;
+    private final UserRepository userRepository;
+
+    public LibraryExerciseService(LibraryExerciseRepository repository, UserRepository userRepository) {
         this.repository = repository;
+        this.userRepository = userRepository;
     }
 
     /** Blank filters match everything; an unknown type or block kind matches nothing. */
     @Transactional(readOnly = true)
     public List<LibraryExerciseDto> search(Long userId, String query, String type, String blockKind) {
         String term = escapeLike(query == null ? "" : query.strip().toLowerCase(Locale.ROOT));
+        boolean admin = isActiveAdmin(userId);
         return repository.search(userId, LibraryExercise.VISIBILITY_SHARED, "%" + term + "%", term + "%",
                         blankToNull(type), blankToNull(blockKind), PageRequest.of(0, SEARCH_LIMIT))
                 .stream()
-                .map(LibraryExerciseService::toDto)
+                .map(e -> toDto(e, userId, admin))
                 .toList();
+    }
+
+    @Transactional
+    public LibraryExerciseDto create(Long userId, LibraryExerciseRequest request) {
+        if (repository.countByUserId(userId) >= MAX_ENTRIES_PER_USER) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "library full: at most " + MAX_ENTRIES_PER_USER + " entries per user");
+        }
+        LibraryExercise entry = new LibraryExercise();
+        entry.setUserId(userId);
+        entry.setCreatedAt(Instant.now());
+        return save(userId, entry, request);
+    }
+
+    /** Only the owner may change an entry; anyone else's answers 404, like a missing one. */
+    @Transactional
+    public LibraryExerciseDto update(Long userId, Long id, LibraryExerciseRequest request) {
+        LibraryExercise entry = repository.findByIdAndUserId(id, userId).orElseThrow(LibraryExerciseService::notFound);
+        return save(userId, entry, request);
+    }
+
+    /**
+     * The owner may delete their entry; an active admin may also delete one someone else shared,
+     * but never a private one or a built-in one. Copies already in plans stay as they are.
+     */
+    @Transactional
+    public void delete(Long userId, Long id) {
+        LibraryExercise entry = repository.findById(id).orElseThrow(LibraryExerciseService::notFound);
+        if (!canRemove(entry, userId, isActiveAdmin(userId))) {
+            throw notFound();
+        }
+        repository.delete(entry);
+    }
+
+    private LibraryExerciseDto save(Long userId, LibraryExercise entry, LibraryExerciseRequest request) {
+        String name = request.name().strip();
+        if (repository.nameTaken(userId, name, entry.getId())) {
+            throw nameTaken();
+        }
+        entry.setName(name);
+        entry.setType(request.type());
+        entry.setUni(request.uni());
+        entry.setBlockKind(blankToNull(request.blockKind()));
+        entry.setSets(request.sets());
+        entry.setReps(blankToNull(request.reps() == null ? null : request.reps().strip()));
+        entry.setDescription(blankToNull(request.description()));
+        entry.setVisibility(request.shared() ? LibraryExercise.VISIBILITY_SHARED : LibraryExercise.VISIBILITY_PRIVATE);
+        entry.setUpdatedAt(Instant.now());
+        try {
+            // Flushed here so a concurrent save of the same name hits the unique index inside this call.
+            repository.saveAndFlush(entry);
+        } catch (DataIntegrityViolationException e) {
+            throw nameTaken();
+        }
+        return toDto(entry, userId, false);
+    }
+
+    private boolean isActiveAdmin(Long userId) {
+        return userRepository.findById(userId).map(user -> user.isAdmin() && user.isActive()).orElse(false);
+    }
+
+    private static boolean canRemove(LibraryExercise entry, Long userId, boolean admin) {
+        if (entry.getUserId() == null) {
+            return false;
+        }
+        return entry.getUserId().equals(userId)
+                || (admin && LibraryExercise.VISIBILITY_SHARED.equals(entry.getVisibility()));
     }
 
     /** So a typed {@code %} or {@code _} is searched for, not read as a wildcard. */
@@ -45,8 +124,19 @@ public class LibraryExerciseService {
         return value == null || value.isBlank() ? null : value;
     }
 
-    private static LibraryExerciseDto toDto(LibraryExercise e) {
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "library entry not found");
+    }
+
+    private static ResponseStatusException nameTaken() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "you already have a library entry with this name");
+    }
+
+    private static LibraryExerciseDto toDto(LibraryExercise e, Long userId, boolean admin) {
         return new LibraryExerciseDto(e.getId(), e.getName(), e.getType(), e.isUni(), e.getBlockKind(),
-                e.getSets(), e.getReps(), e.getDescription());
+                e.getSets(), e.getReps(), e.getDescription(),
+                userId.equals(e.getUserId()),
+                LibraryExercise.VISIBILITY_SHARED.equals(e.getVisibility()),
+                canRemove(e, userId, admin));
     }
 }

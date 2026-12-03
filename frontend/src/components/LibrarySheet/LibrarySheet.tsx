@@ -1,21 +1,27 @@
 import { useEffect, useState } from 'react';
 import type { BlockKind, ExerciseType, LibraryExercise } from '../../types';
-import { BLOCK_KINDS, BLOCK_KIND_LABEL, EXERCISE_TYPES, UNIT } from '../../data/constants';
-import { searchLibrary, type LibraryFilter } from '../../api/library';
+import { BLOCK_KINDS, BLOCK_KIND_LABEL, LIBRARY_TYPES, UNIT } from '../../data/constants';
+import { deleteLibraryEntry, searchLibrary, type LibraryFilter } from '../../api/library';
 import styles from './LibrarySheet.module.scss';
 
 /** Typing pauses this long before a search goes out, so each keystroke doesn't cost a request. */
 const SEARCH_DELAY_MS = 250;
 
-/** The library has no interval exercises, so filtering by that type would only ever show nothing. */
-const LIBRARY_TYPES = EXERCISE_TYPES.filter((t) => t !== 'interval');
-
 interface LibrarySheetProps {
   onPick: (entry: LibraryExercise) => void;
+  /** Opens one of the user's own entries for editing. */
+  onEdit: (entry: LibraryExercise) => void;
+}
+
+/** Where an entry comes from, unless it's built in; a shared one never says whose it is. */
+function origin(entry: LibraryExercise): string | undefined {
+  if (entry.own) return entry.shared ? 'Eigene · geteilt' : 'Eigene';
+  return entry.shared ? 'Geteilt' : undefined;
 }
 
 function summary(entry: LibraryExercise): string {
   return [
+    origin(entry),
     UNIT[entry.type],
     entry.blockKind && BLOCK_KIND_LABEL[entry.blockKind],
     entry.uni && 'L/R',
@@ -24,10 +30,11 @@ function summary(entry: LibraryExercise): string {
     .join(' · ');
 }
 
-export function LibrarySheet({ onPick }: LibrarySheetProps) {
+export function LibrarySheet({ onPick, onEdit }: LibrarySheetProps) {
   const [filter, setFilter] = useState<LibraryFilter>({ query: '' });
   // `undefined` until the first answer, `null` when the last search failed.
   const [results, setResults] = useState<LibraryExercise[] | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,12 +49,21 @@ export function LibrarySheet({ onPick }: LibrarySheetProps) {
     };
   }, [filter]);
 
+  /** An admin taking down what someone else shared; plans that already copied it keep their copy. */
+  const remove = async (entry: LibraryExercise) => {
+    if (!window.confirm(`Geteilte Übung „${entry.name}“ für alle entfernen?`)) return;
+    setError(null);
+    if (await deleteLibraryEntry(entry.id)) {
+      setResults((current) => current?.filter((e) => e.id !== entry.id));
+    } else setError('Entfernen fehlgeschlagen — Backend erreichbar?');
+  };
+
   return (
     <div>
       <h2 className={styles.title}>Übungsbibliothek</h2>
       <div className={styles.sub}>
-        Eine Übung antippen, um sie in den Block zu übernehmen. Die Namen sind englisch — danach
-        kannst du sie wie jede andere Übung anpassen.
+        Eine Übung antippen, um sie in den Block zu übernehmen; danach passt du sie wie jede andere
+        an. Eigene Übungen speicherst du im Plan mit „In Bibliothek“.
       </div>
 
       <div className={styles.field}>
@@ -98,6 +114,8 @@ export function LibrarySheet({ onPick }: LibrarySheetProps) {
         </div>
       </div>
 
+      {error && <div className={styles.error}>{error}</div>}
+
       {results === undefined ? (
         <p className={styles.empty}>lädt …</p>
       ) : results === null ? (
@@ -109,15 +127,33 @@ export function LibrarySheet({ onPick }: LibrarySheetProps) {
       ) : (
         <div>
           {results.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={styles.row}
-              onClick={() => onPick(entry)}
-            >
-              <span className={styles.rowName}>{entry.name}</span>
-              <span className={styles.rowSummary}>{summary(entry)}</span>
-            </button>
+            <div key={entry.id} className={styles.item}>
+              <button type="button" className={styles.row} onClick={() => onPick(entry)}>
+                <span className={styles.rowName}>{entry.name}</span>
+                <span className={styles.rowSummary}>{summary(entry)}</span>
+              </button>
+              {entry.own ? (
+                <button
+                  type="button"
+                  className={styles.side}
+                  aria-label={`${entry.name} bearbeiten`}
+                  onClick={() => onEdit(entry)}
+                >
+                  Bearbeiten
+                </button>
+              ) : (
+                entry.removable && (
+                  <button
+                    type="button"
+                    className={`${styles.side} ${styles.danger}`}
+                    aria-label={`${entry.name} für alle entfernen`}
+                    onClick={() => void remove(entry)}
+                  >
+                    Entfernen
+                  </button>
+                )
+              )}
+            </div>
           ))}
         </div>
       )}

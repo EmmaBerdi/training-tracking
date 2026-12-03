@@ -1,7 +1,9 @@
 package com.training.tracking;
 
 import com.training.tracking.domain.LibraryExercise;
+import com.training.tracking.domain.User;
 import com.training.tracking.dto.LibraryExerciseDto;
+import com.training.tracking.dto.LibraryExerciseRequest;
 import com.training.tracking.repository.LibraryExerciseRepository;
 import com.training.tracking.repository.UserRepository;
 import com.training.tracking.service.LibraryImporter;
@@ -21,7 +23,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Searching the exercise library, and the import that fills it on startup. */
+/** The exercise library: searching it, users' own and shared entries, and the import that fills it. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LibraryFlowTest {
 
@@ -90,9 +92,137 @@ class LibraryFlowTest {
     }
 
     @Test
-    void searchingNeedsALogin() {
+    void searchingAndCreatingNeedALogin() {
         assertThat(restTemplate.getForEntity("/api/library", String.class).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(restTemplate.postForEntity("/api/library", entry("Ohne Login", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void anOwnerCreatesSharesEditsAndDeletesAnEntry() {
+        TestAccounts.Session owner = createAccount("library-crud@example.com");
+        TestAccounts.Session other = createAccount("library-crud-other@example.com");
+
+        ResponseEntity<LibraryExerciseDto> created = send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("  Qwv Kniebeuge  ", "kg", true, "kraft", 4, " 6-8 ", "Tief runter.", false),
+                LibraryExerciseDto.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        LibraryExerciseDto entry = created.getBody();
+        assertThat(entry).extracting(LibraryExerciseDto::name, LibraryExerciseDto::reps, LibraryExerciseDto::sets,
+                        LibraryExerciseDto::uni, LibraryExerciseDto::own, LibraryExerciseDto::shared,
+                        LibraryExerciseDto::removable)
+                .containsExactly("Qwv Kniebeuge", "6-8", 4, true, true, false, true);
+        assertThat(search(other, "?q={q}", "qwv")).isEmpty();
+
+        ResponseEntity<LibraryExerciseDto> shared = send(owner, HttpMethod.PUT, "/api/library/" + entry.id(),
+                entry("Qwv Kniebeuge tief", true), LibraryExerciseDto.class);
+        assertThat(shared.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(search(other, "?q={q}", "qwv")).singleElement()
+                .extracting(LibraryExerciseDto::name, LibraryExerciseDto::own, LibraryExerciseDto::shared,
+                        LibraryExerciseDto::removable)
+                .containsExactly("Qwv Kniebeuge tief", false, true, false);
+
+        assertThat(send(owner, HttpMethod.DELETE, "/api/library/" + entry.id(), null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(search(owner, "?q={q}", "qwv")).isEmpty();
+    }
+
+    @Test
+    void nobodyElseChangesOrDeletesAnEntry() {
+        TestAccounts.Session owner = createAccount("library-guard@example.com");
+        TestAccounts.Session other = createAccount("library-guard-other@example.com");
+        Long sharedId = send(owner, HttpMethod.POST, "/api/library", entry("Qgd Geteilt", true),
+                LibraryExerciseDto.class).getBody().id();
+        Long builtInId = search(other, "?q={q}", "plank").get(0).id();
+
+        assertThat(send(other, HttpMethod.PUT, "/api/library/" + sharedId, entry("Übernommen", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(other, HttpMethod.DELETE, "/api/library/" + sharedId, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(other, HttpMethod.PUT, "/api/library/" + builtInId, entry("Brett", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(other, HttpMethod.DELETE, "/api/library/" + builtInId, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(search(owner, "?q={q}", "qgd")).extracting(LibraryExerciseDto::name).containsExactly("Qgd Geteilt");
+    }
+
+    @Test
+    void anAdminRemovesSharedEntriesButNotPrivateOrBuiltInOnes() {
+        TestAccounts.Session owner = createAccount("library-admin-owner@example.com");
+        Long sharedId = send(owner, HttpMethod.POST, "/api/library", entry("Qad Geteilt", true),
+                LibraryExerciseDto.class).getBody().id();
+        Long privateId = send(owner, HttpMethod.POST, "/api/library", entry("Qad Privat", false),
+                LibraryExerciseDto.class).getBody().id();
+        User adminUser = TestAccounts.create(userRepository, passwordEncoder, "library-admin@example.com", "password");
+        adminUser.setAdmin(true);
+        userRepository.save(adminUser);
+        TestAccounts.Session admin = TestAccounts.login(restTemplate, "library-admin@example.com", "password");
+        Long builtInId = search(admin, "?q={q}", "plank").get(0).id();
+
+        assertThat(search(admin, "?q={q}", "qad")).singleElement()
+                .extracting(LibraryExerciseDto::own, LibraryExerciseDto::removable).containsExactly(false, true);
+        assertThat(search(admin, "?q={q}", "plank").get(0).removable()).isFalse();
+        assertThat(send(admin, HttpMethod.PUT, "/api/library/" + sharedId, entry("Umbenannt", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(admin, HttpMethod.DELETE, "/api/library/" + privateId, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(admin, HttpMethod.DELETE, "/api/library/" + builtInId, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(admin, HttpMethod.DELETE, "/api/library/" + sharedId, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(search(owner, "?q={q}", "qad")).extracting(LibraryExerciseDto::name).containsExactly("Qad Privat");
+    }
+
+    @Test
+    void namesAreUniquePerOwnerOnly() {
+        TestAccounts.Session owner = createAccount("library-names@example.com");
+        TestAccounts.Session other = createAccount("library-names-other@example.com");
+        send(owner, HttpMethod.POST, "/api/library", entry("Qnm Rudern", false), LibraryExerciseDto.class);
+        Long secondId = send(owner, HttpMethod.POST, "/api/library", entry("Qnm Ziehen", false),
+                LibraryExerciseDto.class).getBody().id();
+
+        assertThat(send(owner, HttpMethod.POST, "/api/library", entry("QNM RUDERN", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(send(owner, HttpMethod.PUT, "/api/library/" + secondId, entry("qnm rudern", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(send(owner, HttpMethod.PUT, "/api/library/" + secondId, entry("Qnm Ziehen", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(send(other, HttpMethod.POST, "/api/library", entry("Qnm Rudern", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        // A built-in entry's name is free to use for an own one.
+        assertThat(send(owner, HttpMethod.POST, "/api/library", entry("Plank", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void invalidEntriesAreRefused() {
+        TestAccounts.Session owner = createAccount("library-invalid@example.com");
+
+        assertThat(send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Timer", "interval", false, null, 3, null, null, false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest(" ", "kg", false, null, 3, null, null, false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Viele", "kg", false, null, 100, null, null, false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(send(owner, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Yoga", "kg", false, "yoga", 3, null, null, false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void aFullLibraryRefusesMore() {
+        TestAccounts.Session owner = createAccount("library-full@example.com");
+        Long ownerId = userRepository.findByNormalizedEmail("library-full@example.com").orElseThrow().getId();
+        for (int i = 0; i < 500; i++) {
+            own(ownerId, "Qfl " + i, LibraryExercise.VISIBILITY_PRIVATE);
+        }
+
+        assertThat(send(owner, HttpMethod.POST, "/api/library", entry("Qfl Eine zu viel", false), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
     }
 
     @Test
@@ -132,6 +262,17 @@ class LibraryFlowTest {
         entry.setCreatedAt(Instant.now());
         entry.setUpdatedAt(Instant.now());
         libraryExerciseRepository.save(entry);
+    }
+
+    private static LibraryExerciseRequest entry(String name, boolean shared) {
+        return new LibraryExerciseRequest(name, "kg", false, null, 3, "8", null, shared);
+    }
+
+    private <T> ResponseEntity<T> send(TestAccounts.Session session, HttpMethod method, String path, Object body,
+                                       Class<T> type) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(session.accessToken());
+        return restTemplate.exchange(path, method, new HttpEntity<>(body, headers), type);
     }
 
     /** {@code vars} fill the query's {placeholders}, encoded once: a literal % or _ reaches the server as typed. */
