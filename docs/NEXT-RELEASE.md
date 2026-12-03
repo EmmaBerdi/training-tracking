@@ -87,3 +87,7 @@ so set them in `deploy/.env` first.
 - [ ] #76 — Save an exercise with a setup photo via "In Bibliothek", shared. Pick it as a second
   account: the photo shows on its copy. Then remove the photo from the exercise in your own plan,
   and after the next save the library entry still shows it under "Bearbeiten".
+- [ ] #78 — The backend log of the deploy shows changeset `021-library-photo` ran.
+- [ ] #78 — As the admin, open "+ Aus Bibliothek", tap "Bilder" on a built-in exercise (e.g.
+  "Plank") and add a photo. A second account sees the preview in the picker and gets the photo when
+  picking it; it has no "Bilder" button.
