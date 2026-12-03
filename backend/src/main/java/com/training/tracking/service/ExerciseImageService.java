@@ -60,17 +60,24 @@ public class ExerciseImageService {
 
     @Transactional
     public ExerciseImage store(Long userId, MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw badRequest("no image uploaded");
-        }
-        if (file.getSize() > ExerciseImage.MAX_BYTES) {
-            throw badRequest("image must be at most " + (ExerciseImage.MAX_BYTES / 1024) + " KB");
-        }
-
-        byte[] bytes = read(file);
+        byte[] bytes = readChecked(file);
         Format format = probe(bytes);
         requireQuota(userId, bytes.length);
+        return save(userId, format, bytes);
+    }
 
+    /**
+     * A library photo for a built-in entry, owned by no account; the caller makes sure an admin is
+     * asking. No quota, since it belongs to no one; one never assigned to an entry goes with the next
+     * {@link #collectLibraryOrphans()} after the upload grace.
+     */
+    @Transactional
+    public ExerciseImage storeLibraryPhoto(MultipartFile file) {
+        byte[] bytes = readChecked(file);
+        return save(null, probe(bytes), bytes);
+    }
+
+    private ExerciseImage save(Long userId, Format format, byte[] bytes) {
         ExerciseImage image = new ExerciseImage();
         image.setId(UUID.randomUUID());
         image.setUserId(userId);
@@ -114,11 +121,25 @@ public class ExerciseImageService {
         return copies;
     }
 
+    /** The user's own picture or a library photo, which every logged-in user may see. */
     @Transactional(readOnly = true)
     public ExerciseImage load(Long userId, UUID id) {
         // 404 rather than 403 for someone else's image: whether that id exists is not their business.
-        return repository.findByIdAndUserId(id, userId)
+        return repository.findReadable(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no such image"));
+    }
+
+    /** Rejects ids that aren't library photos, so a built-in entry never shows a user's own picture. */
+    public void requireLibraryPhotos(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        Set<UUID> library = new HashSet<>(repository.findLibraryIds(ids));
+        for (UUID id : ids) {
+            if (!library.contains(id)) {
+                throw badRequest("unknown library photo " + id);
+            }
+        }
     }
 
     /**
@@ -140,6 +161,11 @@ public class ExerciseImageService {
     /** Called after a plan save has re-inserted the exercises that hold the surviving references. */
     public void collectOrphans(Long userId) {
         repository.deleteUnreferenced(userId, Instant.now().minus(UPLOAD_GRACE));
+    }
+
+    /** Called once built-in entries have changed which library photos they show. */
+    public void collectLibraryOrphans() {
+        repository.deleteUnreferencedLibraryPhotos(Instant.now().minus(UPLOAD_GRACE));
     }
 
     /**
@@ -172,7 +198,13 @@ public class ExerciseImageService {
         }
     }
 
-    private static byte[] read(MultipartFile file) {
+    private static byte[] readChecked(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw badRequest("no image uploaded");
+        }
+        if (file.getSize() > ExerciseImage.MAX_BYTES) {
+            throw badRequest("image must be at most " + (ExerciseImage.MAX_BYTES / 1024) + " KB");
+        }
         try {
             return file.getBytes();
         } catch (IOException ex) {

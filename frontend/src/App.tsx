@@ -26,6 +26,7 @@ import { StatsView } from './components/StatsView/StatsView';
 import { TimersSheet } from './components/TimersSheet/TimersSheet';
 import { LibrarySheet } from './components/LibrarySheet/LibrarySheet';
 import { LibraryEntrySheet } from './components/LibraryEntrySheet/LibraryEntrySheet';
+import { LibraryPhotosSheet } from './components/LibraryPhotosSheet/LibraryPhotosSheet';
 import { TimerRun } from './components/TimerRun/TimerRun';
 import type { SheetState } from './components/Sheet/sheetState';
 import type { TimerActions } from './components/actions';
@@ -736,6 +737,21 @@ function TrainingApp({
                   edit: { id: entry.id, ref: sheet.ref },
                 })
               }
+              onManagePhotos={
+                admin
+                  ? (entry) => setSheet({ type: 'libraryPhotos', entry, ref: sheet.ref })
+                  : undefined
+              }
+            />
+          )}
+
+          {sheet.type === 'libraryPhotos' && (
+            <LibraryPhotosSheet
+              entry={sheet.entry}
+              onSaved={() => {
+                setSheet({ type: 'library', ref: sheet.ref });
+                toast.show(`Bilder von „${sheet.entry.name}“ gespeichert`);
+              }}
             />
           )}
 

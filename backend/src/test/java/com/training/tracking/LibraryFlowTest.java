@@ -3,8 +3,10 @@ package com.training.tracking;
 import com.training.tracking.domain.ExerciseImage;
 import com.training.tracking.domain.LibraryExercise;
 import com.training.tracking.domain.User;
+import com.training.tracking.dto.ExerciseImageDto;
 import com.training.tracking.dto.LibraryExerciseDto;
 import com.training.tracking.dto.LibraryExerciseRequest;
+import com.training.tracking.dto.LibraryPhotosRequest;
 import com.training.tracking.dto.LibraryPickDto;
 import com.training.tracking.repository.ExerciseImageRepository;
 import com.training.tracking.repository.LibraryExerciseRepository;
@@ -15,27 +17,37 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The exercise library: searching it, users' own and shared entries, and the import that fills it. */
+/**
+ * The exercise library: searching it, users' own and shared entries, their photos, the admins'
+ * photos on built-in entries, and the import that fills it.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LibraryFlowTest {
 
@@ -312,6 +324,92 @@ class LibraryFlowTest {
     }
 
     @Test
+    void anAdminGivesABuiltInEntryPhotosEveryoneCanSeeAndPick() {
+        TestAccounts.Session admin = createAdmin("library-photo-admin@example.com");
+        TestAccounts.Session user = createAccount("library-photo-user@example.com");
+        Long airBike = builtIn("Air_Bike");
+        String photo = uploadLibraryPhoto(admin).getBody().id();
+
+        ResponseEntity<LibraryExerciseDto> set = send(admin, HttpMethod.PUT, "/api/admin/library/" + airBike + "/images",
+                new LibraryPhotosRequest(List.of(photo)), LibraryExerciseDto.class);
+
+        assertThat(set.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(exerciseImageRepository.findById(UUID.fromString(photo)).orElseThrow().getUserId()).isNull();
+        LibraryExerciseDto seen = search(user, "?q={q}", "air bike").stream()
+                .filter(e -> e.id().equals(airBike)).findFirst().orElseThrow();
+        assertThat(seen).extracting(LibraryExerciseDto::builtIn, LibraryExerciseDto::imageCount,
+                LibraryExerciseDto::imageIds).containsExactly(true, 1, List.of(photo));
+        assertThat(send(user, HttpMethod.GET, "/api/exercise-images/" + photo, null, byte[].class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        List<String> copies = pick(user, airBike).imageIds();
+        assertThat(copies).hasSize(1).doesNotContain(photo);
+        assertThat(exerciseImageRepository.findById(UUID.fromString(copies.get(0))).orElseThrow().getUserId())
+                .isEqualTo(userRepository.findByNormalizedEmail("library-photo-user@example.com").orElseThrow().getId());
+    }
+
+    @Test
+    void onlyAdminsManageLibraryPhotos() {
+        TestAccounts.Session user = createAccount("library-photo-member@example.com");
+        Long squat = builtIn("Barbell_Squat");
+
+        assertThat(uploadLibraryPhoto(user).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(send(user, HttpMethod.PUT, "/api/admin/library/" + squat + "/images",
+                new LibraryPhotosRequest(List.of()), String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void libraryPhotosStayOnBuiltInEntriesAndOutOfPlans() throws IOException {
+        TestAccounts.Session admin = createAdmin("library-photo-guard@example.com");
+        TestAccounts.Session user = createAccount("library-photo-guard-user@example.com");
+        Long adminId = userRepository.findByNormalizedEmail("library-photo-guard@example.com").orElseThrow().getId();
+        Long userId = userRepository.findByNormalizedEmail("library-photo-guard-user@example.com").orElseThrow().getId();
+        Long squat = builtIn("Barbell_Squat");
+        Long sharedId = send(user, HttpMethod.POST, "/api/library", entry("Qlg Geteilt", true),
+                LibraryExerciseDto.class).getBody().id();
+        String libraryPhoto = uploadLibraryPhoto(admin).getBody().id();
+
+        // A user's entry is not the admin's to illustrate.
+        assertThat(send(admin, HttpMethod.PUT, "/api/admin/library/" + sharedId + "/images",
+                new LibraryPhotosRequest(List.of(libraryPhoto)), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        // A built-in entry shows library photos only, never an account's own.
+        assertThat(send(admin, HttpMethod.PUT, "/api/admin/library/" + squat + "/images",
+                new LibraryPhotosRequest(List.of(photo(adminId).toString())), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        // Neither a user's entry nor a plan takes a library photo directly; picking copies it.
+        assertThat(send(user, HttpMethod.POST, "/api/library",
+                new LibraryExerciseRequest("Qlg Mit Foto", "kg", false, null, 3, "8", null, false, List.of(libraryPhoto)),
+                String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThatThrownBy(() -> exerciseImageService.requireOwnership(userId, List.of(UUID.fromString(libraryPhoto))))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void aLibraryPhotoGoesOnceNoBuiltInEntryShowsIt() {
+        TestAccounts.Session admin = createAdmin("library-photo-sweep-admin@example.com");
+        Long abRoller = builtIn("Ab_Roller");
+        UUID kept = UUID.fromString(uploadLibraryPhoto(admin).getBody().id());
+        UUID dropped = UUID.fromString(uploadLibraryPhoto(admin).getBody().id());
+        UUID neverUsed = UUID.fromString(uploadLibraryPhoto(admin).getBody().id());
+        send(admin, HttpMethod.PUT, "/api/admin/library/" + abRoller + "/images",
+                new LibraryPhotosRequest(List.of(kept.toString(), dropped.toString())), String.class);
+        // Past the upload grace, so only an entry's reference keeps them.
+        for (UUID id : List.of(kept, dropped, neverUsed)) {
+            ExerciseImage image = exerciseImageRepository.findById(id).orElseThrow();
+            image.setCreatedAt(Instant.now().minus(Duration.ofDays(1)));
+            exerciseImageRepository.save(image);
+        }
+
+        send(admin, HttpMethod.PUT, "/api/admin/library/" + abRoller + "/images",
+                new LibraryPhotosRequest(List.of(kept.toString())), String.class);
+
+        assertThat(exerciseImageRepository.findById(kept)).isPresent();
+        assertThat(exerciseImageRepository.findById(dropped)).isEmpty();
+        assertThat(exerciseImageRepository.findById(neverUsed)).isEmpty();
+    }
+
+    @Test
     void aFullLibraryRefusesMore() {
         TestAccounts.Session owner = createAccount("library-full@example.com");
         Long ownerId = userRepository.findByNormalizedEmail("library-full@example.com").orElseThrow().getId();
@@ -360,6 +458,41 @@ class LibraryFlowTest {
         entry.setCreatedAt(Instant.now());
         entry.setUpdatedAt(Instant.now());
         libraryExerciseRepository.save(entry);
+    }
+
+    private TestAccounts.Session createAdmin(String email) {
+        User user = TestAccounts.create(userRepository, passwordEncoder, email, "password");
+        user.setAdmin(true);
+        userRepository.save(user);
+        return TestAccounts.login(restTemplate, email, "password");
+    }
+
+    /** The built-in entry imported under the dataset's id {@code sourceRef}. */
+    private Long builtIn(String sourceRef) {
+        return libraryExerciseRepository.findAllBySource(LibraryExercise.SOURCE_FREE_EXERCISE_DB).stream()
+                .filter(e -> e.getSourceRef().equals(sourceRef))
+                .findFirst().orElseThrow().getId();
+    }
+
+    private ResponseEntity<ExerciseImageDto> uploadLibraryPhoto(TestAccounts.Session session) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(new BufferedImage(12, 8, BufferedImage.TYPE_INT_RGB), "jpeg", out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("file", new ByteArrayResource(out.toByteArray()) {
+            @Override
+            public String getFilename() {
+                return "setup.jpg";
+            }
+        });
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(session.accessToken());
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        return restTemplate.exchange("/api/admin/library/images", HttpMethod.POST, new HttpEntity<>(form, headers),
+                ExerciseImageDto.class);
     }
 
     /** A stored photo of the user's, as an upload leaves it. */

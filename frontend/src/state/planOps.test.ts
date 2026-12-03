@@ -133,6 +133,7 @@ describe('library exercises', () => {
     own: false,
     removable: false,
     imageCount: 0,
+    builtIn: true,
   };
 
   it('copies a library entry to the end of the block as an exercise of its own', () => {

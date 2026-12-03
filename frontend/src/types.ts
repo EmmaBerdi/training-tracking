@@ -65,8 +65,9 @@ export interface LibraryEntryInput {
   /** Seen by every account, not only its owner. Never says whose it is. */
   shared: boolean;
   /**
-   * The setup photos, the user's own uploads in display order. Only ever filled for an own entry:
-   * anyone else's are copied to the user when they pick it, and can't be read before.
+   * The setup photos in display order, where the user can see them: their own uploads on an own
+   * entry, library photos on a built-in one. Another user's are copied to the user when they pick
+   * it, and can't be read before.
    */
   imageIds?: string[];
 }
@@ -79,6 +80,8 @@ export interface LibraryExercise extends LibraryEntryInput {
   id: number;
   /** The caller's own entry, which they may edit. */
   own: boolean;
+  /** From the dataset, for everyone; an admin may change its photos and nothing else. */
+  builtIn: boolean;
   /** The caller may delete it: their own, or, for an admin, one someone else shared. */
   removable: boolean;
   /** How many setup photos picking it brings along. */

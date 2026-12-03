@@ -14,8 +14,15 @@ import java.util.UUID;
 
 public interface ExerciseImageRepository extends JpaRepository<ExerciseImage, UUID> {
 
-    /** Always scoped by owner: an id alone must never be enough to read someone else's picture. */
-    Optional<ExerciseImage> findByIdAndUserId(UUID id, Long userId);
+    /**
+     * A picture the user may read: their own, or a library photo. Always scoped like this: an id
+     * alone must never be enough to read someone else's picture.
+     */
+    @Query("SELECT i FROM ExerciseImage i WHERE i.id = :id AND (i.userId = :userId OR i.userId IS NULL)")
+    Optional<ExerciseImage> findReadable(@Param("id") UUID id, @Param("userId") Long userId);
+
+    @Query("SELECT i.id FROM ExerciseImage i WHERE i.userId IS NULL AND i.id IN :ids")
+    List<UUID> findLibraryIds(@Param("ids") Collection<UUID> ids);
 
     long countByUserId(Long userId);
 
@@ -38,4 +45,13 @@ public interface ExerciseImageRepository extends JpaRepository<ExerciseImage, UU
             + "AND NOT EXISTS (SELECT 1 FROM Exercise e JOIN e.imageIds img WHERE img = i.id) "
             + "AND NOT EXISTS (SELECT 1 FROM LibraryExercise l JOIN l.imageIds limg WHERE limg = i.id)")
     int deleteUnreferenced(@Param("userId") Long userId, @Param("cutoff") Instant cutoff);
+
+    /**
+     * Drops library photos no built-in entry shows any more. {@code cutoff} spares a fresh upload,
+     * which answers before the admin assigns it to an entry.
+     */
+    @Modifying
+    @Query("DELETE FROM ExerciseImage i WHERE i.userId IS NULL AND i.createdAt < :cutoff "
+            + "AND NOT EXISTS (SELECT 1 FROM LibraryExercise l JOIN l.imageIds limg WHERE limg = i.id)")
+    int deleteUnreferencedLibraryPhotos(@Param("cutoff") Instant cutoff);
 }

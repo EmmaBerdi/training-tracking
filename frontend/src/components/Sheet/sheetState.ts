@@ -3,6 +3,7 @@ import type {
   Day,
   ExerciseType,
   LibraryEntryInput,
+  LibraryExercise,
   PlannedSession,
   RecurringRule,
   SetKind,
@@ -46,4 +47,6 @@ export type SheetState =
    * picker it was opened from at `edit.ref` comes back afterwards.
    */
   | { type: 'libraryEntry'; input: LibraryEntryInput; edit?: { id: number; ref: BlockRef } }
+  /** An admin managing a built-in entry's photos; the picker at `ref` comes back afterwards. */
+  | { type: 'libraryPhotos'; entry: LibraryExercise; ref: BlockRef }
   | null;
