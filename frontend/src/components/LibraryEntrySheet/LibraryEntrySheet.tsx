@@ -52,7 +52,12 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
       id,
     );
     setBusy(false);
-    if (result === 'name-taken') setError('Du hast schon eine Übung mit diesem Namen.');
+    if (result === 'name-taken')
+      setError(
+        shared
+          ? 'Den Namen gibt es schon — bei dir oder in der Bibliothek. Zum Teilen braucht die Übung einen eigenen Namen.'
+          : 'Du hast schon eine Übung mit diesem Namen.',
+      );
     else if (result === 'full')
       setError(`Deine Bibliothek ist voll (${MAX_LIBRARY_ENTRIES} Übungen) — lösche zuerst eine.`);
     else if (result === 'failed') setError('Speichern fehlgeschlagen — Backend erreichbar?');
@@ -171,6 +176,12 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
         <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
         <span>Mit allen teilen — ohne deinen Namen</span>
       </label>
+      {shared && (
+        <div className={styles.hint}>
+          Geteilt wird nur unter einem Namen, den es in der Bibliothek noch nicht gibt — eine
+          unveränderte Übung aus der Bibliothek behältst du privat.
+        </div>
+      )}
 
       {error && <div className={styles.error}>{error}</div>}
 

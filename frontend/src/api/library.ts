@@ -27,8 +27,8 @@ export function searchLibrary({
 }
 
 /**
- * The two refusals the user can act on are told apart: a name they already use for another entry,
- * and a library that has reached its limit.
+ * The two refusals the user can act on are told apart: a name that's taken — by another entry of
+ * theirs, or, when sharing, by one everyone already sees — and a library that has reached its limit.
  */
 export type SaveLibraryEntryResult = LibraryExercise | 'name-taken' | 'full' | 'failed';
 

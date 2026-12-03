@@ -223,9 +223,38 @@ class LibraryFlowTest {
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(send(other, HttpMethod.POST, "/api/library", entry("Qnm Rudern", false), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        // A built-in entry's name is free to use for an own one.
+        // A built-in entry's name is free for a private own one; sharing it is refused, see below.
         assertThat(send(owner, HttpMethod.POST, "/api/library", entry("Plank", false), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    /** A copy picked from the library and shared back unchanged would show everyone the same exercise twice. */
+    @Test
+    void aNameEveryoneAlreadySeesCannotBeSharedAgain() {
+        TestAccounts.Session first = createAccount("library-dup-first@example.com");
+        TestAccounts.Session second = createAccount("library-dup-second@example.com");
+        send(first, HttpMethod.POST, "/api/library", entry("Qdp Rudern", true), LibraryExerciseDto.class);
+        Long privateCopy = send(second, HttpMethod.POST, "/api/library", entry("air bike", false),
+                LibraryExerciseDto.class).getBody().id();
+
+        // A built-in name, in any case, whether created shared or switched to shared later.
+        assertThat(send(second, HttpMethod.POST, "/api/library", entry("AIR BIKE ", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(send(second, HttpMethod.PUT, "/api/library/" + privateCopy, entry("air bike", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        // Another user's shared name.
+        assertThat(send(second, HttpMethod.POST, "/api/library", entry("qdp rudern", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        // Renamed, it is an exercise of its own and may be shared.
+        assertThat(send(second, HttpMethod.PUT, "/api/library/" + privateCopy, entry("Air Bike langsam", true),
+                String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        // An owner keeps sharing their own entry when they save it again.
+        assertThat(send(first, HttpMethod.POST, "/api/library", entry("Qdp Rudern 2", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Long firstShared = search(first, "?q={q}", "qdp rudern").stream()
+                .filter(e -> e.name().equals("Qdp Rudern")).findFirst().orElseThrow().id();
+        assertThat(send(first, HttpMethod.PUT, "/api/library/" + firstShared, entry("Qdp Rudern", true), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test

@@ -132,6 +132,12 @@ public class LibraryExerciseService {
         if (repository.nameTaken(userId, name, entry.getId())) {
             throw nameTaken();
         }
+        // A copy picked from the library and shared back unchanged would show everyone the same
+        // exercise twice. Kept private it's fine; to share it, the user gives it a name of its own.
+        if (request.shared() && repository.nameInLibrary(userId, name, LibraryExercise.VISIBILITY_SHARED)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "the library already has an exercise with this name; share it under a name of its own");
+        }
         if (request.imageIds() != null) {
             List<UUID> imageIds = request.imageIds().stream().map(ExerciseImageService::parseId).toList();
             // Only the caller's own photos, or an entry could hand out a stranger's picture on picking.
