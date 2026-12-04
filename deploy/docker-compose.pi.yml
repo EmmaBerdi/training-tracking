@@ -7,12 +7,15 @@
 # so a LAN or IPv6 binding would just be a plain-HTTP side door around Cloudflare. It defaults to
 # 8090 rather than 80 so nothing collides with what already runs on the Pi. Postgres and the
 # backend listen on the compose network only.
+#
+# Images here and in the Dockerfiles are pinned by version and digest: `up --build` never pulls a
+# newer one on its own, so updates come only as Dependabot PRs (.github/dependabot.yml).
 
 name: training
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-training_tracking}
@@ -81,7 +84,7 @@ services:
 
   # Dials out to Cloudflare, so the Pi needs no port forwarding and no inbound firewall hole.
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     restart: unless-stopped
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
     depends_on:
