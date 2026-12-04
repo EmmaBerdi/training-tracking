@@ -1,10 +1,13 @@
 package com.training.tracking;
 
+import com.training.tracking.domain.RefreshToken;
 import com.training.tracking.domain.User;
 import com.training.tracking.dto.StateDto;
 import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.dto.auth.LoginRequest;
+import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
+import com.training.tracking.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,7 +20,9 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +53,12 @@ class AuthFlowTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private JwtService jwtService;
 
     @Test
     void loginAndAccessOwnState() {
@@ -160,6 +171,23 @@ class AuthFlowTest {
         assertEquals(HttpStatus.OK, TestAccounts.refresh(restTemplate, other).getStatusCode());
     }
 
+    @Test
+    void refreshNeverExtendsASessionPastItsMaximumLifetime() {
+        TestAccounts.create(userRepository, passwordEncoder, "capped@example.com", "correct-password");
+        TestAccounts.Session session = TestAccounts.login(restTemplate, "capped@example.com", "correct-password");
+        // Truncated so the comparison below doesn't hinge on the database's timestamp precision.
+        Instant startedAt = Instant.now().minus(Duration.ofDays(89)).truncatedTo(ChronoUnit.SECONDS);
+        RefreshToken stored = storedToken(session.refreshToken());
+        stored.setFamilyStartedAt(startedAt);
+        refreshTokenRepository.save(stored);
+
+        String rotated = TestAccounts.refreshCookie(TestAccounts.refresh(restTemplate, session)).getValue();
+
+        RefreshToken next = storedToken(rotated);
+        assertEquals(startedAt, next.getFamilyStartedAt());
+        assertEquals(startedAt.plus(Duration.ofDays(90)), next.getExpiresAt());
+    }
+
     // The server can't tell a duplicate request from a stolen copy, so the losers end the session the
     // winner continued. Tabs of one browser never race like this: authClient.refresh takes turns.
     @Test
@@ -250,5 +278,9 @@ class AuthFlowTest {
                 Map.of("email", "walk-in@example.com", "password", "correct-password"), String.class);
         assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
         assertTrue(userRepository.findByNormalizedEmail("walk-in@example.com").isEmpty());
+    }
+
+    private RefreshToken storedToken(String rawRefreshToken) {
+        return refreshTokenRepository.findByTokenHash(jwtService.hashToken(rawRefreshToken)).orElseThrow();
     }
 }

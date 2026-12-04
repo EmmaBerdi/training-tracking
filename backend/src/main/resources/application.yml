@@ -46,6 +46,8 @@ app:
     secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
     access-token-ttl: ${JWT_ACCESS_TTL:PT15M}
     refresh-token-ttl: ${JWT_REFRESH_TTL:P30D}
+    # Longest a login lasts however often it refreshes; a refreshed token never outlives it.
+    max-session-lifetime: ${JWT_MAX_SESSION:P90D}
   auth:
     # Secure flag on the refresh cookie. Off only for a local stack on plain http: not every browser
     # keeps a Secure cookie from http://localhost.
