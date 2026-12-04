@@ -12,6 +12,10 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
+  jackson:
+    # Jackson 3 (Boot 4) changed defaults the PWA relies on, e.g. a null for a primitive field now
+    # fails the request instead of reading as 0. Keeps the API reading and writing JSON as before.
+    use-jackson2-defaults: true
   servlet:
     multipart:
       # Exercise setup photos, the only upload the API takes. The service enforces 2 MB on the file

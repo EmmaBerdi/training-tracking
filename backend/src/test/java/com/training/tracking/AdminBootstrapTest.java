@@ -17,9 +17,10 @@ import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpStatus;
@@ -43,6 +44,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The first admin, named in config before any account exists. */
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.mail.host=localhost",
         "app.admin.emails= First.Admin@Example.com ,",
@@ -50,8 +52,8 @@ import static org.mockito.Mockito.when;
 class AdminBootstrapTest {
 
     /**
-     * A plain mock rather than {@code @MockBean}: the invitation goes out while the context starts,
-     * and the mock has to build real messages by then. {@code @MockBean} would also reset it before
+     * A plain mock rather than {@code @MockitoBean}: the invitation goes out while the context starts,
+     * and the mock has to build real messages by then. {@code @MockitoBean} would also reset it before
      * the test could look at what was sent.
      */
     @TestConfiguration

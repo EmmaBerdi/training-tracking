@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.3.4</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -60,10 +60,10 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <!-- Version is managed by the Spring Boot parent; Spring Boot autoconfigures Liquibase
-                 as soon as this is on the classpath. -->
-            <groupId>org.liquibase</groupId>
-            <artifactId>liquibase-core</artifactId>
+            <!-- Applies the changelog on startup. Since Boot 4 a bare liquibase-core no longer
+                 triggers that; the auto-configuration lives in this starter. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-liquibase</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -91,6 +91,17 @@
                  also builds one directly to turn its retries off. -->
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-resttestclient</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- TestRestTemplate is built from this module's RestTemplateBuilder. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-restclient</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

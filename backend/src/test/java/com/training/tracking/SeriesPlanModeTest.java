@@ -12,12 +12,14 @@ import com.training.tracking.dto.SessionTypeDto;
 import com.training.tracking.dto.StateDto;
 import com.training.tracking.dto.UpdatePlannedSessionRequest;
 import com.training.tracking.dto.UpdateRecurringRuleRequest;
+import com.training.tracking.dto.UpdateStatusRequest;
 import com.training.tracking.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -38,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * edit splits off another — so these cases run the edits in the order a user would and check what
  * the calendar ends up showing, which is the only place the halves are visible as one series.
  */
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SeriesPlanModeTest {
 
@@ -119,6 +122,28 @@ class SeriesPlanModeTest {
 
         assertThat(sessions().stream().map(PlannedSessionDto::date))
                 .containsExactly(MONDAY, THURSDAY);
+    }
+
+    /** A logged session outlives the half it came from; only its link to the series goes. */
+    @Test
+    void endingASeriesKeepsWhatWasAlreadyLoggedInALaterHalf() {
+        createSeries("fixed", "beine", List.of());
+        PlannedSessionDto august17 = occurrenceOn("2026-08-17");
+        put("/api/planned-sessions/" + august17.id(),
+                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future"));
+        PlannedSessionDto august20 = occurrenceOn("2026-08-20");
+        put("/api/planned-sessions/" + august20.id() + "/status", new UpdateStatusRequest("done", null),
+                PlannedSessionDto.class);
+
+        PlannedSessionDto august10 = occurrenceOn("2026-08-10");
+        ResponseEntity<Void> ended = restTemplate.exchange(
+                "/api/planned-sessions/" + august10.id() + "?scope=future",
+                HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
+
+        assertThat(ended.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(sessions()).extracting(PlannedSessionDto::date)
+                .containsExactly(MONDAY, THURSDAY, "2026-08-20");
+        assertThat(occurrenceOn("2026-08-20").ruleId()).isNull();
     }
 
     /** A rotation is a series-level decision too, so it survives the same second edit. */
