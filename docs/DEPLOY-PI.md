@@ -59,7 +59,7 @@ Two things worth doing before you put real data on it:
 ## Step 2 — Get the code onto the Pi
 
 ```bash
-git clone https://github.com/YOURNAME/training.git ~/training-tracking
+git clone https://github.com/EmmaBerdi/training-tracking.git ~/training-tracking
 cd ~/training-tracking
 ```
 
@@ -94,16 +94,27 @@ before it ever reaches the Pi.
 cp deploy/.env.example deploy/.env
 openssl rand -base64 48        # JWT_SECRET
 openssl rand -base64 24        # DB_PASSWORD
-nano deploy/.env               # fill in APP_HOSTNAME, TUNNEL_TOKEN, JWT_SECRET, DB_PASSWORD
+nano deploy/.env               # fill in APP_HOSTNAME, TUNNEL_TOKEN, JWT_SECRET, DB_PASSWORD, ADMIN_EMAILS
 ```
 
 `JWT_SECRET` is the one that matters most. The default in `application.yml` is a published
 dev-only string; leaving it in place on a host reachable from the internet would let anyone forge
 a token for any account.
 
-`MAIL_*` is optional: it is the SMTP account that sends password reset codes. Without it the app
-runs normally, but "Passwort vergessen?" never delivers a code. See [Outgoing mail](#outgoing-mail)
-for setting it up.
+`ADMIN_EMAILS` is how the first account comes into being: there is no public registration, so the
+addresses listed there are made admins on startup and invited by mail (see
+[`BACKEND.md`](BACKEND.md#accounts-and-admins)). Further accounts are invited from the app.
+
+`APP_HOSTNAME` also sets the backend's `APP_PUBLIC_URL`, which invitation links and calendar-feed
+links point at — changing the hostname later breaks links already sent out.
+
+`MAIL_*` is the SMTP account that sends password reset codes, invitations and email-change codes.
+Without it the app runs, but none of these mails arrive. See [Outgoing mail](#outgoing-mail) for
+setting it up.
+
+Only the variables `docker-compose.pi.yml` lists reach the backend; anything else in
+[`BACKEND.md`](BACKEND.md#configuration-environment-variables) (token lifetimes, image quotas)
+keeps its default unless you add it there.
 
 ```bash
 docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
@@ -126,9 +137,7 @@ docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env logs -f ba
 - From anywhere: `https://training.example.com`
 
 Then install it on the iPhone from the new address exactly as `docs/SETUP.md` describes — open it
-**in Safari**, share sheet, *Zum Home-Bildschirm*. If the old GitHub Pages version is already on
-your home screen, delete that icon first; it is a separate origin with its own service worker and
-stored tokens, and it will keep pointing at whatever `window.API_BASE` said.
+**in Safari**, share sheet, *Zum Home-Bildschirm*.
 
 ## Step 6 — Backups
 
@@ -144,7 +153,8 @@ crontab -e
 
 Dumps land in `~/training-backups`, the last 14 are kept. Before a dump is kept,
 `deploy/restore-check.sh` restores it into a throwaway Postgres container and counts users,
-exercises and images; `backup.log` shows the counts. A dump that doesn't restore is thrown away
+days, exercises, sessions and images; `backup.log` shows the counts. A dump that doesn't restore,
+lacks the app's tables or holds no users is thrown away
 and the run fails, leaving the older dumps untouched. Before a deploy that also stops the deploy:
 `auto-deploy.sh` retries on its next run, and nothing goes live without a backup that restores.
 
@@ -234,9 +244,10 @@ run back home fetches every dump it missed — the Pi keeps 14 days of them. If 
 
 4. Replace the live database. A plain dump can't be loaded over existing tables, so the database
    is dropped and recreated first: **everything since the dump is lost**. If the database still
-   runs, `deploy/backup.sh` first keeps its current state as one more dump.
+   runs, keep its current state as one more dump first.
 
    ```bash
+   deploy/backup.sh   # skip if the database no longer runs
    COMPOSE="docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env"
    $COMPOSE stop backend
    $COMPOSE exec -T postgres dropdb -U training training_tracking
@@ -316,16 +327,26 @@ To roll back, publish the fix as a new patch release; the timer only ever moves 
 
 The service worker picks up the new frontend the next time you fully close and reopen the app.
 
+After a deploy the script runs `docker image prune -f`, since every rebuild leaves the previous
+images dangling.
+
 ### Updating by hand
 
+To deploy the newest release right away, `sudo systemctl start training-deploy` is enough. To
+rebuild a tag yourself, do what the script does — back up, check out, record the tag so the timer
+doesn't build it again:
+
 ```bash
-cd ~/training-tracking && git fetch --tags && git checkout v1.5.0
+cd ~/training-tracking
+deploy/backup.sh
+git fetch --tags && git checkout v1.5.0
+echo v1.5.0 > deploy/.deployed-version
 APP_VERSION=1.5.0 docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
 ```
 
 ## Outgoing mail
 
-Reset codes go out through Proton Mail's SMTP submission, from `noreply@berdi-racing.com`. Proton
+Reset codes, invitations and email-change codes go out through Proton Mail's SMTP submission, from `noreply@berdi-racing.com`. Proton
 SMTP needs a paid plan and an address on a custom domain; `@proton.me` addresses can't send this
 way.
 
@@ -372,7 +393,9 @@ record.
    `MAIL_FROM` must be the address the token belongs to, or Proton rejects the mail.
    `MAIL_FROM_NAME` is the name the inbox shows instead of the bare address. `MAIL_CONTACT` is
    named in each mail's footer, since replies to `noreply@` go unread.
-   `PASSWORD_RESET_LOG_CODE` stays unset in production. Then `chmod 600 deploy/.env`.
+   The development switches that log codes and links instead (`PASSWORD_RESET_LOG_CODE`,
+   `INVITATION_LOG_LINK`, `EMAIL_CHANGE_LOG_CODE`) aren't passed on by `docker-compose.pi.yml`, so
+   they can't be switched on here by accident. Then `chmod 600 deploy/.env`.
 5. Recreate the backend and confirm the values reached the container:
 
    ```bash

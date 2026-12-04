@@ -1,7 +1,7 @@
 # Runs deploy/auto-deploy.sh once; started by training-deploy.timer. See docs/DEPLOY-PI.md.
 # Assumes user "berdi-websites" and the repo at /home/berdi-websites/training-tracking.
 [Unit]
-Description=Training app: pull main and rebuild if it moved
+Description=Training app: deploy the newest release tag if it changed
 Wants=network-online.target
 After=network-online.target docker.service
 

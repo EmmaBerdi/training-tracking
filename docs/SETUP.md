@@ -21,7 +21,7 @@ Was du beachten solltest: Trägst du persönliche Notizen direkt in den Quellcod
 
 Ab jetzt startest du sie über das Icon. Sie öffnet im Vollbild, ohne Safari-Leiste, und funktioniert offline.
 
-Ab jetzt kannst du die App sowohl über das Icon als auch über Safari öffnen — beide zeigen denselben Stand, weil die Daten im Backend liegen und nicht mehr lokal im Browser.
+Ab jetzt kannst du die App sowohl über das Icon als auch über Safari öffnen — beide zeigen denselben Stand, weil die Daten im Backend liegen.
 
 ---
 
@@ -33,7 +33,7 @@ Am Code selbst änderst du so:
 
 1. Einen Feature-Branch anlegen: `git switch -c feat/name` — direkt auf `main` pushen ist gesperrt
 2. Ändern, committen, `git push -u origin feat/name`
-3. Auf GitHub einen Pull Request nach `main` öffnen. Die Checks im Reiter **Checks** (Lint, Tests, Build) müssen grün sein, sonst lässt sich nicht mergen
+3. Auf GitHub einen Pull Request nach `main` öffnen. Die Checks `frontend` (Lint, Tests, Build) und `backend` (Backend-Tests) im Reiter **Checks** müssen grün sein, sonst lässt sich nicht mergen
 4. **Merge** — damit ist die Änderung auf `main`, aber noch nicht auf dem Pi. Mehrere Merges können so gesammelt in ein Release gehen
 5. **Release** — das ist das Deployment. Auf GitHub unter **Releases → Draft a new release** einen neuen Tag auf `main` anlegen (oder `gh release create v1.5.0 --target main --generate-notes`). Spätestens nach 2 Minuten merkt der Pi den neuen Tag, sichert die Datenbank und baut neu (je nach Änderung eine bis einige Minuten). Die laufende Version steht unten im Benutzermenü
 
@@ -66,9 +66,9 @@ Ein manueller Cache-Versionsschritt wie früher entfällt — der Service Worker
 
 ## Deine Daten sichern
 
-Die App speichert nichts mehr auf dem iPhone selbst — alles liegt in der Postgres-Datenbank hinter deinem Backend. Das Gerät wechseln ist damit kein Problem mehr, ein Ausfall oder versehentliches Löschen der Datenbank aber schon.
+Massgeblich ist die Postgres-Datenbank hinter deinem Backend; auf dem iPhone hält die App nur eine Kopie für den Offline-Betrieb. Das Gerät wechseln ist damit kein Problem, ein Ausfall oder versehentliches Löschen der Datenbank aber schon.
 
-Die App selbst hat keinen Export. Gesichert wird deshalb die Datenbank: auf dem Raspberry Pi übernimmt das `deploy/backup.sh` jede Nacht und vor jedem Deployment per `pg_dump`, spielt jeden Dump zur Probe zurück, und ein Mac holt die Dumps täglich vom Pi ab (siehe `docs/DEPLOY-PI.md`), anderswo richtest du ein regelmässiges `pg_dump` selbst ein — es sei denn, ein gehosteter Anbieter macht ohnehin Backups.
+Die App selbst hat keinen Export (nur einen Import für Pläne). Gesichert wird deshalb die Datenbank: auf dem Raspberry Pi übernimmt das `deploy/backup.sh` jede Nacht und vor jedem Deployment per `pg_dump`, spielt jeden Dump zur Probe zurück, und ein Mac holt neue Dumps stündlich vom Pi ab (siehe `docs/DEPLOY-PI.md`), anderswo richtest du ein regelmässiges `pg_dump` selbst ein — es sei denn, ein gehosteter Anbieter macht ohnehin Backups.
 
 Spiel das Zurückspielen eines Dumps einmal durch, solange nichts kaputt ist. Der Moment, in dem du es brauchst, ist der ungünstigste zum Ausprobieren.
 
