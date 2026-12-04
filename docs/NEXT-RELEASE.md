@@ -91,3 +91,5 @@ so set them in `deploy/.env` first.
 - [ ] #78 — As the admin, open "+ Aus Bibliothek", tap "Bilder" on a built-in exercise (e.g.
   "Plank") and add a photo. A second account sees the preview in the picker and gets the photo when
   picking it; it has no "Bilder" button.
+- [ ] #84 — The backend log of the deploy shows changeset `022-refresh-token-family-start` ran, and
+  devices that were signed in before stay signed in.
