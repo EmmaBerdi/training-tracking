@@ -62,6 +62,24 @@ export const MAX_GROUP_REST_SEC = 600;
 export const REPS_MIN = 1;
 export const REPS_MAX = 999;
 
+/**
+ * The longest text each field saves; mirrors the backend's `@Size` limits. The plan and logs are
+ * saved whole, so one field over its limit would get every later save refused.
+ */
+export const MAX_LEN = {
+  /** A plan's tab label. */
+  dayShort: 32,
+  /** A plan's title, a block's name and an exercise's name. */
+  name: 255,
+  reps: 64,
+  note: 2000,
+  desc: 20000,
+  warmup: 500,
+  /** A logged set's value; mirrors `StateService.MAX_VALUE_LENGTH`. */
+  value: 64,
+  sessionTypeLabel: 64,
+} as const;
+
 /** How a side is named in text; empty for a bilateral exercise, which has none. */
 export const SIDE_LABEL: Record<Side, string> = { B: '', L: 'Links', R: 'Rechts' };
 

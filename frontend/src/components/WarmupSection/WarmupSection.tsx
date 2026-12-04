@@ -1,4 +1,5 @@
 import type { WorkoutLog } from '../../types';
+import { MAX_LEN } from '../../data/constants';
 import { blockAccent } from '../../utils/cssVar';
 import type { WarmupActions } from '../actions';
 import styles from './WarmupSection.module.scss';
@@ -41,6 +42,7 @@ export function WarmupSection({
             ? items.map((item, i) => (
                 <div key={i} className={styles.editRow}>
                   <input
+                    maxLength={MAX_LEN.warmup}
                     value={item}
                     aria-label={`Aufwärm-Punkt ${i + 1}`}
                     onChange={(e) => actions.setWarmupText(i, e.target.value)}

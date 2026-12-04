@@ -144,7 +144,7 @@ reps → `bw`; holds and planks → `sek`; runs or rides by time → `min`; by d
 
 - Missing required field, or an empty text where text is required.
 - `short` longer than 32 characters; `title`, `sessionType`, `name` longer than 255; `reps` longer
-  than 64.
+  than 64; `note` longer than 2000; `desc` longer than 20000; a `warmup` item longer than 500.
 - `kind` or `type` not one of the listed codes.
 - `sets` / `setsL` / `setsR` not a whole number from 0 to 99; `warmupSets` not one from 0 to 10.
 - `uni` anything other than `true` or `false`.

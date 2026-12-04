@@ -7,6 +7,7 @@ import type {
   RecurringRule,
   SessionType,
 } from '../../types';
+import { MAX_LEN } from '../../data/constants';
 import { defaultSessionTypeColor, sessionTypeAccent } from '../../utils/cssVar';
 import { WEEKDAY_SHORT, weekdayBit } from '../../utils/date';
 import { plansForType } from '../../state/planOps';
@@ -309,6 +310,7 @@ export function AddSessionSheet({
             <label htmlFor="type-label">Bezeichnung</label>
             <input
               id="type-label"
+              maxLength={MAX_LEN.sessionTypeLabel}
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
               placeholder="z. B. Klettern"

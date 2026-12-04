@@ -7,7 +7,7 @@ import type {
   Side,
   WorkoutLog,
 } from '../types';
-import { SET_KIND } from '../data/constants';
+import { MAX_LEN, REPS_MAX, REPS_MIN, SET_KIND } from '../data/constants';
 import { exerciseTracks, planRepsHint } from './planOps';
 
 /** Where each kind of set is kept in a log: its values, and the reps done with them. */
@@ -165,6 +165,20 @@ export function entryDefaults({ current, last, previous, step, planReps }: Entry
     return { value, reps: inRange ?? '' };
   }
   return { value, reps: logged };
+}
+
+/**
+ * Why the save would refuse a set as entered, or null when it fits. A number input's own min and max
+ * only apply to a submitted form, so the entry sheet asks this instead.
+ */
+export function entryProblem({ value, reps }: SetEntry): string | null {
+  if (value.length > MAX_LEN.value) return `Höchstens ${MAX_LEN.value} Zeichen.`;
+  if (reps === '') return null;
+  const n = Number(reps);
+  if (!/^\d+$/.test(reps) || n < REPS_MIN || n > REPS_MAX) {
+    return `Wiederholungen: ganze Zahl von ${REPS_MIN} bis ${REPS_MAX}.`;
+  }
+  return null;
 }
 
 export function setVal(
