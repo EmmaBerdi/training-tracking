@@ -151,14 +151,17 @@ public class AdminUserService {
                 + "(SELECT r.id FROM RecurringRule r WHERE r.userId = :userId)", userId);
         bulkDelete("DELETE FROM RecurringRule r WHERE r.userId = :userId", userId);
         stateService.wipe(userId);
+        // Before the images: library_exercise_image references both the entry and the image.
+        nativeDelete("DELETE FROM library_exercise_image WHERE library_exercise_id IN "
+                + "(SELECT id FROM library_exercise WHERE user_id = :userId)", userId);
+        bulkDelete("DELETE FROM LibraryExercise l WHERE l.userId = :userId", userId);
         bulkDelete("DELETE FROM ExerciseImage i WHERE i.userId = :userId", userId);
-        entityManager.createNativeQuery("DELETE FROM interval_timer_step WHERE timer_id IN "
-                        + "(SELECT id FROM interval_timer WHERE user_id = :userId)")
-                .setParameter("userId", userId)
-                .executeUpdate();
+        nativeDelete("DELETE FROM interval_timer_step WHERE timer_id IN "
+                + "(SELECT id FROM interval_timer WHERE user_id = :userId)", userId);
         bulkDelete("DELETE FROM IntervalTimer t WHERE t.userId = :userId", userId);
         bulkDelete("DELETE FROM SessionType t WHERE t.userId = :userId", userId);
         bulkDelete("DELETE FROM PasswordResetToken t WHERE t.userId = :userId", userId);
+        bulkDelete("DELETE FROM EmailChangeRequest r WHERE r.userId = :userId", userId);
         bulkDelete("DELETE FROM RefreshToken t WHERE t.user.id = :userId", userId);
         bulkDelete("DELETE FROM CalendarFeed f WHERE f.userId = :userId", userId);
         invitationRepository.deleteAllByUserId(userId);
@@ -166,6 +169,11 @@ public class AdminUserService {
 
     private void bulkDelete(String jpql, Long userId) {
         entityManager.createQuery(jpql).setParameter("userId", userId).executeUpdate();
+    }
+
+    /** For element collections, which JPQL cannot delete from. */
+    private void nativeDelete(String sql, Long userId) {
+        entityManager.createNativeQuery(sql).setParameter("userId", userId).executeUpdate();
     }
 
     /**
