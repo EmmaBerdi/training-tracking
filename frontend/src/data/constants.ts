@@ -143,6 +143,15 @@ export const MAX_IMAGES = 10;
 /** Own library entries one account can keep; mirrors `LibraryExerciseService.MAX_ENTRIES_PER_USER`. */
 export const MAX_LIBRARY_ENTRIES = 500;
 
+/** The longest address or display name an account keeps; mirrors the `@Size` on the auth requests. */
+export const MAX_ACCOUNT_TEXT = 255;
+
+/** The longest note of a planned session or series; mirrors `CreatePlannedSessionRequest.MAX_NOTES`. */
+export const MAX_SESSION_NOTES = 2000;
+
+/** The longest icon text of a session type; mirrors the `@Size` on `CreateSessionTypeRequest.icon`. */
+export const MAX_TYPE_ICON = 32;
+
 /** Named account states, so no code compares against a bare `'invited'`. */
 export const USER_STATUS = {
   invited: 'invited',

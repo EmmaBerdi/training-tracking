@@ -2,14 +2,17 @@ package com.training.tracking.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
+
+import static com.training.tracking.dto.CreatePlannedSessionRequest.MAX_NOTES;
 
 public record CreateRecurringRuleRequest(
         @NotNull Long sessionTypeId,
         String dayId,
         String time,
-        String notes,
+        @Size(max = MAX_NOTES) String notes,
         @NotBlank String pattern,
         Integer weekdays,
         Integer intervalDays,

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 public record ChangeEmailRequest(
         @Email @NotBlank @Size(max = 255) String newEmail,
-        @NotBlank String currentPassword
+        @NotBlank @Size(max = 255) String currentPassword
 ) {
     public ChangeEmailRequest {
         newEmail = Emails.normalize(newEmail);
