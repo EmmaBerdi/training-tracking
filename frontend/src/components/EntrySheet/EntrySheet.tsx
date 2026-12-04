@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExerciseType, ProgressionStep, SetKind, Side } from '../../types';
 import {
+  MAX_LEN,
   QUICK,
   REPS_MAX,
   REPS_MIN,
@@ -10,7 +11,7 @@ import {
   UNIT,
   WITH_REPS,
 } from '../../data/constants';
-import { entryDefaults, type SetEntry } from '../../state/logOps';
+import { entryDefaults, entryProblem, type SetEntry } from '../../state/logOps';
 import { planRepsHint } from '../../state/planOps';
 import { formatSet } from '../../utils/format';
 import styles from './EntrySheet.module.scss';
@@ -76,7 +77,11 @@ export function EntrySheet({
   const sideTxt = side === 'B' ? '' : ` · ${SIDE_LABEL[side].toLowerCase()}`;
   const quick = QUICK[type] ?? [];
   const lastTxt = formatSet(last, withReps ? lastReps : '');
-  const submit = () => onSubmit(value.trim(), withReps ? reps.trim() : '');
+  const entry = { value: value.trim(), reps: withReps ? reps.trim() : '' };
+  const problem = entryProblem(entry);
+  const submit = () => {
+    if (!problem) onSubmit(entry.value, entry.reps);
+  };
 
   return (
     <>
@@ -90,6 +95,7 @@ export function EntrySheet({
         ref={inputRef}
         className={styles.big}
         value={value}
+        maxLength={MAX_LEN.value}
         type={TEXTY[type] ? 'text' : 'number'}
         inputMode={TEXTY[type] ? undefined : 'decimal'}
         step={TEXTY[type] ? undefined : 'any'}
@@ -133,7 +139,8 @@ export function EntrySheet({
           )}
         </div>
       )}
-      <button type="button" className={styles.solid} onClick={submit}>
+      {problem && <div className={styles.error}>{problem}</div>}
+      <button type="button" className={styles.solid} onClick={submit} disabled={Boolean(problem)}>
         Eintragen
       </button>
       <button type="button" className={styles.ghost} onClick={onClear}>

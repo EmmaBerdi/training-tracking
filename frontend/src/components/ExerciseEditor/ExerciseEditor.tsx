@@ -3,6 +3,7 @@ import type { BlockRef, Exercise, ExerciseType } from '../../types';
 import {
   EXERCISE_TYPES,
   MAX_IMAGES,
+  MAX_LEN,
   MAX_STEPS,
   MAX_WARMUP_SETS,
   TEXTY,
@@ -178,6 +179,7 @@ export function ExerciseEditor({
         <label htmlFor={`name-${x.id}`}>Übung</label>
         <input
           id={`name-${x.id}`}
+          maxLength={MAX_LEN.name}
           value={x.name}
           onChange={(e) => actions.setText(blockRef, x.id, 'name', e.target.value)}
         />
@@ -210,6 +212,7 @@ export function ExerciseEditor({
               <label htmlFor={`reps-${x.id}`}>Wiederholungen</label>
               <input
                 id={`reps-${x.id}`}
+                maxLength={MAX_LEN.reps}
                 value={x.reps}
                 onChange={(e) => actions.setText(blockRef, x.id, 'reps', e.target.value)}
               />
@@ -274,6 +277,7 @@ export function ExerciseEditor({
           <label htmlFor={`note-${x.id}`}>Notiz — kurzer Hinweis unter der Übung</label>
           <input
             id={`note-${x.id}`}
+            maxLength={MAX_LEN.note}
             value={x.note ?? ''}
             onChange={(e) => actions.setText(blockRef, x.id, 'note', e.target.value)}
           />
@@ -283,6 +287,7 @@ export function ExerciseEditor({
           <textarea
             id={`desc-${x.id}`}
             rows={4}
+            maxLength={MAX_LEN.desc}
             value={x.desc ?? ''}
             onChange={(e) => actions.setText(blockRef, x.id, 'desc', e.target.value)}
           />

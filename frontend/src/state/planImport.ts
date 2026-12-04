@@ -1,5 +1,5 @@
 import type { Block, BlockKind, Day, Exercise, ExerciseType, Plan, SessionType } from '../types';
-import { BLOCK_KIND_LABEL, MAX_WARMUP_SETS, UNIT } from '../data/constants';
+import { BLOCK_KIND_LABEL, MAX_LEN, MAX_WARMUP_SETS, UNIT } from '../data/constants';
 import { uid } from '../data/plan';
 
 /** A plan day as written in the import file: no id yet, and its activity named rather than numbered. */
@@ -18,10 +18,7 @@ export interface ImportedPlan {
 
 export type ImportResult = { ok: true; plan: ImportedPlan } | { ok: false; errors: string[] };
 
-// Column widths from the schema, so a plan that passes here is never rejected by the save.
-const MAX_SHORT = 32;
-const MAX_TEXT = 255;
-const MAX_REPS = 64;
+// The backend's limit, like MAX_LEN, so a plan that passes here is never rejected by the save.
 const MAX_SETS = 99;
 
 type Json = Record<string, unknown>;
@@ -73,7 +70,7 @@ export function parsePlanImport(text: string): ImportResult {
       errors.push(`${where}: muss ein Objekt sein.`);
       return null;
     }
-    const name = str(raw.name, `${where} name`, MAX_TEXT) ?? '';
+    const name = str(raw.name, `${where} name`, MAX_LEN.name) ?? '';
     const label = name ? `${where} („${name}“)` : where;
     const type = raw.type as ExerciseType;
     if (!(typeof type === 'string' && type in UNIT)) {
@@ -83,10 +80,10 @@ export function parsePlanImport(text: string): ImportResult {
     const reps = str(
       typeof raw.reps === 'number' ? String(raw.reps) : raw.reps,
       `${label} reps`,
-      MAX_REPS,
+      MAX_LEN.reps,
     );
-    const note = str(raw.note, `${label} note`, Infinity, false);
-    const desc = str(raw.desc, `${label} desc`, Infinity, false);
+    const note = str(raw.note, `${label} note`, MAX_LEN.note, false);
+    const desc = str(raw.desc, `${label} desc`, MAX_LEN.desc, false);
     let warmupSets: number | undefined;
     if (raw.warmupSets !== undefined) {
       const w = raw.warmupSets;
@@ -118,7 +115,7 @@ export function parsePlanImport(text: string): ImportResult {
     if (!(typeof kind === 'string' && kind in BLOCK_KIND_LABEL)) {
       errors.push(`${where} kind: einer von ${Object.keys(BLOCK_KIND_LABEL).join(', ')}.`);
     }
-    const name = str(raw.name, `${where} name`, MAX_TEXT) ?? '';
+    const name = str(raw.name, `${where} name`, MAX_LEN.name) ?? '';
     if (!Array.isArray(raw.ex)) {
       errors.push(`${where} ex: Liste von Übungen erwartet.`);
       return null;
@@ -134,10 +131,10 @@ export function parsePlanImport(text: string): ImportResult {
       errors.push(`${where}: muss ein Objekt sein.`);
       return null;
     }
-    const title = str(raw.title, `${where} title`, MAX_TEXT) ?? '';
+    const title = str(raw.title, `${where} title`, MAX_LEN.name) ?? '';
     const label = title ? `${where} („${title}“)` : where;
-    const short = str(raw.short, `${label} short`, MAX_SHORT) ?? '';
-    const sessionType = str(raw.sessionType, `${label} sessionType`, MAX_TEXT, false);
+    const short = str(raw.short, `${label} short`, MAX_LEN.dayShort) ?? '';
+    const sessionType = str(raw.sessionType, `${label} sessionType`, MAX_LEN.name, false);
     if (!Array.isArray(raw.blocks)) {
       errors.push(`${label} blocks: Liste von Blöcken erwartet.`);
       return null;
@@ -152,7 +149,7 @@ export function parsePlanImport(text: string): ImportResult {
   if (data.warmup !== undefined) {
     if (Array.isArray(data.warmup)) {
       warmup = data.warmup
-        .map((w, i) => str(w, `warmup ${i + 1}`, Infinity))
+        .map((w, i) => str(w, `warmup ${i + 1}`, MAX_LEN.warmup))
         .filter((w): w is string => w !== undefined);
     } else {
       errors.push('warmup: Liste von Texten erwartet.');
