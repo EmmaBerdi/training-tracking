@@ -30,6 +30,8 @@ export interface ExerciseActions {
   setText: (ref: BlockRef, exId: string, field: ExerciseTextField, value: string) => void;
   setSets: (ref: BlockRef, exId: string, field: ExerciseSetsField, value: number) => void;
   setWarmupSets: (ref: BlockRef, exId: string, value: number) => void;
+  /** 0 runs no rest timer after the exercise's sets. */
+  setRest: (ref: BlockRef, exId: string, seconds: number) => void;
   addStep: (ref: BlockRef, exId: string) => void;
   setStepField: (
     ref: BlockRef,

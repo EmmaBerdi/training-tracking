@@ -37,6 +37,11 @@ interface ExerciseBase {
   timerId?: string;
   /** Warm-up sets before the working sets, per side; sent as 0 once edited, like `steps` as []. */
   warmupSets?: number;
+  /**
+   * The rest after each set, in seconds; unset or 0 runs no rest timer. Sent as 0 once edited, like
+   * `warmupSets`. A grouped exercise rests by its group's `restSec` instead.
+   */
+  restSec?: number;
   /** The {@link ExerciseGroup} of its block this exercise is done in turns with. */
   groupId?: string;
 }

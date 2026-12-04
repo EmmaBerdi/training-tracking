@@ -58,6 +58,10 @@ public class Exercise {
     @Column(name = "warmup_sets", nullable = false)
     private short warmupSets;
 
+    /** The rest after each set, in seconds; 0 runs none. A grouped exercise rests by its group instead. */
+    @Column(name = "rest_sec", nullable = false)
+    private short restSec;
+
     @Column(nullable = false, length = 64)
     private String reps;
 
@@ -133,6 +137,9 @@ public class Exercise {
 
     public short getWarmupSets() { return warmupSets; }
     public void setWarmupSets(short warmupSets) { this.warmupSets = warmupSets; }
+
+    public short getRestSec() { return restSec; }
+    public void setRestSec(short restSec) { this.restSec = restSec; }
 
     public String getReps() { return reps; }
     public void setReps(String reps) { this.reps = reps; }

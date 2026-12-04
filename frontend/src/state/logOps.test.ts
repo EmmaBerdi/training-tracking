@@ -291,6 +291,22 @@ describe('the end of a round of a group', () => {
     expect(logOps.finishesRound(l, members, 'press', 'B', 0, '62')).toBe(false);
     expect(logOps.finishesRound(l, members, 'press', 'B', 0, '')).toBe(false);
   });
+
+  it('comes after each set but the last for an exercise on its own', () => {
+    const empty = log('2026-08-20', 'mo');
+    expect(logOps.finishesRound(empty, [press], 'press', 'B', 0, '60')).toBe(true);
+
+    const last = log('2026-08-20', 'mo', { press: { B: ['60', '60'] } });
+    expect(logOps.finishesRound(last, [press], 'press', 'B', 2, '60')).toBe(false);
+  });
+
+  it('waits for both sides of a left/right exercise on its own', () => {
+    const empty = log('2026-08-20', 'mo');
+    expect(logOps.finishesRound(empty, [row], 'row', 'L', 0, '20')).toBe(false);
+
+    const leftDone = log('2026-08-20', 'mo', { row: { L: ['20'] } });
+    expect(logOps.finishesRound(leftDone, [row], 'row', 'R', 0, '20')).toBe(true);
+  });
 });
 
 describe('warm-up sets', () => {

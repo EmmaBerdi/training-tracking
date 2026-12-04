@@ -157,7 +157,7 @@ function TrainingApp({
     title: string;
     sessionId?: string;
   } | null>(null);
-  /** The rest after a round of a group; each new `run` starts the countdown over. */
+  /** The rest after a set or a group's round; each new `run` starts the countdown over. */
   const [rest, setRest] = useState<{ seconds: number; run: number } | null>(null);
   const endRest = useCallback(() => setRest(null), []);
   const [view, setView] = useState<View>('training');
@@ -298,15 +298,18 @@ function TrainingApp({
     if (session?.status === 'planned' && startsWorkout(t.log, value)) {
       void sessions.markStatus(session.id, 'done');
     }
+    const exercise = t.findExercise(exId);
+    // Done in turns, an exercise rests once the whole round is in; on its own, after each set.
     const grouped = t.day && exerciseGroupOf(t.day, exId);
+    const restSec = grouped ? grouped.group.restSec : exercise?.restSec;
+    const members = grouped ? grouped.members : exercise ? [exercise] : [];
     if (
       kind === SET_KIND.work &&
-      grouped?.group.restSec &&
-      finishesRound(t.log, grouped.members, exId, side, index, value)
+      restSec &&
+      finishesRound(t.log, members, exId, side, index, value)
     ) {
-      startRest(grouped.group.restSec);
+      startRest(restSec);
     }
-    const exercise = t.findExercise(exId);
     // Checked before saving: once saved, the set would be among those it has to beat.
     const record =
       kind === SET_KIND.work && exercise
@@ -356,6 +359,7 @@ function TrainingApp({
     setText: t.setExerciseText,
     setSets: t.setExerciseSets,
     setWarmupSets: t.setExerciseWarmupSets,
+    setRest: t.setExerciseRest,
     addStep: t.addExerciseStep,
     setStepField: t.setExerciseStepField,
     removeStep: t.removeExerciseStep,

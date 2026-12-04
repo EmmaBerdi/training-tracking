@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { BlockRef, Exercise, ExerciseType } from '../../types';
 import {
   EXERCISE_TYPES,
+  MAX_EXERCISE_REST_SEC,
   MAX_IMAGES,
   MAX_LEN,
   MAX_STEPS,
@@ -269,6 +270,20 @@ export function ExerciseEditor({
               max={MAX_WARMUP_SETS}
               value={x.warmupSets ?? 0}
               onChange={(n) => actions.setWarmupSets(blockRef, x.id, n)}
+            />
+          </div>
+        )}
+        {/* A grouped exercise rests after the round, as its group says; a timer runs its own rests. */}
+        {!interval && !x.groupId && (
+          <div className={styles.field}>
+            <label htmlFor={`rest-${x.id}`}>Pause nach jedem Satz (s)</label>
+            <NumberInput
+              id={`rest-${x.id}`}
+              inputMode="numeric"
+              min={0}
+              max={MAX_EXERCISE_REST_SEC}
+              value={x.restSec ?? 0}
+              onChange={(n) => actions.setRest(blockRef, x.id, n)}
             />
           </div>
         )}

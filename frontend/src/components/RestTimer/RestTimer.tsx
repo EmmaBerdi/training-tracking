@@ -12,8 +12,8 @@ interface RestTimerProps {
 const DONE_MS = 1500;
 
 /**
- * The pause after a round of a superset or circuit, as a bar over the footer: the workout stays
- * in view and can still be logged while it counts down. Remount it to start over.
+ * The pause after a set, or a round of a superset or circuit, as a bar over the footer: the workout
+ * stays in view and can still be logged while it counts down. Remount it to start over.
  */
 export function RestTimer({ seconds, onClose }: RestTimerProps) {
   const [endsAt] = useState(() => Date.now() + seconds * 1000);

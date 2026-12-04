@@ -287,6 +287,11 @@ export function useTrainingState(
       updatePlan((p) => planOps.setExerciseWarmupSets(p, ref, exId, value)),
     [updatePlan],
   );
+  const setExerciseRest = useCallback(
+    (ref: BlockRef, exId: string, value: number) =>
+      updatePlan((p) => planOps.setExerciseRest(p, ref, exId, value)),
+    [updatePlan],
+  );
 
   const addExerciseStep = useCallback(
     (ref: BlockRef, exId: string) => updatePlan((p) => planOps.addExerciseStep(p, ref, exId)),
@@ -475,6 +480,7 @@ export function useTrainingState(
     setExerciseText,
     setExerciseSets,
     setExerciseWarmupSets,
+    setExerciseRest,
     addExerciseStep,
     setExerciseStepField,
     removeExerciseStep,

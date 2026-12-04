@@ -37,5 +37,6 @@
     <include file="changes/022-refresh-token-family-start.sql" relativeToChangelogFile="true"/>
     <include file="changes/023-exercise-group.sql" relativeToChangelogFile="true"/>
     <include file="changes/024-external-ids.sql" relativeToChangelogFile="true"/>
+    <include file="changes/025-exercise-rest.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
