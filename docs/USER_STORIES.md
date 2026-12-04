@@ -480,6 +480,18 @@ instead of overwriting another device's newer data.
 - Calendar writes are not queued: planning, moving or ticking off a session needs a connection, so
   the automatic "done" on the first logged value (US-2.4) fails with a message while offline.
 
+### US-5.10 Notice a personal record the moment I set it ✅
+
+> Emma squats 62.5 kg for 5, more than ever before. She wants to know now, not at the end of the
+> month in the statistics.
+
+Built (#28): a working set that beats every earlier set of that exercise and side — in every other
+workout and earlier in its own — is a record (`state/stats.ts` `setRecord`). Three kinds, the
+strongest one celebrated: best set, estimated max (Epley, kg with reps), or best weight for a rep
+count done before. Logging it shows a message („Neuer 8er-Rekord links! 40 kg“), and its chip keeps
+a PR badge. Ties, the very first set, warm-up sets and a rep count never done before don't count;
+a set filled in for a past date counts against the workouts after it too.
+
 ---
 
 ## E6 — Looking back
@@ -620,6 +632,7 @@ What the neighbours do, and what this app should take from them.
 19. **Warm-up sets** (US-5.7) — changeset `019`.
 20. **Supersets and circuits** (US-4.10) — changeset `023`.
 21. **Log out everywhere** (US-1.3) — from the logout dialog.
+22. **Records while logging** (US-5.10) — message and PR badge on a record set.
 
 ## Still open
 
