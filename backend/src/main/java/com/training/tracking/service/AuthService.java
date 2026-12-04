@@ -81,7 +81,7 @@ public class AuthService {
         if (!stored.getUser().isActive()) {
             throw invalidRefreshToken();
         }
-        return issueTokens(stored.getUser(), stored.getFamilyId());
+        return issueTokens(stored.getUser(), stored.getFamilyId(), stored.getFamilyStartedAt());
     }
 
     private void revokeReusedFamily(RefreshToken reused) {
@@ -114,18 +114,19 @@ public class AuthService {
 
     /** Starts a session for an account that has just proven itself (login, refresh, accepted invitation). */
     AuthSession issueTokens(User user) {
-        return issueTokens(user, UUID.randomUUID());
+        return issueTokens(user, UUID.randomUUID(), Instant.now());
     }
 
-    private AuthSession issueTokens(User user, UUID familyId) {
+    private AuthSession issueTokens(User user, UUID familyId, Instant familyStartedAt) {
         String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
         String rawRefreshToken = jwtService.generateOpaqueRefreshToken();
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
         refreshToken.setFamilyId(familyId);
+        refreshToken.setFamilyStartedAt(familyStartedAt);
         refreshToken.setTokenHash(jwtService.hashToken(rawRefreshToken));
-        refreshToken.setExpiresAt(jwtService.refreshTokenExpiry());
+        refreshToken.setExpiresAt(jwtService.refreshTokenExpiry(familyStartedAt));
         refreshToken.setRevoked(false);
         refreshToken.setCreatedAt(Instant.now());
         refreshTokenRepository.save(refreshToken);

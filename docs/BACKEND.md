@@ -32,6 +32,7 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `SERVER_PORT` | `8080` | Port the API listens on |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Comma-separated origins allowed to call the API from a browser |
 | `REFRESH_COOKIE_SECURE` | `true` | `Secure` flag on the refresh cookie. Off only for a local stack on plain http: not every browser keeps a `Secure` cookie from `http://localhost` — `docker-compose.yml` turns it off |
+| `JWT_MAX_SESSION` | `P90D` | Longest a login lasts (ISO-8601 duration), however often it refreshes; see [Sessions](#sessions). `deploy/docker-compose.pi.yml` doesn't pass it on, so the Pi uses the default |
 | `MAIL_HOST` | *(empty)* | SMTP host for password reset codes and invitations; empty means no mail is sent |
 | `MAIL_PORT` | `587` | SMTP port (STARTTLS) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP login |
@@ -195,6 +196,12 @@ and family id. A logged-out token coming back is only refused. Rotation claims t
 single conditional `UPDATE`, so of two refreshes racing with one token only one succeeds — and the
 other then counts as reuse. Tabs of one browser therefore take turns (`navigator.locks` in
 `authClient.refresh`), so each refreshes with the cookie the one before it received.
+
+Each refreshed token is valid for another 30 days (`app.jwt.refresh-token-ttl`), but never past
+`family_started_at` + `JWT_MAX_SESSION` (90 days by default): a login ends then however often it
+refreshes, so a copied token can't be kept alive forever by refreshing it before the real device
+does — the case reuse detection never sees. The device then gets a `401` and asks for the
+password again.
 
 `TokenCleanup` runs daily at 04:15 Europe/Zurich (`app.token-cleanup.cron` and `.zone`). It deletes
 refresh tokens past their expiry and reset codes older than a day. A revoked refresh token is kept

@@ -35,6 +35,10 @@ public class RefreshToken {
     @Column(name = "family_id", nullable = false)
     private UUID familyId;
 
+    /** When the login that started the family happened; no token of the family outlives its cap. */
+    @Column(name = "family_started_at", nullable = false)
+    private Instant familyStartedAt;
+
     @Column(nullable = false)
     private boolean revoked;
 
@@ -59,6 +63,9 @@ public class RefreshToken {
 
     public UUID getFamilyId() { return familyId; }
     public void setFamilyId(UUID familyId) { this.familyId = familyId; }
+
+    public Instant getFamilyStartedAt() { return familyStartedAt; }
+    public void setFamilyStartedAt(Instant familyStartedAt) { this.familyStartedAt = familyStartedAt; }
 
     public boolean isRevoked() { return revoked; }
     public void setRevoked(boolean revoked) { this.revoked = revoked; }

@@ -18,6 +18,7 @@ app:
     secret: test-secret-test-secret-test-secret-test-secret
     access-token-ttl: PT15M
     refresh-token-ttl: P30D
+    max-session-lifetime: P90D
   auth:
     refresh-cookie-secure: true
   cors:
