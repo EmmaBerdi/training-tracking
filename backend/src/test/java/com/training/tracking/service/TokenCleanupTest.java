@@ -1,8 +1,10 @@
 package com.training.tracking.service;
 
+import com.training.tracking.domain.EmailChangeRequest;
 import com.training.tracking.domain.PasswordResetToken;
 import com.training.tracking.domain.RefreshToken;
 import com.training.tracking.domain.User;
+import com.training.tracking.repository.EmailChangeRequestRepository;
 import com.training.tracking.repository.PasswordResetTokenRepository;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
@@ -32,6 +34,9 @@ class TokenCleanupTest {
 
     @Autowired
     private PasswordResetTokenRepository resetTokenRepository;
+
+    @Autowired
+    private EmailChangeRequestRepository emailChangeRequestRepository;
 
     @Test
     void deletesExpiredRefreshTokensAndKeepsRevokedOnesUntilTheyExpire() {
@@ -66,6 +71,22 @@ class TokenCleanupTest {
                 .countByUserIdAndCreatedAtAfter(user.getId(), now.minus(Duration.ofHours(1))));
     }
 
+    @Test
+    void deletesOldEmailChangeRequestsAndKeepsWhatTheHourlyLimitCounts() {
+        User user = user("cleanup-email@example.com");
+        Instant now = Instant.now();
+        Long old = emailChangeRequest(user, now.minus(Duration.ofDays(2)));
+        for (int i = 0; i < PasswordService.MAX_REQUESTS_PER_HOUR; i++) {
+            emailChangeRequest(user, now.minus(Duration.ofMinutes(30)));
+        }
+
+        tokenCleanup.purge();
+
+        assertFalse(emailChangeRequestRepository.existsById(old));
+        assertEquals(PasswordService.MAX_REQUESTS_PER_HOUR, emailChangeRequestRepository
+                .countByUserIdAndCreatedAtAfter(user.getId(), now.minus(Duration.ofHours(1))));
+    }
+
     private User user(String email) {
         User user = new User();
         user.setEmail(email);
@@ -94,5 +115,16 @@ class TokenCleanupTest {
         token.setAttempts(0);
         token.setCreatedAt(createdAt);
         return resetTokenRepository.save(token).getId();
+    }
+
+    private Long emailChangeRequest(User user, Instant createdAt) {
+        EmailChangeRequest request = new EmailChangeRequest();
+        request.setUserId(user.getId());
+        request.setNewEmail("new-" + UUID.randomUUID() + "@example.com");
+        request.setCodeHash("unused");
+        request.setExpiresAt(createdAt.plus(PasswordService.CODE_TTL));
+        request.setAttempts(0);
+        request.setCreatedAt(createdAt);
+        return emailChangeRequestRepository.save(request).getId();
     }
 }

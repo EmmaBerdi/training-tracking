@@ -479,8 +479,8 @@ function TrainingApp({
           mode === 'edit' ? t.dayId || null : activeSession ? String(activeSession.id) : null
         }
         onSelectTab={handleSelectTab}
-        onPrevMonth={() => setMonth(addMonths(month, -1))}
-        onNextMonth={() => setMonth(addMonths(month, 1))}
+        onPrevMonth={mode === 'log' ? () => setMonth(addMonths(month, -1)) : undefined}
+        onNextMonth={mode === 'log' ? () => setMonth(addMonths(month, 1)) : undefined}
         onAddPlan={mode === 'edit' ? () => setSheet({ type: 'newPlan' }) : undefined}
         onOpenTimers={mode === 'edit' ? () => setSheet({ type: 'timers' }) : undefined}
         userEmail={userEmail}
@@ -847,7 +847,7 @@ function TrainingApp({
           {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}
 
           {sheet.type === 'adminUsers' && (
-            <AdminUsersSheet currentEmail={userEmail} onError={toast.show} onClose={closeSheet} />
+            <AdminUsersSheet currentUserId={userId} onError={toast.show} onClose={closeSheet} />
           )}
 
           {sheet.type === 'whatsNew' && (
