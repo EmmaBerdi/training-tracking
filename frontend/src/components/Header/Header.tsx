@@ -10,8 +10,9 @@ interface HeaderProps {
   tabItems: TabItem[];
   activeTabId: string | null;
   onSelectTab: (id: string) => void;
-  onPrevMonth: () => void;
-  onNextMonth: () => void;
+  /** Only in log mode: the plan tabs of edit mode don't depend on the month. */
+  onPrevMonth?: () => void;
+  onNextMonth?: () => void;
   /** Only while editing plans — in log mode the strip follows the calendar, not the plan list. */
   onAddPlan?: () => void;
   /** The timer page, offered next to "+ Plan" for the same reason. */
