@@ -165,11 +165,10 @@
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--kraft-line);
+}
 
-  .solid {
-    background: var(--kraft);
-    color: #fff;
-  }
+.dangerSolid {
+  composes: dangerSolid from '../../styles/shared.module.scss';
 }
 
 .dangerTitle {

@@ -12,6 +12,7 @@ import { PlanSheet } from './components/PlanSheet/PlanSheet';
 import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { ChangePasswordSheet } from './components/ChangePasswordSheet/ChangePasswordSheet';
 import { ChangeEmailSheet } from './components/ChangeEmailSheet/ChangeEmailSheet';
+import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
@@ -475,7 +476,7 @@ function TrainingApp({
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
-        onLogout={() => signOut()}
+        onLogout={() => setSheet({ type: 'logout' })}
       />
 
       <main>
@@ -814,6 +815,15 @@ function TrainingApp({
             <ChangeEmailSheet
               currentEmail={userEmail}
               onChanged={handleEmailChanged}
+              onClose={closeSheet}
+            />
+          )}
+
+          {sheet.type === 'logout' && (
+            <LogoutSheet
+              onLogout={(everywhere) =>
+                signOut(everywhere ? 'Auf allen Geräten abgemeldet.' : undefined)
+              }
               onClose={closeSheet}
             />
           )}

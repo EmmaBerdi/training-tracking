@@ -63,6 +63,13 @@
   color: var(--mute);
 }
 
+/** The main button of a form whose action can't be taken back. */
+.dangerSolid {
+  composes: solid;
+  background: var(--kraft);
+  color: #fff;
+}
+
 /** Destructive intent on an outlined button. */
 .dangerOutline {
   color: var(--kraft);

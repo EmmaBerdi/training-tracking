@@ -15,6 +15,11 @@ export async function changePassword(
   return result.kind === API_FAILURE.invalid ? 'wrong-password' : 'failed';
 }
 
+/** Ends every session of the account, this device's included. */
+export function logoutAll(): Promise<boolean> {
+  return requestOk('/account/logout-all', { method: 'POST' });
+}
+
 export type RequestEmailChangeResult = 'ok' | 'wrong-password' | 'taken' | 'too-many' | 'failed';
 
 /** Mails a code to `newEmail`; the address only changes once that code is confirmed. */

@@ -160,7 +160,7 @@ export function UserDetail({
           />
         </div>
         {deleteError && <div className={styles.error}>{deleteError}</div>}
-        <button type="submit" className={styles.solid} disabled={busy || !confirmed}>
+        <button type="submit" className={styles.dangerSolid} disabled={busy || !confirmed}>
           Endgültig löschen
         </button>
       </form>
