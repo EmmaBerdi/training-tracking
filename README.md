@@ -20,7 +20,7 @@ Status per user story, and what is still open, is tracked in [`docs/USER_STORIES
 ## Stack
 
 - Frontend: React 19 + TypeScript + SCSS modules, built with Vite; `vite-plugin-pwa` for the manifest and service worker.
-- Backend: Java 21, Spring Boot 3 (Web, Data JPA, Security with JWT access + refresh tokens), Liquibase, Postgres 16.
+- Backend: Java 21, Spring Boot 4 (Web, Data JPA, Security with JWT access + refresh tokens), Liquibase, Postgres 16.
 
 ## Layout
 

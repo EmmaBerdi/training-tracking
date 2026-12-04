@@ -12,6 +12,9 @@ spring:
   # not applied here.
   liquibase:
     enabled: false
+  # Same as the main application.yml, which this file replaces on the test classpath.
+  jackson:
+    use-jackson2-defaults: true
 
 app:
   jwt:

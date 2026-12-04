@@ -58,7 +58,7 @@ public class LibraryExerciseService {
     @Transactional
     public LibraryExerciseDto create(Long userId, LibraryExerciseRequest request) {
         if (repository.countByUserId(userId) >= MAX_ENTRIES_PER_USER) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "library full: at most " + MAX_ENTRIES_PER_USER + " entries per user");
         }
         LibraryExercise entry = new LibraryExercise();

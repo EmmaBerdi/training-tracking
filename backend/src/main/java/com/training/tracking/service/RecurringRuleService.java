@@ -14,6 +14,7 @@ import com.training.tracking.repository.PlannedSessionRepository;
 import com.training.tracking.repository.RecurringRuleExceptionRepository;
 import com.training.tracking.repository.RecurringRulePlanRepository;
 import com.training.tracking.repository.RecurringRuleRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -57,17 +58,20 @@ public class RecurringRuleService {
     private final RecurringRulePlanRepository planRepository;
     private final PlannedSessionRepository plannedSessionRepository;
     private final ScheduleRefs refs;
+    private final EntityManager entityManager;
 
     public RecurringRuleService(RecurringRuleRepository ruleRepository,
                                 RecurringRuleExceptionRepository exceptionRepository,
                                 RecurringRulePlanRepository planRepository,
                                 PlannedSessionRepository plannedSessionRepository,
-                                ScheduleRefs refs) {
+                                ScheduleRefs refs,
+                                EntityManager entityManager) {
         this.ruleRepository = ruleRepository;
         this.exceptionRepository = exceptionRepository;
         this.planRepository = planRepository;
         this.plannedSessionRepository = plannedSessionRepository;
         this.refs = refs;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -294,7 +298,10 @@ public class RecurringRuleService {
                 ruleRepository.save(member);
             } else {
                 // Nothing of this half predates the takeover. Occurrences already logged keep their
-                // row; the FK drops their rule_id.
+                // row and lose the link, as the FK's ON DELETE SET NULL would; doing it here too
+                // keeps the loaded rows from pointing at a deleted rule, which Hibernate refuses.
+                plannedSessionRepository.findAllByRule_IdAndOccurrenceDateGreaterThanEqual(member.getId(), from)
+                        .forEach(session -> session.setRule(null));
                 ruleRepository.delete(member);
             }
         }
@@ -329,7 +336,11 @@ public class RecurringRuleService {
                 .filter(s -> PlannedSession.STATUS_PLANNED.equals(s.getStatus()))
                 .toList();
         if (!stale.isEmpty()) {
+            // In one statement, so it runs before the occurrences regenerated for the same dates are
+            // inserted (uq_planned_session_rule_occurrence). A bulk delete leaves the loaded rows
+            // managed, though, and they would then hold on to a rule yieldFrom may delete.
             plannedSessionRepository.deleteAllInBatch(stale);
+            stale.forEach(entityManager::detach);
         }
     }
 
