@@ -1,6 +1,8 @@
 package com.training.tracking;
 
+import com.training.tracking.domain.ExerciseImage;
 import com.training.tracking.domain.Invitation;
+import com.training.tracking.domain.LibraryExercise;
 import com.training.tracking.domain.User;
 import com.training.tracking.dto.CreatePlannedSessionRequest;
 import com.training.tracking.dto.CreateRecurringRuleRequest;
@@ -18,12 +20,16 @@ import com.training.tracking.dto.admin.InvitationResponse;
 import com.training.tracking.dto.admin.InviteUserRequest;
 import com.training.tracking.dto.auth.AcceptInvitationRequest;
 import com.training.tracking.dto.auth.AuthResponse;
+import com.training.tracking.dto.auth.ChangeEmailRequest;
 import com.training.tracking.dto.auth.InvitationDto;
 import com.training.tracking.dto.auth.InvitationTokenRequest;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.dto.auth.PasswordResetRequest;
+import com.training.tracking.repository.EmailChangeRequestRepository;
+import com.training.tracking.repository.ExerciseImageRepository;
 import com.training.tracking.repository.IntervalTimerRepository;
 import com.training.tracking.repository.InvitationRepository;
+import com.training.tracking.repository.LibraryExerciseRepository;
 import com.training.tracking.repository.PlannedSessionRepository;
 import com.training.tracking.repository.RecurringRuleRepository;
 import com.training.tracking.repository.SessionTypeRepository;
@@ -50,6 +56,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -92,6 +99,15 @@ class AdminFlowTest {
 
     @Autowired
     private IntervalTimerRepository intervalTimerRepository;
+
+    @Autowired
+    private LibraryExerciseRepository libraryExerciseRepository;
+
+    @Autowired
+    private ExerciseImageRepository exerciseImageRepository;
+
+    @Autowired
+    private EmailChangeRequestRepository emailChangeRequestRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -258,6 +274,7 @@ class AdminFlowTest {
         User member = createAccount("deleted", false);
         TestAccounts.Session memberSession = session(member);
         fillWithTrainingData(memberSession);
+        ownLibraryEntryWithPhoto(member.getId());
 
         String list = get("/api/admin/users", admin).getBody();
         assertThat(list).contains(member.getEmail()).doesNotContain("Geheimplan", "Intervalle");
@@ -274,10 +291,13 @@ class AdminFlowTest {
         assertThat(plannedSessionRepository.findAll()).noneMatch(p -> member.getId().equals(p.getUserId()));
         assertThat(recurringRuleRepository.findAll()).noneMatch(r -> member.getId().equals(r.getUserId()));
         assertThat(intervalTimerRepository.findAllByUserIdOrderById(member.getId())).isEmpty();
+        assertThat(libraryExerciseRepository.countByUserId(member.getId())).isZero();
+        assertThat(exerciseImageRepository.findAll()).noneMatch(i -> member.getId().equals(i.getUserId()));
+        assertThat(emailChangeRequestRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(member.getId())).isEmpty();
         assertThat(login(member.getEmail(), "correct-password").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
-    /** A plan under a custom type, a log, a series, a one-off session and a timer. */
+    /** A plan under a custom type, a log, a series, a one-off session, a timer and a pending email change. */
     private void fillWithTrainingData(TestAccounts.Session owner) {
         UUID typeId = post("/api/session-types", new CreateSessionTypeRequest("Klettern", null, null),
                 owner, SessionTypeDto.class).getBody().id();
@@ -294,6 +314,32 @@ class AdminFlowTest {
                 .getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(post("/api/timers", new IntervalTimerRequest("Intervalle", 10,
                 List.of(new TimerStepDto(30, 15, null))), owner).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(post("/api/account/email/request",
+                new ChangeEmailRequest("neu-" + System.nanoTime() + "@example.com", "correct-password"), owner)
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    }
+
+    /** Straight into the repositories: what the bytes are does not matter to deleting them. */
+    private void ownLibraryEntryWithPhoto(Long userId) {
+        ExerciseImage image = new ExerciseImage();
+        image.setId(UUID.randomUUID());
+        image.setUserId(userId);
+        image.setContentType("image/jpeg");
+        image.setByteSize(3);
+        image.setWidth(40);
+        image.setHeight(60);
+        image.setData(new byte[] {1, 2, 3});
+        image.setCreatedAt(Instant.now());
+        exerciseImageRepository.save(image);
+
+        LibraryExercise entry = new LibraryExercise();
+        entry.setUserId(userId);
+        entry.setName("Geheimübung");
+        entry.setType("kg");
+        entry.setImageIds(new ArrayList<>(List.of(image.getId())));
+        entry.setCreatedAt(Instant.now());
+        entry.setUpdatedAt(Instant.now());
+        libraryExerciseRepository.save(entry);
     }
 
     private User createAccount(String name, boolean admin) {

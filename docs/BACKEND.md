@@ -228,9 +228,9 @@ does — the case reuse detection never sees. The device then gets a `401` and a
 password again.
 
 `TokenCleanup` runs daily at 04:15 Europe/Zurich (`app.token-cleanup.cron` and `.zone`). It deletes
-refresh tokens past their expiry and reset codes older than a day. A revoked refresh token is kept
-until it expires, so a rotated token presented again is still recognised; a reset code is kept well past
-the hour the per-account request limit counts. Invitations aren't touched: the admin list shows
+refresh tokens past their expiry, and reset codes and email-change requests older than a day. A
+revoked refresh token is kept until it expires, so a rotated token presented again is still recognised;
+a code is kept well past the hour the per-account request limit counts. Invitations aren't touched: the admin list shows
 each account's newest one, expired or not.
 
 ### Rate limits

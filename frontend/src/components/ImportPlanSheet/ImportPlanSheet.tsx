@@ -12,20 +12,23 @@ import styles from './ImportPlanSheet.module.scss';
 interface ImportPlanSheetProps {
   types: SessionType[];
   onAddType: (input: { label: string; color?: string }) => Promise<SessionType | null>;
-  /** `typeFor` maps each activity label of the file ('' = none given) to the chosen session type. */
-  onImport: (plan: ImportedPlan, typeFor: Record<string, string>) => void;
+  /**
+   * `typeFor` maps each activity label of the file ('' = none given) to the chosen session type.
+   * A Map, as the labels are the file's text: on an object, "constructor" would find a value.
+   */
+  onImport: (plan: ImportedPlan, typeFor: Map<string, string>) => void;
 }
 
 export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetProps) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [plan, setPlan] = useState<ImportedPlan | null>(null);
-  const [typeFor, setTypeFor] = useState<Record<string, string>>({});
+  const [typeFor, setTypeFor] = useState<Map<string, string>>(new Map());
   const [creating, setCreating] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   const labels = plan ? importedTypeLabels(plan) : [];
-  const complete = labels.every((l) => typeFor[l] != null);
+  const complete = labels.every((l) => typeFor.has(l));
 
   const handleCheck = (source: string) => {
     const result = parsePlanImport(source);
@@ -36,10 +39,10 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
     setErrors([]);
     setPlan(result.plan);
     // Only exact label matches are preselected; anything else is left for the user to decide.
-    const matched: Record<string, string> = {};
+    const matched = new Map<string, string>();
     for (const label of importedTypeLabels(result.plan)) {
       const type = matchSessionType(label, types);
-      if (type) matched[label] = type.id;
+      if (type) matched.set(label, type.id);
     }
     setTypeFor(matched);
   };
@@ -72,7 +75,7 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
     setCreating(true);
     const created = await onAddType({ label, color: defaultSessionTypeColor() });
     setCreating(false);
-    if (created) setTypeFor((prev) => ({ ...prev, [label]: created.id }));
+    if (created) setTypeFor((prev) => new Map(prev).set(label, created.id));
   };
 
   if (!plan) {
@@ -178,10 +181,10 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
               <button
                 key={t.id}
                 type="button"
-                className={`${styles.chip} ${t.id === typeFor[label] ? styles.chipOn : ''}`}
+                className={`${styles.chip} ${t.id === typeFor.get(label) ? styles.chipOn : ''}`}
                 style={sessionTypeAccent(t)}
-                aria-pressed={t.id === typeFor[label]}
-                onClick={() => setTypeFor((prev) => ({ ...prev, [label]: t.id }))}
+                aria-pressed={t.id === typeFor.get(label)}
+                onClick={() => setTypeFor((prev) => new Map(prev).set(label, t.id))}
               >
                 {t.label}
               </button>

@@ -73,7 +73,7 @@ export function parsePlanImport(text: string): ImportResult {
     const name = str(raw.name, `${where} name`, MAX_LEN.name) ?? '';
     const label = name ? `${where} („${name}“)` : where;
     const type = raw.type as ExerciseType;
-    if (!(typeof type === 'string' && type in UNIT)) {
+    if (!(typeof type === 'string' && Object.hasOwn(UNIT, type))) {
       errors.push(`${label} type: einer von ${Object.keys(UNIT).join(', ')}.`);
     }
     // Plans written by hand or by another tool often give a plain rep count as a number.
@@ -112,7 +112,7 @@ export function parsePlanImport(text: string): ImportResult {
       return null;
     }
     const kind = raw.kind as BlockKind;
-    if (!(typeof kind === 'string' && kind in BLOCK_KIND_LABEL)) {
+    if (!(typeof kind === 'string' && Object.hasOwn(BLOCK_KIND_LABEL, kind))) {
       errors.push(`${where} kind: einer von ${Object.keys(BLOCK_KIND_LABEL).join(', ')}.`);
     }
     const name = str(raw.name, `${where} name`, MAX_LEN.name) ?? '';
@@ -179,12 +179,15 @@ export function matchSessionType(label: string, types: SessionType[]): SessionTy
   return wanted ? types.find((t) => t.label.trim().toLowerCase() === wanted) : undefined;
 }
 
-/** The imported days as plan days, each bound to the session type chosen for its label. */
-export function toDays(imported: ImportedPlan, typeFor: Record<string, string>): Day[] {
+/**
+ * The imported days as plan days, each bound to the session type chosen for its label. `typeFor`
+ * has to cover every label of {@link importedTypeLabels}.
+ */
+export function toDays(imported: ImportedPlan, typeFor: Map<string, string>): Day[] {
   return imported.days.map(({ sessionType, ...d }) => ({
     ...d,
     id: uid(),
-    sessionTypeId: typeFor[sessionType ?? ''],
+    sessionTypeId: typeFor.get(sessionType ?? '')!,
   }));
 }
 

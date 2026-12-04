@@ -7,8 +7,12 @@ import { userSummary } from './userStatus';
 import styles from './AdminUsersSheet.module.scss';
 
 interface AdminUsersSheetProps {
-  /** The admin's own address: their row is marked, and it offers nothing to do to it. */
-  currentEmail: string;
+  /**
+   * The admin's own account: their row is marked, and it can't be opened, as the server refuses to
+   * deactivate or delete it. By id, since the address held here can be outdated by a change made on
+   * another device.
+   */
+  currentUserId: string;
   onError: (message: string) => void;
   onClose: () => void;
 }
@@ -19,7 +23,7 @@ const STATUS_DOT: Record<UserStatus, string> = {
   [USER_STATUS.deactivated]: styles.dotDeactivated,
 };
 
-export function AdminUsersSheet({ currentEmail, onError, onClose }: AdminUsersSheetProps) {
+export function AdminUsersSheet({ currentUserId, onError, onClose }: AdminUsersSheetProps) {
   const sheet = useAdminUsers(onError);
 
   if (sheet.invitation) {
@@ -86,7 +90,7 @@ export function AdminUsersSheet({ currentEmail, onError, onClose }: AdminUsersSh
           </div>
           <ul className={styles.list}>
             {sheet.users.map((user) => {
-              const own = user.email === currentEmail;
+              const own = user.id === currentUserId;
               const invited = user.status === USER_STATUS.invited;
               return (
                 <li key={user.id}>
