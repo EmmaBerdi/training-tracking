@@ -81,6 +81,8 @@ import {
 } from './state/planOps';
 import { toDays } from './state/planImport';
 import { finishesRound, startsWorkout } from './state/logOps';
+import { setRecord } from './state/stats';
+import { formatRecord } from './utils/format';
 import { loadSoundOn, unlockAudio } from './utils/sound';
 import { NAV, SET_KIND } from './data/constants';
 
@@ -304,7 +306,20 @@ function TrainingApp({
     ) {
       startRest(grouped.group.restSec);
     }
+    const exercise = t.findExercise(exId);
+    // Checked before saving: once saved, the set would be among those it has to beat.
+    const record =
+      kind === SET_KIND.work && exercise
+        ? setRecord(
+            t.logs,
+            { date: t.selectedDate, dayId: t.dayId, exId, side, index },
+            exercise.type,
+            value,
+            reps,
+          )
+        : null;
     t.setVal(exId, side, index, kind, value, reps);
+    if (record && exercise) toast.celebrate(formatRecord(record, exercise.type, side));
   };
 
   /** Runs inside the tap that starts it: iOS only lets a gesture wake the audio for the beeps. */
@@ -507,6 +522,7 @@ function TrainingApp({
             lastVal={t.lastVal}
             getReps={t.getReps}
             lastReps={t.lastReps}
+            isRecord={t.isRecord}
             onOpenInfo={(exId) => setSheet({ type: 'info', exId })}
             onOpenEntry={openEntry}
             actions={exerciseActions}

@@ -15,6 +15,7 @@ interface ExerciseCardProps {
   lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  isRecord: (exId: string, side: Side, i: number, type: ExerciseType) => boolean;
   onOpenInfo: (exId: string) => void;
   onOpenEntry: (
     exId: string,
@@ -61,6 +62,7 @@ export function ExerciseCard({
   lastVal,
   getReps,
   lastReps,
+  isRecord,
   onOpenInfo,
   onOpenEntry,
   rating,
@@ -171,6 +173,7 @@ export function ExerciseCard({
           lastVal={lastVal}
           getReps={getReps}
           lastReps={lastReps}
+          isRecord={isRecord}
           onOpenEntry={onOpenEntry}
         />
       ))}

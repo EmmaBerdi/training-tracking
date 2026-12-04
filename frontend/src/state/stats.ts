@@ -67,11 +67,13 @@ function setsOf(
   side: Side,
   type: ExerciseType,
   from: string | null,
+  skip?: (log: WorkoutLog, i: number) => boolean,
 ): LoggedSet[] {
   const sets: LoggedSet[] = [];
   for (const log of logs) {
     if (from && log.date < from) continue;
     log.vals[exId]?.[side]?.forEach((raw, i) => {
+      if (skip?.(log, i)) return;
       const value = parseValue(raw, type);
       if (value === null) return;
       const reps = Number(log.reps?.[exId]?.[side]?.[i] || NaN);
@@ -187,6 +189,73 @@ export function exerciseRecords(
     }
   }
   return { best, byReps: [...byReps.values()].sort((a, b) => (a.reps ?? 0) - (b.reps ?? 0)) };
+}
+
+/** Named record kinds, strongest first: a set that sets several is celebrated for the first. */
+export const RECORD_KIND = {
+  best: 'best',
+  e1rm: 'e1rm',
+  reps: 'reps',
+} as const;
+
+export type RecordKind = (typeof RECORD_KIND)[keyof typeof RECORD_KIND];
+
+export interface SetRecord {
+  kind: RecordKind;
+  /** What the record stands at: the set's value, or for {@link RECORD_KIND.e1rm} the estimate. */
+  value: number;
+  reps: number | null;
+}
+
+/** Where a working set sits: its workout and its place among that workout's sets. */
+export interface SetPosition {
+  date: string;
+  dayId: string;
+  exId: string;
+  side: Side;
+  index: number;
+}
+
+/**
+ * The record a working set sets, the strongest if several, or null. It has to beat every set of
+ * every other workout and the earlier sets of its own, so a set keeps its record when a later one
+ * in the same workout beats it too, and filling in a past date counts against the workouts after
+ * it as well. Ties don't count, and neither does a first set with nothing before it to beat — nor,
+ * for a rep record, a rep count never done before.
+ */
+export function setRecord(
+  logs: WorkoutLog[],
+  at: SetPosition,
+  type: ExerciseType,
+  value: string,
+  reps: string,
+): SetRecord | null {
+  const n = parseValue(value, type);
+  if (n === null) return null;
+  const r = Number(reps);
+  const withReps = WITH_REPS[type] && Number.isInteger(r) && r > 0 ? r : null;
+  const others = setsOf(
+    logs,
+    at.exId,
+    at.side,
+    type,
+    null,
+    (log, i) => log.date === at.date && log.dayId === at.dayId && i >= at.index,
+  );
+  if (!others.length) return null;
+
+  if (others.every((s) => n > s.value)) return { kind: RECORD_KIND.best, value: n, reps: withReps };
+  if (withReps === null) return null;
+  if (type === 'kg') {
+    const estimate = epley(n, withReps);
+    const estimates = others.flatMap((s) => (s.reps === null ? [] : [epley(s.value, s.reps)]));
+    if (estimates.length && estimates.every((e) => estimate > e))
+      return { kind: RECORD_KIND.e1rm, value: estimate, reps: withReps };
+  }
+  const sameReps = others.filter((s) => s.reps === withReps);
+  if (sameReps.length && sameReps.every((s) => n > s.value))
+    return { kind: RECORD_KIND.reps, value: n, reps: withReps };
+  return null;
 }
 
 /** True when the latest workout beat every one before it. Needs a workout to beat. */

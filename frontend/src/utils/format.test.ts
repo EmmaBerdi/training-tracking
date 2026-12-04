@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDelta, formatSet, formatValue } from './format';
+import { formatDelta, formatRecord, formatSet, formatValue } from './format';
 
 describe('formatValue', () => {
   it('writes the value in its unit', () => {
@@ -27,5 +27,19 @@ describe('formatSet', () => {
     expect(formatSet('60', '8')).toBe('60 × 8');
     expect(formatSet('60', '')).toBe('60');
     expect(formatSet('', '8')).toBe('');
+  });
+});
+
+describe('formatRecord', () => {
+  it('names the record, the side and what it stands at', () => {
+    expect(formatRecord({ kind: 'best', value: 45, reps: 5 }, 'kg', 'B')).toBe(
+      'Neuer Rekord! 45 kg × 5',
+    );
+    expect(formatRecord({ kind: 'reps', value: 4, reps: 12 }, 'band', 'L')).toBe(
+      'Neuer 12er-Rekord links! blau',
+    );
+    expect(formatRecord({ kind: 'e1rm', value: 82.33, reps: 8 }, 'kg', 'R')).toBe(
+      'Neues geschätztes Max rechts! 82.3 kg',
+    );
   });
 });

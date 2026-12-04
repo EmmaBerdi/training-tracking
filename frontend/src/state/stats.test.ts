@@ -145,6 +145,77 @@ describe('records', () => {
   });
 });
 
+describe('setRecord', () => {
+  const at = (date: string, index: number, side: 'B' | 'L' | 'R' = 'B') => ({
+    date,
+    dayId: 'mo',
+    exId: 'sq',
+    side,
+    index,
+  });
+  const history = [
+    log('2026-11-03', { sq: { B: ['60', '65'] } }, { sq: { B: ['8', '5'] } }),
+    log('2026-11-10', { sq: { B: ['62.5', '65'] } }, { sq: { B: ['8', '5'] } }),
+  ];
+
+  it('needs something to beat', () => {
+    expect(stats.setRecord([], at('2026-11-17', 0), 'kg', '40', '8')).toBeNull();
+  });
+
+  it('celebrates a new best set, but not a tie', () => {
+    expect(stats.setRecord(history, at('2026-11-17', 0), 'kg', '67.5', '3')).toEqual({
+      kind: 'best',
+      value: 67.5,
+      reps: 3,
+    });
+    expect(stats.setRecord(history, at('2026-11-17', 0), 'kg', '65', '')).toBeNull();
+  });
+
+  it('celebrates a higher estimated max without a heavier set', () => {
+    // 65 × 8 ties the best set but estimates 82.3, above 62.5 × 8 at 79.2.
+    expect(stats.setRecord(history, at('2026-11-17', 0), 'kg', '65', '8')).toMatchObject({
+      kind: 'e1rm',
+      reps: 8,
+    });
+  });
+
+  it('celebrates a rep record only for a rep count done before', () => {
+    const bands = [
+      log('2026-11-03', { sq: { B: ['schwarz', 'rot'] } }, { sq: { B: ['5', '12'] } }),
+    ];
+    expect(stats.setRecord(bands, at('2026-11-17', 0), 'band', 'blau', '12')).toEqual({
+      kind: 'reps',
+      value: 4,
+      reps: 12,
+    });
+    expect(stats.setRecord(bands, at('2026-11-17', 0), 'band', 'blau', '10')).toBeNull();
+  });
+
+  it('counts the earlier sets of its own workout, not itself or the ones after it', () => {
+    const today = [...history, log('2026-11-17', { sq: { B: ['67.5', '70'] } })];
+    expect(stats.setRecord(today, at('2026-11-17', 0), 'kg', '67.5', '')?.kind).toBe('best');
+    expect(stats.setRecord(today, at('2026-11-17', 1), 'kg', '70', '')?.kind).toBe('best');
+    expect(stats.setRecord(today, at('2026-11-17', 1), 'kg', '67.5', '')).toBeNull();
+  });
+
+  it('weighs a filled-in past date against the workouts after it too', () => {
+    const earlier = [...history, log('2026-10-20', { sq: { B: ['50'] } })];
+    expect(stats.setRecord(earlier, at('2026-10-27', 0), 'kg', '64', '')).toBeNull();
+  });
+
+  it('keeps sides apart and leaves warm-ups out', () => {
+    const logs = [
+      { ...log('2026-11-03', { sq: { L: ['20'], R: ['30'] } }), warmupVals: { sq: { L: ['50'] } } },
+    ];
+    expect(stats.setRecord(logs, at('2026-11-17', 0, 'L'), 'kg', '25', '')?.kind).toBe('best');
+    expect(stats.setRecord(logs, at('2026-11-17', 0, 'R'), 'kg', '25', '')).toBeNull();
+  });
+
+  it('ignores a value that reads as no number', () => {
+    expect(stats.setRecord(history, at('2026-11-17', 0), 'kg', '', '')).toBeNull();
+  });
+});
+
 describe('bestChange and sideGap', () => {
   const series = (values: number[]) =>
     stats.exerciseSeries(
