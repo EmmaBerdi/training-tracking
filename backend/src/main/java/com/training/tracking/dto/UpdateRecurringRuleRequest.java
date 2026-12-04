@@ -2,8 +2,11 @@ package com.training.tracking.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
+
+import static com.training.tracking.dto.CreatePlannedSessionRequest.MAX_NOTES;
 
 /**
  * Redefines a series from {@code from} onwards (default: today). Occurrences before that date keep
@@ -13,7 +16,7 @@ public record UpdateRecurringRuleRequest(
         @NotNull Long sessionTypeId,
         String dayId,
         String time,
-        String notes,
+        @Size(max = MAX_NOTES) String notes,
         @NotBlank String pattern,
         Integer weekdays,
         Integer intervalDays,

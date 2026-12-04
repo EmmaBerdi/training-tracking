@@ -1,4 +1,4 @@
-import { USER_STATUS } from '../../data/constants';
+import { MAX_LEN, USER_STATUS } from '../../data/constants';
 import type { UserStatus } from '../../types';
 import { InvitationSent } from './InvitationSent';
 import { UserDetail } from './UserDetail';
@@ -56,6 +56,7 @@ export function AdminUsersSheet({ currentEmail, onError, onClose }: AdminUsersSh
             type="email"
             autoComplete="off"
             autoCapitalize="none"
+            maxLength={MAX_LEN.account}
             value={sheet.email}
             onChange={(e) => sheet.setEmail(e.target.value)}
             required
@@ -67,6 +68,7 @@ export function AdminUsersSheet({ currentEmail, onError, onClose }: AdminUsersSh
             id="invite-name"
             type="text"
             autoComplete="off"
+            maxLength={MAX_LEN.account}
             value={sheet.displayName}
             onChange={(e) => sheet.setDisplayName(e.target.value)}
           />
