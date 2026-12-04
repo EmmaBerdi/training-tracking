@@ -847,7 +847,7 @@ function TrainingApp({
           {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}
 
           {sheet.type === 'adminUsers' && (
-            <AdminUsersSheet currentEmail={userEmail} onError={toast.show} onClose={closeSheet} />
+            <AdminUsersSheet currentUserId={userId} onError={toast.show} onClose={closeSheet} />
           )}
 
           {sheet.type === 'whatsNew' && (
