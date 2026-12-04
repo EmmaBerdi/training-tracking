@@ -4,35 +4,25 @@
   z-index: 40;
   background: var(--scrim);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: center;
+  /* `viewport-fit=cover` lets the page run under the notch and home indicator. */
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   backdrop-filter: blur(3px);
 }
 
 .card {
   width: 100%;
+  max-width: 440px;
   max-height: 88vh;
   /* The visible height on phones: `vh` counts the space behind the browser's toolbar, which would
-     put the end of a long sheet out of reach. */
+     put the end of a long dialog out of reach. */
   max-height: 88dvh;
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--bg);
-  border-radius: 18px 18px 0 0;
-  border-top: 1px solid var(--line);
-  padding: 20px 16px calc(env(safe-area-inset-bottom) + 20px);
-}
-
-.centered {
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-
-  .card {
-    max-width: 440px;
-    max-height: 80vh;
-    max-height: 80dvh;
-    border-radius: 18px;
-    border: 1px solid var(--line);
-    padding: 20px;
-  }
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  padding: 20px;
 }

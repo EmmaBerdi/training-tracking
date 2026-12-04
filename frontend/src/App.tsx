@@ -523,7 +523,7 @@ function TrainingApp({
       />
 
       {sheet && (
-        <Sheet onClose={closeSheet} centered={sheet.type === 'whatsNew'}>
+        <Sheet onClose={closeSheet}>
           {sheet.type === 'info' &&
             (() => {
               const exercise = t.findExercise(sheet.exId);
