@@ -12,6 +12,7 @@ import { PlanSheet } from './components/PlanSheet/PlanSheet';
 import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { ChangePasswordSheet } from './components/ChangePasswordSheet/ChangePasswordSheet';
 import { ChangeEmailSheet } from './components/ChangeEmailSheet/ChangeEmailSheet';
+import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
@@ -37,7 +38,6 @@ import { useToast } from './hooks/useToast';
 import { useAuth } from './auth/useAuth';
 import { forgetUser } from './api/offlineStore';
 import { pickLibraryEntry } from './api/library';
-import { logoutAll } from './api/account';
 import { SYNC_STATUS } from './utils/stateSync';
 import type { TabItem } from './components/Tabs/Tabs';
 import type {
@@ -228,14 +228,6 @@ function TrainingApp({
   const signOut = (notice?: string) => {
     if (t.syncStatus === SYNC_STATUS.synced) void forgetUser(userId);
     onLogout(notice);
-  };
-
-  // Stays signed in when the server didn't confirm: a local sign-out alone would read as done while
-  // the other devices keep their sessions.
-  const signOutEverywhere = async () => {
-    if (!window.confirm('Auf allen Geräten abmelden, auch auf diesem?')) return;
-    if (await logoutAll()) signOut('Auf allen Geräten abgemeldet.');
-    else toast.show('Abmelden auf allen Geräten fehlgeschlagen — Verbindung prüfen.');
   };
 
   if (!t.ready) return null;
@@ -461,8 +453,7 @@ function TrainingApp({
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
-        onLogout={() => signOut()}
-        onLogoutEverywhere={() => void signOutEverywhere()}
+        onLogout={() => setSheet({ type: 'logout' })}
       />
 
       <main>
@@ -800,6 +791,15 @@ function TrainingApp({
             <ChangeEmailSheet
               currentEmail={userEmail}
               onChanged={handleEmailChanged}
+              onClose={closeSheet}
+            />
+          )}
+
+          {sheet.type === 'logout' && (
+            <LogoutSheet
+              onLogout={(everywhere) =>
+                signOut(everywhere ? 'Auf allen Geräten abgemeldet.' : undefined)
+              }
               onClose={closeSheet}
             />
           )}

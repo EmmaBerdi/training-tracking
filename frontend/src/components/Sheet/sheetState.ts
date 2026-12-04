@@ -35,6 +35,7 @@ export type SheetState =
   | { type: 'editSeries'; rule: RecurringRule; from: string }
   | { type: 'changePassword' }
   | { type: 'changeEmail' }
+  | { type: 'logout' }
   | { type: 'calendarFeed' }
   | { type: 'adminUsers' }
   /** With `link`, opened from an exercise's picker: a new timer goes straight onto that exercise. */
