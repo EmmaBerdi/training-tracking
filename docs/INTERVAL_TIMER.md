@@ -55,7 +55,7 @@ decisions below describe how it works today; update them whenever one changes.
 
 ### Frontend
 
-- `types.ts`: `ExerciseType` gains `'interval'`; `timerId?: number` on exercises; `IntervalTimer`
+- `types.ts`: `ExerciseType` gains `'interval'`; `timerId?: string` on exercises (the timer's external id, see `BACKEND.md`); `IntervalTimer`
   (`prepareSec`, `steps: TimerStep[]`), `TimerStep` (`workSec`, `restSec`, optional `name`).
 - `constants.ts`: `UNIT.interval = 'Intervall'`, and every `Record<ExerciseType, …>` it needs.
 - `api/timers.ts`, `hooks/useTimers.ts` (pattern of `sessionTypes`).
