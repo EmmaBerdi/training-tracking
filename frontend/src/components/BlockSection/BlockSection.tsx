@@ -29,6 +29,7 @@ interface BlockSectionProps {
   lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  isRecord: (exId: string, side: Side, i: number, type: ExerciseType) => boolean;
   onOpenInfo: (exId: string) => void;
   onOpenEntry: (
     exId: string,
@@ -103,6 +104,7 @@ export function BlockSection({
   lastVal,
   getReps,
   lastReps,
+  isRecord,
   onOpenInfo,
   onOpenEntry,
   actions,
@@ -194,6 +196,7 @@ export function BlockSection({
                   lastVal={lastVal}
                   getReps={getReps}
                   lastReps={lastReps}
+                  isRecord={isRecord}
                   onOpenInfo={onOpenInfo}
                   onOpenEntry={onOpenEntry}
                   rating={progress.getRating(x.id)}

@@ -15,6 +15,7 @@ interface ExerciseTrackProps {
   lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  isRecord: (exId: string, side: Side, i: number, type: ExerciseType) => boolean;
   onOpenEntry: (
     exId: string,
     side: Side,
@@ -58,6 +59,7 @@ export function ExerciseTrack({
   lastVal,
   getReps,
   lastReps,
+  isRecord,
   onOpenEntry,
 }: ExerciseTrackProps) {
   const chip = (kind: SetKind, i: number) => {
@@ -67,16 +69,22 @@ export function ExerciseTrack({
     // An empty chip shows the previous workout's number as a target, greyed out.
     const shown = current || last || '·';
     const warmup = kind === SET_KIND.warmup;
+    const record = !warmup && current !== '' && isRecord(exId, side, i, type);
     return (
       <button
         key={`${kind}-${i}`}
         type="button"
         className={`${styles.chip} ${current ? styles.chipFilled : styles.chipEmpty} ${
           warmup ? styles.chipWarmup : ''
-        }`}
+        } ${record ? styles.chipRecord : ''}`}
         aria-label={warmup ? `Aufwärmsatz ${i + 1}: ${shown}` : undefined}
         onClick={() => onOpenEntry(exId, side, i, name, type, kind)}
       >
+        {record && (
+          <span className={styles.recordBadge} title="Persönlicher Rekord">
+            PR
+          </span>
+        )}
         <span className={styles.chipValue}>{shown}</span>
         <span className={styles.chipUnit}>{chipCaption(current, last, reps, type, kind, i)}</span>
       </button>

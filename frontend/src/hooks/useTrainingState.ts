@@ -5,12 +5,14 @@ import type {
   BlockRef,
   Day,
   Exercise,
+  ExerciseType,
   LibraryExercise,
   Rating,
   SetKind,
   Side,
 } from '../types';
 import { emptyPlan, uid } from '../data/plan';
+import { SET_KIND } from '../data/constants';
 import { API_FAILURE, type ApiResult } from '../api/base';
 import { loadState, saveState } from '../api/client';
 import { ImageQuotaError, uploadImage } from '../api/images';
@@ -31,6 +33,7 @@ import * as planOps from '../state/planOps';
 import * as logOps from '../state/logOps';
 import { mergeImport } from '../state/planImport';
 import { suggestNextStep } from '../state/progression';
+import { setRecord } from '../state/stats';
 import { mergeOfflineEdits } from '../state/syncMerge';
 
 /** The device's copy of plan and logs, under the account's key in the offline store. */
@@ -409,6 +412,18 @@ export function useTrainingState(
       previous.get(logOps.positionKey(exId, side, i, kind))?.reps ?? '',
     [previous],
   );
+  const isRecord = useCallback(
+    (exId: string, side: Side, i: number, type: ExerciseType) =>
+      log !== undefined &&
+      setRecord(
+        state.logs,
+        { date: log.date, dayId: log.dayId, exId, side, index: i },
+        type,
+        logOps.getVal(log, exId, side, i, SET_KIND.work),
+        logOps.getReps(log, exId, side, i, SET_KIND.work),
+      ) !== null,
+    [state.logs, log],
+  );
   const getRating = useCallback((exId: string) => logOps.getRating(log, exId), [log]);
   const suggestNext = useCallback(
     (x: Exercise) => suggestNextStep(x, state.logs, selectedDate),
@@ -431,6 +446,7 @@ export function useTrainingState(
     getReps,
     lastVal,
     lastReps,
+    isRecord,
     setVal,
     getRating,
     setRating,
