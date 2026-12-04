@@ -5,6 +5,7 @@ import type {
   BlockRef,
   Day,
   Exercise,
+  ExerciseGroup,
   LibraryEntryInput,
   LibraryExercise,
   Plan,
@@ -14,7 +15,13 @@ import type {
   UnilateralExercise,
 } from '../types';
 import { uid } from '../data/plan';
-import { MAX_STEPS, MAX_WARMUP_SETS, WITH_REPS, WITH_WARMUP } from '../data/constants';
+import {
+  MAX_GROUP_REST_SEC,
+  MAX_STEPS,
+  MAX_WARMUP_SETS,
+  WITH_REPS,
+  WITH_WARMUP,
+} from '../data/constants';
 
 const NEW_SETS = 3;
 const NEW_REPS = '8';
@@ -259,19 +266,150 @@ export function addLibraryExercise(
 }
 
 export function deleteExercise(plan: Plan, ref: BlockRef, exId: string): Plan {
-  return withBlock(plan, ref, (b) => ({ ...b, ex: b.ex.filter((x) => x.id !== exId) }));
+  return withBlock(plan, ref, (b) => tidyGroups({ ...b, ex: b.ex.filter((x) => x.id !== exId) }));
 }
 
+/**
+ * Within its group, an exercise swaps places with its neighbour. Anywhere else it moves as part of
+ * what it stands in, a whole group or itself, past the next such unit, so groups never get split.
+ */
 export function moveExercise(plan: Plan, ref: BlockRef, exId: string, dir: -1 | 1): Plan {
   return withBlock(plan, ref, (b) => {
     const idx = b.ex.findIndex((x) => x.id === exId);
-    const target = idx + dir;
-    if (idx < 0 || target < 0 || target >= b.ex.length) return b;
-    const ex = [...b.ex];
-    const [item] = ex.splice(idx, 1);
-    ex.splice(target, 0, item);
-    return { ...b, ex };
+    const x = b.ex[idx];
+    const neighbour = b.ex[idx + dir];
+    if (!x || !neighbour) return b;
+    if (x.groupId && neighbour.groupId === x.groupId) {
+      const ex = [...b.ex];
+      [ex[idx], ex[idx + dir]] = [neighbour, x];
+      return { ...b, ex };
+    }
+    const segments = blockSegments(b);
+    const at = segments.findIndex((s) => s.ex.includes(x));
+    const [segment] = segments.splice(at, 1);
+    segments.splice(at + dir, 0, segment);
+    return { ...b, ex: segments.flatMap((s) => s.ex) };
   });
+}
+
+/** A stretch of a block's exercises: a group's members, or one exercise on its own. */
+export interface BlockSegment {
+  group?: ExerciseGroup;
+  ex: Exercise[];
+}
+
+/** The block's exercises in order, each group's members gathered into one segment. */
+export function blockSegments(block: Block): BlockSegment[] {
+  const segments: BlockSegment[] = [];
+  for (const x of block.ex) {
+    const last = segments[segments.length - 1];
+    if (x.groupId && last?.group?.id === x.groupId) last.ex.push(x);
+    else segments.push({ group: block.groups?.find((g) => g.id === x.groupId), ex: [x] });
+  }
+  return segments;
+}
+
+/** The group an exercise of the plan is in, with all its members; undefined when it is alone. */
+export function exerciseGroupOf(
+  day: Day,
+  exId: string,
+): { group: ExerciseGroup; members: Exercise[] } | undefined {
+  for (const block of day.blocks) {
+    const segment = blockSegments(block).find((s) => s.ex.some((x) => x.id === exId));
+    if (segment) return segment.group && { group: segment.group, members: segment.ex };
+  }
+  return undefined;
+}
+
+/**
+ * Brings a block's groups back in line after an edit: a group split apart keeps its id on its first
+ * run of members and hands a copy to each later run, a run of one leaves its group, and a group
+ * without members goes. Kept as [] once empty, so the backend can tell a removed group apart.
+ */
+function tidyGroups(block: Block): Block {
+  const groups: ExerciseGroup[] = [];
+  const ex = blockSegments(block).flatMap(({ group, ex: run }) => {
+    if (!group || run.length < 2) {
+      return run.map((x) => (x.groupId ? { ...x, groupId: undefined } : x));
+    }
+    const id = groups.some((g) => g.id === group.id) ? uid() : group.id;
+    groups.push({ ...group, id });
+    return run.map((x) => ({ ...x, groupId: id }));
+  });
+  return { ...block, ex, groups };
+}
+
+/** The set count a group's members share; a left/right member has it on each side. */
+function setCount(x: Exercise): number {
+  return x.uni ? x.setsL : x.sets;
+}
+
+function withSetCount(x: Exercise, count: number): Exercise {
+  return x.uni ? { ...x, setsL: count, setsR: count } : { ...x, sets: count };
+}
+
+/** An interval exercise runs a timer of its own, so it is never done in turns with another. */
+export function canLinkWithNext(block: Block, exId: string): boolean {
+  const idx = block.ex.findIndex((x) => x.id === exId);
+  const [x, next] = [block.ex[idx], block.ex[idx + 1]];
+  if (!x || !next || x.type === 'interval' || next.type === 'interval') return false;
+  return !x.groupId || x.groupId !== next.groupId;
+}
+
+/**
+ * Does the exercise in turns with the one after it. The two start a group, or the one on its own
+ * joins the other's, or two groups merge into the upper one. Whoever joins takes on the group's set
+ * count, since a round has one set of every member.
+ */
+export function linkWithNext(plan: Plan, ref: BlockRef, exId: string): Plan {
+  return withBlock(plan, ref, (b) => {
+    if (!canLinkWithNext(b, exId)) return b;
+    const idx = b.ex.findIndex((x) => x.id === exId);
+    const [x, next] = [b.ex[idx], b.ex[idx + 1]];
+    const from = x.groupId || !next.groupId ? x : next;
+    const id = from.groupId ?? uid();
+    const absorbed = [x.groupId, next.groupId].filter((g) => g && g !== id);
+    const joins = (y: Exercise) =>
+      y === x || y === next || (y.groupId !== undefined && [id, ...absorbed].includes(y.groupId));
+    const groups = (b.groups ?? []).filter((g) => !absorbed.includes(g.id));
+    return tidyGroups({
+      ...b,
+      ex: b.ex.map((y) => (joins(y) ? { ...withSetCount(y, setCount(from)), groupId: id } : y)),
+      groups: groups.some((g) => g.id === id) ? groups : [...groups, { id }],
+    });
+  });
+}
+
+/** Splits the exercise's group between it and the next; the members after it keep the rest time. */
+export function unlinkFromNext(plan: Plan, ref: BlockRef, exId: string): Plan {
+  return withBlock(plan, ref, (b) => {
+    const idx = b.ex.findIndex((x) => x.id === exId);
+    const groupId = b.ex[idx]?.groupId;
+    if (!groupId || b.ex[idx + 1]?.groupId !== groupId) return b;
+    const group = b.groups?.find((g) => g.id === groupId);
+    const id = uid();
+    return tidyGroups({
+      ...b,
+      ex: b.ex.map((y, i) => (i > idx && y.groupId === groupId ? { ...y, groupId: id } : y)),
+      groups: [...(b.groups ?? []), { ...group, id }],
+    });
+  });
+}
+
+/** 0 or undefined runs no rest timer after the group's rounds. */
+export function setGroupRest(
+  plan: Plan,
+  ref: BlockRef,
+  groupId: string,
+  restSec: number | undefined,
+): Plan {
+  const clamped = Math.min(MAX_GROUP_REST_SEC, Math.max(0, Math.round(restSec ?? 0) || 0));
+  return withBlock(plan, ref, (b) => ({
+    ...b,
+    groups: (b.groups ?? []).map((g) =>
+      g.id === groupId ? { ...g, restSec: clamped || undefined } : g,
+    ),
+  }));
 }
 
 export type ExerciseTextField = 'name' | 'reps' | 'note' | 'desc';
@@ -280,8 +418,22 @@ export type ExerciseSetsField = 'sets' | 'setsL' | 'setsR';
 
 function convertUni(x: Exercise, uni: boolean): Exercise {
   if (x.uni === uni) return x;
-  const { id, name, type, reps, note, desc, imageIds, steps, step, timerId, warmupSets } = x;
-  const base = { id, name, type, reps, note, desc, imageIds, steps, step, timerId, warmupSets };
+  const { id, name, type, reps, note, desc, imageIds, steps, step, timerId, warmupSets, groupId } =
+    x;
+  const base = {
+    id,
+    name,
+    type,
+    reps,
+    note,
+    desc,
+    imageIds,
+    steps,
+    step,
+    timerId,
+    warmupSets,
+    groupId,
+  };
   if (uni) {
     const fallback = (x as BilateralExercise).sets || 3;
     return { ...base, uni: true, setsL: fallback, setsR: fallback };
@@ -308,8 +460,8 @@ export function setExerciseUni(plan: Plan, ref: BlockRef, exId: string, uni: boo
 }
 
 /**
- * An interval exercise runs one timer for both sides, so it becomes bilateral; any other type has
- * no timer, so the link is dropped on the way out.
+ * An interval exercise runs one timer for both sides, so it becomes bilateral, and leaves its
+ * group; any other type has no timer, so the link is dropped on the way out.
  */
 export function setExerciseType(
   plan: Plan,
@@ -317,10 +469,11 @@ export function setExerciseType(
   exId: string,
   type: Exercise['type'],
 ): Plan {
-  return withExercise(plan, ref, exId, (x) => {
-    if (type === 'interval') return { ...convertUni(x, false), type };
+  const typed = withExercise(plan, ref, exId, (x) => {
+    if (type === 'interval') return { ...convertUni(x, false), type, groupId: undefined };
     return { ...x, type, timerId: undefined };
   });
+  return type === 'interval' ? withBlock(typed, ref, tidyGroups) : typed;
 }
 
 /** Undefined unlinks the timer. */
@@ -399,7 +552,17 @@ export function setExerciseSets(
   value: number,
 ): Plan {
   const clamped = Math.min(99, Math.max(0, value || 0));
-  return withExercise(plan, ref, exId, (x) => ({ ...x, [field]: clamped }) as Exercise);
+  return withBlock(plan, ref, (b) => {
+    const groupId = b.ex.find((x) => x.id === exId)?.groupId;
+    return {
+      ...b,
+      ex: b.ex.map((x) => {
+        // A round has one set of every member, so the whole group, both sides each, changes along.
+        if (groupId && x.groupId === groupId) return withSetCount(x, clamped);
+        return x.id === exId ? ({ ...x, [field]: clamped } as Exercise) : x;
+      }),
+    };
+  });
 }
 
 /** Kept as 0 rather than dropped: the backend reads a missing count as a client predating it. */

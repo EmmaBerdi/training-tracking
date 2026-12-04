@@ -44,7 +44,9 @@ public record ExerciseDto(
          * Planned warm-up sets before the working sets; null when there are none. Also null from a
          * client that predates warm-up sets, whose save keeps the stored count, as with {@link #steps}.
          */
-        @Min(0) @Max(MAX_WARMUP_SETS) Integer warmupSets
+        @Min(0) @Max(MAX_WARMUP_SETS) Integer warmupSets,
+        /** The id of the {@link BlockDto#groups} entry this exercise is done in turns with; null when alone. */
+        @Size(max = 32) String groupId
 ) {
 
     public static final int MAX_IMAGES = 10;

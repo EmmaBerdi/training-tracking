@@ -1,6 +1,14 @@
-import type { ProgressionStep, Rating, SessionValues, SetKind, Side, WorkoutLog } from '../types';
+import type {
+  Exercise,
+  ProgressionStep,
+  Rating,
+  SessionValues,
+  SetKind,
+  Side,
+  WorkoutLog,
+} from '../types';
 import { SET_KIND } from '../data/constants';
-import { planRepsHint } from './planOps';
+import { exerciseTracks, planRepsHint } from './planOps';
 
 /** Where each kind of set is kept in a log: its values, and the reps done with them. */
 const FIELDS = {
@@ -33,6 +41,29 @@ export function hasValues(log: WorkoutLog | undefined): boolean {
  */
 export function startsWorkout(log: WorkoutLog | undefined, value: string): boolean {
   return value !== '' && !hasValues(log);
+}
+
+/**
+ * Whether entering `value` into working set `i` finishes that round of a group with another round
+ * still to come: the moment its rest starts. A round is done once every member has set `i` on each
+ * side it trains, in whatever order they were entered. Changing a set already entered never
+ * restarts the rest.
+ */
+export function finishesRound(
+  log: WorkoutLog | undefined,
+  members: Exercise[],
+  exId: string,
+  side: Side,
+  i: number,
+  value: string,
+): boolean {
+  if (value === '' || getVal(log, exId, side, i) !== '') return false;
+  const tracks = members.flatMap((x) => exerciseTracks(x).map((t) => ({ ...t, exId: x.id })));
+  if (!tracks.some((t) => t.count > i + 1)) return false;
+  return tracks.every(
+    (t) =>
+      t.count <= i || (t.exId === exId && t.side === side) || getVal(log, t.exId, t.side, i) !== '',
+  );
 }
 
 export function getVal(

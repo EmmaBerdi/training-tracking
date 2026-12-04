@@ -3,6 +3,7 @@ package com.training.tracking.service;
 import com.training.tracking.domain.Block;
 import com.training.tracking.domain.Day;
 import com.training.tracking.domain.Exercise;
+import com.training.tracking.domain.ExerciseGroup;
 import com.training.tracking.domain.ExerciseStep;
 import com.training.tracking.domain.Session;
 import com.training.tracking.domain.SessionRating;
@@ -16,6 +17,7 @@ import com.training.tracking.domain.WarmupItem;
 import com.training.tracking.dto.BlockDto;
 import com.training.tracking.dto.DayDto;
 import com.training.tracking.dto.ExerciseDto;
+import com.training.tracking.dto.ExerciseGroupDto;
 import com.training.tracking.dto.ExerciseStepDto;
 import com.training.tracking.dto.PlanDto;
 import com.training.tracking.dto.RatingDto;
@@ -139,7 +141,7 @@ public class StateService {
         for (Block b : blocks) {
             blocksByDay.computeIfAbsent(b.getDay().getId(), k -> new ArrayList<>())
                     .add(new BlockDto(b.getKind(), b.getName(),
-                            exercisesByBlock.getOrDefault(b.getId(), List.of())));
+                            exercisesByBlock.getOrDefault(b.getId(), List.of()), groupDtos(b)));
         }
 
         List<DayDto> dayDtos = days.stream()
@@ -234,6 +236,15 @@ public class StateService {
         return vals;
     }
 
+    private static List<ExerciseGroupDto> groupDtos(Block b) {
+        if (b.getGroups().isEmpty()) {
+            return null;
+        }
+        return b.getGroups().stream()
+                .map(g -> new ExerciseGroupDto(g.getGroupKey(), g.getRestSec() == null ? null : (int) g.getRestSec()))
+                .toList();
+    }
+
     private static ExerciseDto toDto(Exercise e) {
         List<String> images = e.getImageIds().stream().map(UUID::toString).toList();
         List<ExerciseStepDto> steps = e.getSteps().stream()
@@ -244,7 +255,7 @@ public class StateService {
                 e.getSets(), e.getSetsL(), e.getSetsR(), e.getReps(), e.getNote(), e.getDescription(),
                 images.isEmpty() ? null : images, images.isEmpty() ? null : images.get(0),
                 steps.isEmpty() ? null : steps, steps.isEmpty() ? null : e.getCurrentStep(), e.getTimerId(),
-                e.getWarmupSets() == 0 ? null : (int) e.getWarmupSets());
+                e.getWarmupSets() == 0 ? null : (int) e.getWarmupSets(), e.getGroupKey());
     }
 
     @Transactional
@@ -279,6 +290,10 @@ public class StateService {
                 ? storedWarmupSets(userId) : Map.of();
         Map<String, LoggedSets> carriedWarmups = logDtos.stream().anyMatch(l -> l.warmupVals() == null)
                 ? storedWarmups(userId) : Map.of();
+        // And for supersets and circuits, which such a client sends no block's groups for.
+        Map<String, ExerciseGroup> carriedGroups = dayDtos.stream()
+                .flatMap(d -> nullToEmpty(d.blocks()).stream()).anyMatch(b -> b.groups() == null)
+                ? storedGroups(userId) : Map.of();
 
         wipe(userId);
 
@@ -291,7 +306,7 @@ public class StateService {
         dayRepository.saveAllAndFlush(days);
 
         Map<String, Exercise> exerciseByClientId =
-                saveBlocksAndExercises(userId, dayDtos, days, carriedSteps, carriedWarmupSets);
+                saveBlocksAndExercises(userId, dayDtos, days, carriedSteps, carriedWarmupSets, carriedGroups);
         saveLogs(userId, logDtos, exerciseByClientId, carriedReps, carriedRatings, carriedWarmups);
 
         // After the exercises are back in place, so the surviving references are visible to the sweep.
@@ -329,6 +344,7 @@ public class StateService {
         exerciseRepository.deleteImageLinksByUserId(userId);
         exerciseRepository.deleteStepsByUserId(userId);
         exerciseRepository.deleteAllInBatch(exerciseRepository.findAllByBlock_UserIdOrderByPosition(userId));
+        blockRepository.deleteGroupsByUserId(userId);
         blockRepository.deleteAllInBatch(blockRepository.findAllByUserIdOrderByPosition(userId));
         dayRepository.deleteAllInBatch(dayRepository.findAllByUserIdOrderByPosition(userId));
         warmupItemRepository.deleteAllInBatch(warmupItemRepository.findAllByUserIdOrderByPosition(userId));
@@ -364,12 +380,14 @@ public class StateService {
 
     private Map<String, Exercise> saveBlocksAndExercises(Long userId, List<DayDto> dayDtos, List<Day> days,
                                                          Map<String, StoredSteps> carriedSteps,
-                                                         Map<String, Short> carriedWarmupSets) {
+                                                         Map<String, Short> carriedWarmupSets,
+                                                         Map<String, ExerciseGroup> carriedGroups) {
         Map<String, Day> dayByKey = new LinkedHashMap<>();
         days.forEach(d -> dayByKey.put(d.getDayKey(), d));
 
         List<Block> blocks = new ArrayList<>();
         List<List<ExerciseDto>> exercisesPerBlock = new ArrayList<>();
+        List<BlockGroups> groupsPerBlock = new ArrayList<>();
         for (DayDto d : dayDtos) {
             List<BlockDto> dayBlocks = nullToEmpty(d.blocks());
             for (int i = 0; i < dayBlocks.size(); i++) {
@@ -380,8 +398,12 @@ public class StateService {
                 block.setKind(bDto.kind());
                 block.setName(bDto.name());
                 block.setPosition(i);
+                BlockGroups groups = bDto.groups() != null
+                        ? submittedGroups(bDto) : carriedGroups(nullToEmpty(bDto.ex()), carriedGroups);
+                block.setGroups(new ArrayList<>(groups.groups()));
                 blocks.add(block);
                 exercisesPerBlock.add(nullToEmpty(bDto.ex()));
+                groupsPerBlock.add(groups);
             }
         }
         blockRepository.saveAllAndFlush(blocks);
@@ -390,7 +412,9 @@ public class StateService {
         for (int bi = 0; bi < blocks.size(); bi++) {
             List<ExerciseDto> exDtos = exercisesPerBlock.get(bi);
             for (int i = 0; i < exDtos.size(); i++) {
-                exercises.add(toExercise(exDtos.get(i), blocks.get(bi), i, carriedSteps, carriedWarmupSets));
+                Exercise exercise = toExercise(exDtos.get(i), blocks.get(bi), i, carriedSteps, carriedWarmupSets);
+                exercise.setGroupKey(groupsPerBlock.get(bi).membership().get(exDtos.get(i).id()));
+                exercises.add(exercise);
             }
         }
         exerciseRepository.saveAllAndFlush(exercises);
@@ -398,6 +422,91 @@ public class StateService {
         Map<String, Exercise> byClientId = new LinkedHashMap<>();
         exercises.forEach(ex -> byClientId.put(ex.getClientId(), ex));
         return byClientId;
+    }
+
+    /** A block's groups, and the group key of each exercise client id that is in one. */
+    private record BlockGroups(List<ExerciseGroup> groups, Map<String, String> membership) { }
+
+    /** The groups an up-to-date client sent; any that the editor could not have produced is refused. */
+    private static BlockGroups submittedGroups(BlockDto block) {
+        List<ExerciseDto> exDtos = nullToEmpty(block.ex());
+        Map<String, ExerciseGroup> byKey = new LinkedHashMap<>();
+        for (ExerciseGroupDto g : block.groups()) {
+            Short restSec = g.restSec() == null ? null : g.restSec().shortValue();
+            if (byKey.put(g.id(), new ExerciseGroup(g.id(), restSec)) != null) {
+                throw badRequest("duplicate group id " + g.id());
+            }
+        }
+        Map<String, String> membership = new HashMap<>();
+        for (ExerciseDto ex : exDtos) {
+            if (ex.groupId() == null) {
+                continue;
+            }
+            if (!byKey.containsKey(ex.groupId())) {
+                throw badRequest("exercise " + ex.id() + " is in unknown group " + ex.groupId());
+            }
+            membership.put(ex.id(), ex.groupId());
+        }
+        for (String key : byKey.keySet()) {
+            String problem = groupProblem(exDtos, membership, key);
+            if (problem != null) {
+                throw badRequest(problem);
+            }
+        }
+        return new BlockGroups(List.copyOf(byKey.values()), membership);
+    }
+
+    /**
+     * The stored groups for a block a client that predates them sent. Its edits may have split a
+     * group up or changed a member's sets; such a group is dropped rather than the save refused.
+     */
+    private static BlockGroups carriedGroups(List<ExerciseDto> exDtos, Map<String, ExerciseGroup> stored) {
+        Map<String, ExerciseGroup> byKey = new LinkedHashMap<>();
+        Map<String, String> membership = new HashMap<>();
+        for (ExerciseDto ex : exDtos) {
+            ExerciseGroup group = stored.get(ex.id());
+            if (group != null) {
+                byKey.putIfAbsent(group.getGroupKey(), group);
+                membership.put(ex.id(), group.getGroupKey());
+            }
+        }
+        byKey.keySet().removeIf(key -> groupProblem(exDtos, membership, key) != null);
+        membership.values().retainAll(byKey.keySet());
+        return new BlockGroups(List.copyOf(byKey.values()), membership);
+    }
+
+    /**
+     * Why a group can't be done in turns, or null: it needs two or more members next to each other,
+     * none of them an interval exercise (which runs a timer of its own), with one set count each side.
+     */
+    private static String groupProblem(List<ExerciseDto> exDtos, Map<String, String> membership, String key) {
+        List<Integer> positions = new ArrayList<>();
+        for (int i = 0; i < exDtos.size(); i++) {
+            if (key.equals(membership.get(exDtos.get(i).id()))) {
+                positions.add(i);
+            }
+        }
+        if (positions.size() < 2) {
+            return "group " + key + " needs at least two exercises";
+        }
+        if (positions.get(positions.size() - 1) - positions.get(0) + 1 != positions.size()) {
+            return "the exercises of group " + key + " must follow each other";
+        }
+        Set<Integer> setCounts = new HashSet<>();
+        for (int i : positions) {
+            ExerciseDto ex = exDtos.get(i);
+            if (Exercise.TYPE_INTERVAL.equals(ex.type())) {
+                return "interval exercise " + ex.id() + " can't be in a group";
+            }
+            if (ex.uni() && !Objects.equals(ex.setsL(), ex.setsR())) {
+                return "exercise " + ex.id() + " of group " + key + " needs the same sets on both sides";
+            }
+            setCounts.add(ex.uni() ? ex.setsL() : ex.sets());
+        }
+        if (setCounts.size() != 1) {
+            return "the exercises of group " + key + " need the same number of sets";
+        }
+        return null;
     }
 
     private void saveLogs(Long userId, List<SessionDto> logDtos, Map<String, Exercise> exerciseByClientId,
@@ -550,6 +659,21 @@ public class StateService {
             if (ex.getWarmupSets() > 0) {
                 byClientId.put(ex.getClientId(), ex.getWarmupSets());
             }
+        }
+        return byClientId;
+    }
+
+    /** The stored group of each exercise client id that is in one. */
+    private Map<String, ExerciseGroup> storedGroups(Long userId) {
+        Map<String, ExerciseGroup> byClientId = new HashMap<>();
+        for (Exercise ex : exerciseRepository.findAllByBlock_UserIdOrderByPosition(userId)) {
+            if (ex.getGroupKey() == null) {
+                continue;
+            }
+            ex.getBlock().getGroups().stream()
+                    .filter(g -> g.getGroupKey().equals(ex.getGroupKey()))
+                    .findFirst()
+                    .ifPresent(g -> byClientId.put(ex.getClientId(), new ExerciseGroup(g.getGroupKey(), g.getRestSec())));
         }
         return byClientId;
     }

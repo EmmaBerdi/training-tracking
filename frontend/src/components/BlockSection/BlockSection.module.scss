@@ -15,6 +15,60 @@
   }
 }
 
+/* A superset or circuit: its members bracketed by the block's accent, a whole row on a laptop. */
+.group {
+  grid-column: 1 / -1;
+  border-left: 2px solid var(--k);
+  padding-left: 10px;
+  margin-bottom: 8px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.groupLabel {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--k);
+  font-weight: 650;
+}
+
+.groupSpec {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.restField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--mute);
+
+  input {
+    width: 72px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+}
+
+/* Links or splits two neighbours: centred in the gap between their editors. */
+.linkButton {
+  composes: smallButton from '../../styles/shared.module.scss';
+  display: block;
+  margin: 0 auto 10px;
+}
+
 .blockHead {
   display: flex;
   align-items: center;

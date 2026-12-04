@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { BilateralExercise, Day, LibraryExercise, Plan, UnilateralExercise } from '../types';
+import type {
+  BilateralExercise,
+  Block,
+  Day,
+  Exercise,
+  LibraryExercise,
+  Plan,
+  UnilateralExercise,
+} from '../types';
 import * as planOps from './planOps';
 
 function exercise(id: string, over: Partial<BilateralExercise> = {}): BilateralExercise {
@@ -476,6 +484,128 @@ describe('progression steps', () => {
     );
     p = planOps.setExerciseUni(p, FIRST_BLOCK, 'a', true);
     expect(planOps.findExercise(p, 'a')).toMatchObject({ steps, step: 1 });
+  });
+});
+
+describe('supersets and circuits', () => {
+  const block = (...ex: Exercise[]): Block => ({ kind: 'kraft', name: 'B', ex });
+  const start = (...ex: Exercise[]) => plan(day('mo', { blocks: [block(...ex)] }));
+  const first = (p: Plan) => p.days[0].blocks[0];
+  const groupIds = (p: Plan) => first(p).ex.map((x) => x.groupId);
+
+  it('link two exercises into a group, the joining one taking on its sets', () => {
+    let p = start(exercise('a', { sets: 4 }), exercise('b', { sets: 2 }), exercise('c'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+
+    const [a, b] = first(p).ex;
+    expect(a.groupId).toBeDefined();
+    expect(b).toMatchObject({ groupId: a.groupId, sets: 4 });
+    expect(first(p).groups).toEqual([{ id: a.groupId }]);
+    expect(first(p).ex[2].groupId).toBeUndefined();
+  });
+
+  it('grow into a circuit, and merge two groups into the upper one with its rest', () => {
+    let p = start(exercise('a'), exercise('b'), exercise('c'), exercise('d'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'c');
+    const upper = first(p).ex[0].groupId!;
+    p = planOps.setGroupRest(p, FIRST_BLOCK, upper, 90);
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'b');
+
+    expect(groupIds(p)).toEqual([upper, upper, upper, upper]);
+    expect(first(p).groups).toEqual([{ id: upper, restSec: 90 }]);
+  });
+
+  it('keep a left/right member on the same sets each side, and change the whole group together', () => {
+    const row: Exercise = {
+      id: 'b',
+      name: 'b',
+      type: 'kg',
+      uni: true,
+      setsL: 2,
+      setsR: 3,
+      reps: '8',
+    };
+    let p = start(exercise('a'), row);
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+    expect(first(p).ex[1]).toMatchObject({ setsL: 3, setsR: 3 });
+
+    p = planOps.setExerciseSets(p, FIRST_BLOCK, 'b', 'setsL', 5);
+    expect(first(p).ex[0]).toMatchObject({ sets: 5 });
+    expect(first(p).ex[1]).toMatchObject({ setsL: 5, setsR: 5 });
+  });
+
+  it('never take in an interval exercise, and let go of one switched to interval', () => {
+    let p = start(exercise('a'), exercise('b', { type: 'interval' }));
+    expect(planOps.canLinkWithNext(first(p), 'a')).toBe(false);
+    expect(planOps.linkWithNext(p, FIRST_BLOCK, 'a')).toEqual(p);
+
+    p = start(exercise('a'), exercise('b'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+    p = planOps.setExerciseType(p, FIRST_BLOCK, 'b', 'interval');
+    expect(groupIds(p)).toEqual([undefined, undefined]);
+    expect(first(p).groups).toEqual([]);
+  });
+
+  it('split between two members, a run of one leaving the group', () => {
+    let p = start(exercise('a'), exercise('b'), exercise('c'), exercise('d'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'b');
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'c');
+    const id = first(p).ex[0].groupId!;
+    p = planOps.setGroupRest(p, FIRST_BLOCK, id, 60);
+
+    p = planOps.unlinkFromNext(p, FIRST_BLOCK, 'b');
+    const [a, b, c, d] = groupIds(p);
+    expect([a, b]).toEqual([id, id]);
+    expect(c).toBeDefined();
+    expect(c).not.toBe(id);
+    expect(d).toBe(c);
+    expect(first(p).groups).toEqual([
+      { id, restSec: 60 },
+      { id: c, restSec: 60 },
+    ]);
+
+    p = planOps.unlinkFromNext(p, FIRST_BLOCK, 'a');
+    expect(groupIds(p)).toEqual([undefined, undefined, c, c]);
+  });
+
+  it('dissolve once a deletion leaves one member', () => {
+    let p = start(exercise('a'), exercise('b'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+    p = planOps.deleteExercise(p, FIRST_BLOCK, 'b');
+    expect(first(p)).toMatchObject({ ex: [{ id: 'a', groupId: undefined }], groups: [] });
+  });
+
+  it('move a member within its group, the whole group at its edge, and others past it whole', () => {
+    let p = start(exercise('a'), exercise('b'), exercise('c'), exercise('d'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'b');
+    const ids = (q: Plan) => first(q).ex.map((x) => x.id);
+
+    expect(ids(planOps.moveExercise(p, FIRST_BLOCK, 'b', 1))).toEqual(['a', 'c', 'b', 'd']);
+    expect(ids(planOps.moveExercise(p, FIRST_BLOCK, 'b', -1))).toEqual(['b', 'c', 'a', 'd']);
+    expect(ids(planOps.moveExercise(p, FIRST_BLOCK, 'a', 1))).toEqual(['b', 'c', 'a', 'd']);
+    expect(ids(planOps.moveExercise(p, FIRST_BLOCK, 'd', -1))).toEqual(['a', 'd', 'b', 'c']);
+  });
+
+  it('show a block as its groups and the exercises on their own', () => {
+    let p = start(exercise('a'), exercise('b'), exercise('c'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'b');
+    const segments = planOps.blockSegments(first(p));
+    expect(segments.map((s) => [s.group?.id, s.ex.map((x) => x.id)])).toEqual([
+      [undefined, ['a']],
+      [first(p).ex[1].groupId, ['b', 'c']],
+    ]);
+    expect(planOps.exerciseGroupOf(p.days[0], 'c')?.members.map((x) => x.id)).toEqual(['b', 'c']);
+    expect(planOps.exerciseGroupOf(p.days[0], 'a')).toBeUndefined();
+  });
+
+  it('take a rest of up to ten minutes, none for 0', () => {
+    let p = start(exercise('a'), exercise('b'));
+    p = planOps.linkWithNext(p, FIRST_BLOCK, 'a');
+    const id = first(p).ex[0].groupId!;
+    expect(first(planOps.setGroupRest(p, FIRST_BLOCK, id, 9999)).groups?.[0].restSec).toBe(600);
+    expect(first(planOps.setGroupRest(p, FIRST_BLOCK, id, 0)).groups?.[0].restSec).toBeUndefined();
   });
 });
 

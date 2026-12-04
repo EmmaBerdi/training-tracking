@@ -22,6 +22,9 @@ import java.util.UUID;
 @Table(name = "exercise")
 public class Exercise {
 
+    /** The one value of the CHECK on {@code exercise.type} that runs a timer instead of logging sets. */
+    public static final String TYPE_INTERVAL = "interval";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -94,6 +97,10 @@ public class Exercise {
     @Column(name = "timer_id")
     private Long timerId;
 
+    /** The {@link ExerciseGroup} of its block this exercise is done in turns with; null when alone. */
+    @Column(name = "group_key", length = 32)
+    private String groupKey;
+
     @Column(nullable = false)
     private int position;
 
@@ -147,6 +154,9 @@ public class Exercise {
 
     public Long getTimerId() { return timerId; }
     public void setTimerId(Long timerId) { this.timerId = timerId; }
+
+    public String getGroupKey() { return groupKey; }
+    public void setGroupKey(String groupKey) { this.groupKey = groupKey; }
 
     public int getPosition() { return position; }
     public void setPosition(int position) { this.position = position; }

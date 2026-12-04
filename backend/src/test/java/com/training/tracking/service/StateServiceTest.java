@@ -6,6 +6,7 @@ import com.training.tracking.domain.User;
 import com.training.tracking.dto.BlockDto;
 import com.training.tracking.dto.DayDto;
 import com.training.tracking.dto.ExerciseDto;
+import com.training.tracking.dto.ExerciseGroupDto;
 import com.training.tracking.dto.ExerciseStepDto;
 import com.training.tracking.dto.PlanDto;
 import com.training.tracking.dto.RatingDto;
@@ -74,12 +75,16 @@ class StateServiceTest {
 
     private static ExerciseDto exercise(String id, String name, String... imageIds) {
         return new ExerciseDto(id, name, "kg", false, 3, null, null, "8", "Notiz", "Anleitung",
-                imageIds.length == 0 ? null : List.of(imageIds), null, null, null, null, null);
+                imageIds.length == 0 ? null : List.of(imageIds), null, null, null, null, null, null);
     }
 
     private DayDto day(String id, ExerciseDto... exercises) {
+        return groupedDay(id, null, exercises);
+    }
+
+    private DayDto groupedDay(String id, List<ExerciseGroupDto> groups, ExerciseDto... exercises) {
         return new DayDto(id, id.toUpperCase(), typeId, "Plan " + id,
-                List.of(new BlockDto("kraft", "Hauptblock", List.of(exercises))));
+                List.of(new BlockDto("kraft", "Hauptblock", List.of(exercises), groups)));
     }
 
     private static StateDto state(List<DayDto> days, List<SessionDto> logs) {
@@ -263,7 +268,7 @@ class StateServiceTest {
 
         stateService.saveState(userId, state(List.of(day("mo", exercise("mine", "Kniebeuge"))), List.of()));
         DayDto theirs = new DayDto("di", "DI", customType(other.getId(), "Kraft"), "Plan di",
-                List.of(new BlockDto("kraft", "Hauptblock", List.of(exercise("theirs", "Rudern")))));
+                List.of(new BlockDto("kraft", "Hauptblock", List.of(exercise("theirs", "Rudern")), null)));
         stateService.saveState(other.getId(), state(List.of(theirs), List.of()));
 
         assertThat(stateService.getState(userId).plan().days()).extracting(DayDto::id).containsExactly("mo");
@@ -329,7 +334,7 @@ class StateServiceTest {
 
     private static ExerciseDto squat(Integer warmupSets) {
         return new ExerciseDto("ex1", "Kniebeuge", "kg", false, 3, null, null, "5",
-                null, null, null, null, null, null, null, warmupSets);
+                null, null, null, null, null, null, null, warmupSets, null);
     }
 
     @Test
@@ -396,9 +401,93 @@ class StateServiceTest {
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
+    private static ExerciseDto member(String id, String type, int sets, String groupId) {
+        return new ExerciseDto(id, id, type, false, sets, null, null, "8",
+                null, null, null, null, null, null, null, null, groupId);
+    }
+
+    private static final List<ExerciseGroupDto> SUPERSET = List.of(new ExerciseGroupDto("g1", 90));
+
+    @Test
+    void roundTripsASupersetWithItsRest() {
+        stateService.saveState(userId, state(List.of(groupedDay("mo", SUPERSET,
+                member("a", "kg", 3, "g1"), member("b", "kg", 3, "g1"), member("c", "kg", 2, null))), List.of()));
+
+        BlockDto block = stateService.getState(userId).plan().days().get(0).blocks().get(0);
+        assertThat(block.groups()).containsExactly(new ExerciseGroupDto("g1", 90));
+        assertThat(block.ex()).extracting(ExerciseDto::groupId).containsExactly("g1", "g1", null);
+    }
+
+    @Test
+    void clearsGroupsAnUpToDateClientRemoved() {
+        stateService.saveState(userId, state(List.of(groupedDay("mo", SUPERSET,
+                member("a", "kg", 3, "g1"), member("b", "kg", 3, "g1"))), List.of()));
+
+        stateService.saveState(userId, state(List.of(groupedDay("mo", List.of(),
+                member("a", "kg", 3, null), member("b", "kg", 3, null))), List.of()));
+
+        BlockDto block = stateService.getState(userId).plan().days().get(0).blocks().get(0);
+        assertThat(block.groups()).isNull();
+        assertThat(block.ex()).extracting(ExerciseDto::groupId).containsOnlyNulls();
+    }
+
+    /** As with warm-up sets: an installed app running older code must not erase groups it cannot see. */
+    @Test
+    void keepsGroupsWhenAnOlderClientSavesWithoutThem() {
+        stateService.saveState(userId, state(List.of(groupedDay("mo", SUPERSET,
+                member("a", "kg", 3, "g1"), member("b", "kg", 3, "g1"))), List.of()));
+
+        stateService.saveState(userId, state(List.of(day("mo",
+                member("a", "kg", 3, null), member("b", "kg", 3, null))), List.of()));
+
+        BlockDto block = stateService.getState(userId).plan().days().get(0).blocks().get(0);
+        assertThat(block.groups()).containsExactly(new ExerciseGroupDto("g1", 90));
+        assertThat(block.ex()).extracting(ExerciseDto::groupId).containsExactly("g1", "g1");
+    }
+
+    /** The older client can't keep a group intact while editing; one it broke is let go, not refused. */
+    @Test
+    void dropsACarriedGroupAnOlderClientBrokeUp() {
+        stateService.saveState(userId, state(List.of(groupedDay("mo", SUPERSET,
+                member("a", "kg", 3, "g1"), member("b", "kg", 3, "g1"))), List.of()));
+
+        stateService.saveState(userId, state(List.of(day("mo",
+                member("a", "kg", 4, null), member("b", "kg", 3, null))), List.of()));
+
+        BlockDto block = stateService.getState(userId).plan().days().get(0).blocks().get(0);
+        assertThat(block.groups()).isNull();
+        assertThat(block.ex()).extracting(ExerciseDto::groupId).containsOnlyNulls();
+    }
+
+    @Test
+    void refusesGroupsTheEditorCouldNotHaveMade() {
+        List<StateDto> bad = List.of(
+                // unknown group
+                state(List.of(groupedDay("mo", List.of(), member("a", "kg", 3, "g1"), member("b", "kg", 3, "g1"))),
+                        List.of()),
+                // a single member
+                state(List.of(groupedDay("mo", SUPERSET, member("a", "kg", 3, "g1"), member("b", "kg", 3, null))),
+                        List.of()),
+                // members apart
+                state(List.of(groupedDay("mo", SUPERSET, member("a", "kg", 3, "g1"), member("b", "kg", 3, null),
+                        member("c", "kg", 3, "g1"))), List.of()),
+                // unequal sets
+                state(List.of(groupedDay("mo", SUPERSET, member("a", "kg", 3, "g1"), member("b", "kg", 4, "g1"))),
+                        List.of()),
+                // an interval exercise
+                state(List.of(groupedDay("mo", SUPERSET, member("a", "kg", 3, "g1"),
+                        member("b", "interval", 3, "g1"))), List.of()));
+
+        for (StateDto state : bad) {
+            assertThatThrownBy(() -> stateService.saveState(userId, state))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+    }
+
     private static ExerciseDto intervals(List<ExerciseStepDto> steps, Integer step) {
         return new ExerciseDto("ex1", "Rudern", "kcal", false, 3, null, null, "1",
-                "90 s Pause", null, null, null, steps, step, null, null);
+                "90 s Pause", null, null, null, steps, step, null, null, null);
     }
 
     private static final List<ExerciseStepDto> STEPS = List.of(
@@ -504,7 +593,7 @@ class StateServiceTest {
     void acceptsTheSinglePictureOfAnOlderClient() {
         String image = storeImage(userId, Instant.now()).getId().toString();
         ExerciseDto legacy = new ExerciseDto("ex1", "Sprungkasten", "kg", false, 3, null, null, "8",
-                null, null, null, image, null, null, null, null);
+                null, null, null, image, null, null, null, null, null);
 
         stateService.saveState(userId, state(List.of(day("mo", legacy)), List.of()));
 

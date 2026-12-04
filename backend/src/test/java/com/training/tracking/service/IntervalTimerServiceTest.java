@@ -67,9 +67,9 @@ class IntervalTimerServiceTest {
 
     private StateDto planWith(Long timerId) {
         ExerciseDto burpees = new ExerciseDto("ex1", "Burpees", "interval", false, 8, null, null, "",
-                null, null, null, null, null, null, timerId, null);
+                null, null, null, null, null, null, timerId, null, null);
         DayDto day = new DayDto("mo", "MO", typeId, "HIIT",
-                List.of(new BlockDto("ausdauer", "Intervalle", List.of(burpees))));
+                List.of(new BlockDto("ausdauer", "Intervalle", List.of(burpees), null)));
         return new StateDto(new PlanDto(List.of(), List.of(day)), List.of(), null);
     }
 

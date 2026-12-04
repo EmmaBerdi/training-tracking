@@ -237,6 +237,19 @@ export function useTrainingState(
       updatePlan((p) => planOps.moveExercise(p, ref, exId, dir)),
     [updatePlan],
   );
+  const linkWithNext = useCallback(
+    (ref: BlockRef, exId: string) => updatePlan((p) => planOps.linkWithNext(p, ref, exId)),
+    [updatePlan],
+  );
+  const unlinkFromNext = useCallback(
+    (ref: BlockRef, exId: string) => updatePlan((p) => planOps.unlinkFromNext(p, ref, exId)),
+    [updatePlan],
+  );
+  const setGroupRest = useCallback(
+    (ref: BlockRef, groupId: string, restSec: number | undefined) =>
+      updatePlan((p) => planOps.setGroupRest(p, ref, groupId, restSec)),
+    [updatePlan],
+  );
   const setExerciseUni = useCallback(
     (ref: BlockRef, exId: string, uni: boolean) =>
       updatePlan((p) => planOps.setExerciseUni(p, ref, exId, uni)),
@@ -436,6 +449,9 @@ export function useTrainingState(
     addLibraryExercise,
     deleteExercise,
     moveExercise,
+    linkWithNext,
+    unlinkFromNext,
+    setGroupRest,
     setExerciseUni,
     setExerciseType,
     setExerciseTimer,
