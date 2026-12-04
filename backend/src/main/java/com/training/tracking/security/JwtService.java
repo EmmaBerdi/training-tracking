@@ -55,7 +55,7 @@ public class JwtService {
         return accessTokenTtl.getSeconds();
     }
 
-    /** Returns the authenticated user id, or empty if the token is missing, malformed, or expired. */
+    /** Returns the authenticated user, or empty if the token is missing, malformed, or expired. */
     public Optional<UserPrincipal> parseAccessToken(String token) {
         try {
             var jws = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token);

@@ -24,8 +24,8 @@ export interface Invitation {
 }
 
 /**
- * `conflict` is the backend's 409: the address already has an account, or the account's status no
- * longer allows the action because it changed since the list was loaded.
+ * `conflict` is the backend's 409: the address already has an account, the action targets the
+ * admin's own account, or the account's status changed since the list was loaded.
  */
 export type AdminResult<T> = T | 'conflict' | 'failed';
 

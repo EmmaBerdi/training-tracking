@@ -61,7 +61,7 @@ public class AdminBootstrap implements ApplicationRunner {
 
     /**
      * @return a new invitation to mail once committed, or null when none is needed: the account is
-     *         active, or the link mailed on an earlier start is still open
+     *         no longer invited, or the link mailed on an earlier start is still open
      */
     private InvitationService.Issued grantAdmin(String email) {
         User user = userRepository.findByNormalizedEmail(email).orElseGet(() -> createInvited(email));

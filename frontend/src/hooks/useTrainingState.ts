@@ -43,8 +43,8 @@ const STATE_CACHE = 'state';
 const RETRY_MS = 30_000;
 
 /**
- * A 5xx is a server that is down or restarting; any other refusal — a 400, a 404 for a deleted
- * category — comes back the same way however often the save is sent.
+ * A 5xx, a 429 or a lost login can pass; a 400, or a 404 for a deleted category, comes back the
+ * same way however often the save is sent.
  */
 function toSyncResult<T>(result: ApiResult<T>): SyncResult<T> {
   if (result.ok) return result;

@@ -25,7 +25,7 @@ interface EntrySheetProps {
   last: string;
   currentReps: string;
   lastReps: string;
-  /** The plan's rep text for this exercise ("8", "6-8", …), used to suggest a count. */
+  /** The working set's current rep text ("8", "6-8", …) to suggest a count; empty for warm-ups. */
   planReps: string;
   step: ProgressionStep | undefined;
   /** The set before this one in the same workout. */

@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * A library entry as the picker shows it; picking one copies the exercise fields into the plan.
- * Neither flag names anyone: a shared entry doesn't say whose it is.
+ * No flag names anyone: a shared entry doesn't say whose it is.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LibraryExerciseDto(

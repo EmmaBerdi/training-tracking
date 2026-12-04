@@ -19,7 +19,7 @@ export const UNKNOWN_REVISION = -1;
 
 /** Why a save or a fetch didn't get through, sorted by what the sync does next. */
 export const SYNC_FAILURE = {
-  /** Someone saved since the revision the save was based on: fetch and merge. */
+  /** The save's revision isn't the server's — someone saved since: fetch and merge. */
   conflict: 'conflict',
   /** Goes away by itself — no signal, the server down: keep the edits and try again later. */
   transient: 'transient',

@@ -13,7 +13,7 @@ interface CalendarFeedSheetProps {
 }
 
 export function CalendarFeedSheet({ onClose }: CalendarFeedSheetProps) {
-  // `undefined` while loading, `null` when the account has no feed.
+  // `undefined` while loading, `null` when there is no feed or it couldn't be loaded.
   const [feed, setFeed] = useState<CalendarFeed | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

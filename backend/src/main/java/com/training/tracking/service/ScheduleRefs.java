@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 
-/** Lookups and parsing shared by planned sessions and recurring rules. */
+/** Lookups and parsing shared by planned sessions, recurring rules and the plan save. */
 @Component
 public class ScheduleRefs {
 

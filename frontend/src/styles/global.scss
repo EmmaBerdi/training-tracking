@@ -28,11 +28,11 @@
      side of an exercise each, and the left one doubles as the colour of a single series. */
   --chart-left: #3a89d6;
   --chart-right: #c08820;
-  /* The run screen's background per phase: go, stop, get ready. */
+  /* Timer phase colours (go, stop, get ready): the run screen, the rest bar, the start button. */
   --timer-work: var(--explosiv);
   --timer-rest: var(--kraft);
   --timer-prepare: var(--huefte);
-  /* The content column on wide screens; header and footer line their content up with it. */
+  /* The content column on wide screens; the header lines its content up with it. */
   --content-max: 760px;
   --num: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;

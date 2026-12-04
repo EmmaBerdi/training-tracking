@@ -3,8 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  // Relative asset paths: this deploys to a GitHub Pages *project* site
-  // (username.github.io/reponame/), not a domain root.
+  // Relative asset paths, so the same build works at a domain root or under a sub-path.
   base: './',
   server: {
     port: 5500,

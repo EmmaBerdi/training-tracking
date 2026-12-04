@@ -112,7 +112,7 @@ public class AuthService {
         refreshTokenRepository.revokeAllForUser(userId);
     }
 
-    /** Starts a session for an account that has just proven itself (login, refresh, accepted invitation). */
+    /** Starts a new session for an account that just proved itself: login, accepted invitation. */
     AuthSession issueTokens(User user) {
         return issueTokens(user, UUID.randomUUID(), Instant.now());
     }

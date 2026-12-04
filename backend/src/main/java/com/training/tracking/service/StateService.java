@@ -54,15 +54,15 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The whole state (plan + logs) for one user is saved as one blob, mirroring the frontend's
- * single persist() call. saveState wipes and re-inserts that user's rows rather than diffing —
- * the data volume per user is small.
+ * The whole state (plan + logs) for one user is saved as one blob, as the frontend's saveState
+ * sends it. saveState wipes and re-inserts that user's rows rather than diffing — the data volume
+ * per user is small.
  *
  * <p>Logs reference their plan by {@code day_key} rather than a FK, so the history survives both
  * the wipe-and-reinsert and the plan itself being deleted.
  *
- * <p>Each save bumps the user's {@code state_revision}. A save based on an older revision is
- * refused with 409: the client then reads the newer state and merges its own edits into it.
+ * <p>Each save bumps the user's {@code state_revision}. A save based on any other revision
+ * is refused with 409: the client then reads the newer state and merges its own edits into it.
  */
 @Service
 public class StateService {
