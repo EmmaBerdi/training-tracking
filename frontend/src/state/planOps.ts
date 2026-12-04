@@ -16,6 +16,7 @@ import type {
 } from '../types';
 import { uid } from '../data/plan';
 import {
+  MAX_EXERCISE_REST_SEC,
   MAX_GROUP_REST_SEC,
   MAX_STEPS,
   MAX_WARMUP_SETS,
@@ -418,8 +419,21 @@ export type ExerciseSetsField = 'sets' | 'setsL' | 'setsR';
 
 function convertUni(x: Exercise, uni: boolean): Exercise {
   if (x.uni === uni) return x;
-  const { id, name, type, reps, note, desc, imageIds, steps, step, timerId, warmupSets, groupId } =
-    x;
+  const {
+    id,
+    name,
+    type,
+    reps,
+    note,
+    desc,
+    imageIds,
+    steps,
+    step,
+    timerId,
+    warmupSets,
+    restSec,
+    groupId,
+  } = x;
   const base = {
     id,
     name,
@@ -432,6 +446,7 @@ function convertUni(x: Exercise, uni: boolean): Exercise {
     step,
     timerId,
     warmupSets,
+    restSec,
     groupId,
   };
   if (uni) {
@@ -574,6 +589,12 @@ export function setExerciseWarmupSets(
 ): Plan {
   const clamped = Math.min(MAX_WARMUP_SETS, Math.max(0, Math.trunc(value) || 0));
   return withExercise(plan, ref, exId, (x) => ({ ...x, warmupSets: clamped }));
+}
+
+/** Kept as 0 rather than dropped, like the warm-up count. */
+export function setExerciseRest(plan: Plan, ref: BlockRef, exId: string, value: number): Plan {
+  const clamped = Math.min(MAX_EXERCISE_REST_SEC, Math.max(0, Math.round(value) || 0));
+  return withExercise(plan, ref, exId, (x) => ({ ...x, restSec: clamped }));
 }
 
 export type StepField = 'name' | 'sets' | 'reps' | 'text' | 'target';

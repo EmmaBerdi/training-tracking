@@ -47,12 +47,19 @@ public record ExerciseDto(
          */
         @Min(0) @Max(MAX_WARMUP_SETS) Integer warmupSets,
         /** The id of the {@link BlockDto#groups} entry this exercise is done in turns with; null when alone. */
-        @Size(max = 32) String groupId
+        @Size(max = 32) String groupId,
+        /**
+         * The rest after each set, in seconds; null when there is none. Also null from a client that
+         * predates it, whose save keeps the stored value, as with {@link #warmupSets}.
+         */
+        @Min(0) @Max(MAX_REST_SEC) Integer restSec
 ) {
 
     public static final int MAX_IMAGES = 10;
     /** Mirrors the CHECK on {@code exercise.warmup_sets}. */
     public static final int MAX_WARMUP_SETS = 10;
+    /** Mirrors the CHECK on {@code exercise.rest_sec}. */
+    public static final int MAX_REST_SEC = 600;
     public static final int MAX_STEPS = 20;
 
     /** The photos this exercise carries, whichever of the two fields the client sent them in. */

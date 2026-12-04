@@ -386,6 +386,28 @@ describe('warm-up sets', () => {
   });
 });
 
+describe('rest after each set', () => {
+  it('clamps into what the backend accepts, keeping 0 rather than dropping it', () => {
+    let p = plan(day('mo'));
+    p = planOps.setExerciseRest(p, FIRST_BLOCK, 'a', 90);
+    expect(p.days[0].blocks[0].ex[0].restSec).toBe(90);
+    p = planOps.setExerciseRest(p, FIRST_BLOCK, 'a', 5000);
+    expect(p.days[0].blocks[0].ex[0].restSec).toBe(600);
+    p = planOps.setExerciseRest(p, FIRST_BLOCK, 'a', -1);
+    expect(p.days[0].blocks[0].ex[0].restSec).toBe(0);
+  });
+
+  it('survives a switch to per-side tracking', () => {
+    const p = plan(
+      day('mo', {
+        blocks: [{ kind: 'core', name: 'B', ex: [exercise('a', { restSec: 90 })] }],
+      }),
+    );
+    const uni = planOps.setExerciseUni(p, FIRST_BLOCK, 'a', true);
+    expect(uni.days[0].blocks[0].ex[0].restSec).toBe(90);
+  });
+});
+
 describe('progression steps', () => {
   const steps = [{ name: 'W1', sets: 3, reps: '4' }, { name: 'W2', reps: '5' }, { name: 'Taper' }];
 

@@ -58,6 +58,9 @@ export const MAX_WARMUP_SETS = 10;
 /** The longest rest after a round of a group; mirrors the CHECK on `exercise_group.rest_sec`. */
 export const MAX_GROUP_REST_SEC = 600;
 
+/** The longest rest after a set of an exercise; mirrors the CHECK on `exercise.rest_sec`. */
+export const MAX_EXERCISE_REST_SEC = 600;
+
 /** The rep counts a set accepts; mirrors the CHECK on `session_value.reps`. */
 export const REPS_MIN = 1;
 export const REPS_MAX = 999;

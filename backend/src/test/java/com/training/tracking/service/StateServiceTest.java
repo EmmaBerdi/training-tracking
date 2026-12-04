@@ -75,7 +75,7 @@ class StateServiceTest {
 
     private static ExerciseDto exercise(String id, String name, String... imageIds) {
         return new ExerciseDto(id, name, "kg", false, 3, null, null, "8", "Notiz", "Anleitung",
-                imageIds.length == 0 ? null : List.of(imageIds), null, null, null, null, null, null);
+                imageIds.length == 0 ? null : List.of(imageIds), null, null, null, null, null, null, null);
     }
 
     private DayDto day(String id, ExerciseDto... exercises) {
@@ -334,7 +334,38 @@ class StateServiceTest {
 
     private static ExerciseDto squat(Integer warmupSets) {
         return new ExerciseDto("ex1", "Kniebeuge", "kg", false, 3, null, null, "5",
-                null, null, null, null, null, null, null, warmupSets, null);
+                null, null, null, null, null, null, null, warmupSets, null, null);
+    }
+
+    private static ExerciseDto rested(Integer restSec) {
+        return new ExerciseDto("ex1", "Kniebeuge", "kg", false, 3, null, null, "5",
+                null, null, null, null, null, null, null, null, null, restSec);
+    }
+
+    @Test
+    void roundTripsTheRestAfterEachSet() {
+        stateService.saveState(userId, state(List.of(day("mo", rested(90))), List.of()));
+
+        assertThat(stateService.getState(userId).plan().days().get(0).blocks().get(0).ex().get(0).restSec())
+                .isEqualTo(90);
+    }
+
+    @Test
+    void clearsTheRestAnUpToDateClientRemoved() {
+        stateService.saveState(userId, state(List.of(day("mo", rested(90))), List.of()));
+        stateService.saveState(userId, state(List.of(day("mo", rested(0))), List.of()));
+
+        assertThat(stateService.getState(userId).plan().days().get(0).blocks().get(0).ex().get(0).restSec())
+                .isNull();
+    }
+
+    @Test
+    void keepsTheRestWhenAnOlderClientSavesWithoutIt() {
+        stateService.saveState(userId, state(List.of(day("mo", rested(90))), List.of()));
+        stateService.saveState(userId, state(List.of(day("mo", rested(null))), List.of()));
+
+        assertThat(stateService.getState(userId).plan().days().get(0).blocks().get(0).ex().get(0).restSec())
+                .isEqualTo(90);
     }
 
     @Test
@@ -403,7 +434,7 @@ class StateServiceTest {
 
     private static ExerciseDto member(String id, String type, int sets, String groupId) {
         return new ExerciseDto(id, id, type, false, sets, null, null, "8",
-                null, null, null, null, null, null, null, null, groupId);
+                null, null, null, null, null, null, null, null, groupId, null);
     }
 
     private static final List<ExerciseGroupDto> SUPERSET = List.of(new ExerciseGroupDto("g1", 90));
@@ -487,7 +518,7 @@ class StateServiceTest {
 
     private static ExerciseDto intervals(List<ExerciseStepDto> steps, Integer step) {
         return new ExerciseDto("ex1", "Rudern", "kcal", false, 3, null, null, "1",
-                "90 s Pause", null, null, null, steps, step, null, null, null);
+                "90 s Pause", null, null, null, steps, step, null, null, null, null);
     }
 
     private static final List<ExerciseStepDto> STEPS = List.of(
@@ -593,7 +624,7 @@ class StateServiceTest {
     void acceptsTheSinglePictureOfAnOlderClient() {
         String image = storeImage(userId, Instant.now()).getId().toString();
         ExerciseDto legacy = new ExerciseDto("ex1", "Sprungkasten", "kg", false, 3, null, null, "8",
-                null, null, null, image, null, null, null, null, null);
+                null, null, null, image, null, null, null, null, null, null);
 
         stateService.saveState(userId, state(List.of(day("mo", legacy)), List.of()));
 

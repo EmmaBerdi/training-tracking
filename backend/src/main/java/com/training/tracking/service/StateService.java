@@ -260,7 +260,8 @@ public class StateService {
                 images.isEmpty() ? null : images, images.isEmpty() ? null : images.get(0),
                 steps.isEmpty() ? null : steps, steps.isEmpty() ? null : e.getCurrentStep(),
                 e.getTimerId() == null ? null : timerExternalIds.get(e.getTimerId()),
-                e.getWarmupSets() == 0 ? null : (int) e.getWarmupSets(), e.getGroupKey());
+                e.getWarmupSets() == 0 ? null : (int) e.getWarmupSets(), e.getGroupKey(),
+                e.getRestSec() == 0 ? null : (int) e.getRestSec());
     }
 
     @Transactional
@@ -296,6 +297,9 @@ public class StateService {
                 ? storedWarmupSets(userId) : Map.of();
         Map<String, LoggedSets> carriedWarmups = logDtos.stream().anyMatch(l -> l.warmupVals() == null)
                 ? storedWarmups(userId) : Map.of();
+        // And for the rest after each set.
+        Map<String, Short> carriedRestSec = submittedExercises(dayDtos).anyMatch(ex -> ex.restSec() == null)
+                ? storedRestSec(userId) : Map.of();
         // And for supersets and circuits, which such a client sends no block's groups for.
         Map<String, ExerciseGroup> carriedGroups = dayDtos.stream()
                 .flatMap(d -> nullToEmpty(d.blocks()).stream()).anyMatch(b -> b.groups() == null)
@@ -312,7 +316,7 @@ public class StateService {
         dayRepository.saveAllAndFlush(days);
 
         Map<String, Exercise> exerciseByClientId = saveBlocksAndExercises(userId, dayDtos, days, timerIds,
-                carriedSteps, carriedWarmupSets, carriedGroups);
+                carriedSteps, carriedWarmupSets, carriedRestSec, carriedGroups);
         saveLogs(userId, logDtos, exerciseByClientId, carriedReps, carriedRatings, carriedWarmups);
 
         // After the exercises are back in place, so the surviving references are visible to the sweep.
@@ -388,6 +392,7 @@ public class StateService {
                                                          Map<UUID, Long> timerIds,
                                                          Map<String, StoredSteps> carriedSteps,
                                                          Map<String, Short> carriedWarmupSets,
+                                                         Map<String, Short> carriedRestSec,
                                                          Map<String, ExerciseGroup> carriedGroups) {
         Map<String, Day> dayByKey = new LinkedHashMap<>();
         days.forEach(d -> dayByKey.put(d.getDayKey(), d));
@@ -420,7 +425,7 @@ public class StateService {
             List<ExerciseDto> exDtos = exercisesPerBlock.get(bi);
             for (int i = 0; i < exDtos.size(); i++) {
                 Exercise exercise = toExercise(exDtos.get(i), blocks.get(bi), i, timerIds,
-                        carriedSteps, carriedWarmupSets);
+                        carriedSteps, carriedWarmupSets, carriedRestSec);
                 exercise.setGroupKey(groupsPerBlock.get(bi).membership().get(exDtos.get(i).id()));
                 exercises.add(exercise);
             }
@@ -571,7 +576,8 @@ public class StateService {
     }
 
     private Exercise toExercise(ExerciseDto ex, Block block, int position, Map<UUID, Long> timerIds,
-                                Map<String, StoredSteps> carriedSteps, Map<String, Short> carriedWarmupSets) {
+                                Map<String, StoredSteps> carriedSteps, Map<String, Short> carriedWarmupSets,
+                                Map<String, Short> carriedRestSec) {
         Exercise entity = new Exercise();
         entity.setClientId(ex.id());
         entity.setBlock(block);
@@ -583,6 +589,8 @@ public class StateService {
         entity.setSetsR(ex.setsR());
         entity.setWarmupSets(ex.warmupSets() != null ? ex.warmupSets().shortValue()
                 : carriedWarmupSets.getOrDefault(ex.id(), (short) 0));
+        entity.setRestSec(ex.restSec() != null ? ex.restSec().shortValue()
+                : carriedRestSec.getOrDefault(ex.id(), (short) 0));
         entity.setReps(ex.reps());
         entity.setNote(ex.note());
         entity.setDescription(ex.desc());
@@ -666,6 +674,17 @@ public class StateService {
         for (Exercise ex : exerciseRepository.findAllByBlock_UserIdOrderByPosition(userId)) {
             if (ex.getWarmupSets() > 0) {
                 byClientId.put(ex.getClientId(), ex.getWarmupSets());
+            }
+        }
+        return byClientId;
+    }
+
+    /** The stored rest per exercise client id, for those that have one. */
+    private Map<String, Short> storedRestSec(Long userId) {
+        Map<String, Short> byClientId = new HashMap<>();
+        for (Exercise ex : exerciseRepository.findAllByBlock_UserIdOrderByPosition(userId)) {
+            if (ex.getRestSec() > 0) {
+                byClientId.put(ex.getClientId(), ex.getRestSec());
             }
         }
         return byClientId;

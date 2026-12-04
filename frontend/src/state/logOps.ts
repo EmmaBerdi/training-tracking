@@ -47,7 +47,7 @@ export function startsWorkout(log: WorkoutLog | undefined, value: string): boole
  * Whether entering `value` into working set `i` finishes that round of a group with another round
  * still to come: the moment its rest starts. A round is done once every member has set `i` on each
  * side it trains, in whatever order they were entered. Changing a set already entered never
- * restarts the rest.
+ * restarts the rest. An exercise on its own is a group of one, whose round is one set per side.
  */
 export function finishesRound(
   log: WorkoutLog | undefined,
