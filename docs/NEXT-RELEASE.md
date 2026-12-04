@@ -50,3 +50,6 @@ so set them in `deploy/.env` first.
   were signed in before stay signed in.
 - [ ] #129 — Plans, timers and series open and save; the calendar feed still shows each session
   under its type's name (its events are replaced once, since their UIDs changed).
+- [ ] #132 — The backend log of the deploy shows changeset `025-exercise-rest` ran. Give an
+  exercise "Pause nach jedem Satz" of 60 s, log its first set on the iPhone: the rest bar counts
+  down and beeps; after its last set it does not start.
