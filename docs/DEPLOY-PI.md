@@ -330,6 +330,17 @@ The service worker picks up the new frontend the next time you fully close and r
 After a deploy the script runs `docker image prune -f`, since every rebuild leaves the previous
 images dangling.
 
+### Image and dependency updates
+
+`up --build` never pulls a newer image by itself, so every image (Postgres, cloudflared and the
+base images in both Dockerfiles) is pinned by version and digest, and the actions in
+`ci.yml` by commit SHA. Updates come as weekly Dependabot PRs (`.github/dependabot.yml`), one per
+ecosystem, for npm, Maven, the images and the actions. Merge them like any other PR; they reach the
+Pi with the next release. New majors of Postgres, Java and Node are left out: a Postgres major
+can't open the existing data volume without a dump and restore, so it gets its own issue.
+
+The backend container runs as the unprivileged user `app`, not root.
+
 ### Updating by hand
 
 To deploy the newest release right away, `sudo systemctl start training-deploy` is enough. To

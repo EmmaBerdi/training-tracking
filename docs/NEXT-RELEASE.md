@@ -41,3 +41,6 @@ so set them in `deploy/.env` first.
   series impossible to edit. Both counts should be 0:
   `SELECT count(*) FROM planned_session WHERE length(notes) > 2000;` and
   `SELECT count(*) FROM recurring_rule WHERE length(notes) > 2000;`
+- [ ] #101 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env exec backend id`
+  prints `uid=100(app)`, and `docker compose … images` shows postgres `16.16-alpine` and cloudflared
+  `2026.12.0`. The app loads through the tunnel and your logged workouts are all there.
