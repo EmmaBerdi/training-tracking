@@ -37,3 +37,7 @@ so set them in `deploy/.env` first.
   picking it; it has no "Bilder" button.
 - [ ] #84 — The backend log of the deploy shows changeset `022-refresh-token-family-start` ran, and
   devices that were signed in before stay signed in.
+- [ ] #95 — No note is longer than the new 2000-character limit, which would make that session or
+  series impossible to edit. Both counts should be 0:
+  `SELECT count(*) FROM planned_session WHERE length(notes) > 2000;` and
+  `SELECT count(*) FROM recurring_rule WHERE length(notes) > 2000;`
