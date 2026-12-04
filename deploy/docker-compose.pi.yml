@@ -1,12 +1,13 @@
 # Production stack for the Raspberry Pi: Postgres, the backend, nginx (static frontend + /api
-# reverse proxy) and the Cloudflare tunnel that publishes it. See docs/DEPLOY-PI.md.
+# reverse proxy), the Cloudflare tunnel that publishes it and the OpenTelemetry Collector. See
+# docs/DEPLOY-PI.md.
 #
 #   docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
 #
 # Only nginx binds a host port, on 127.0.0.1 only: the tunnel reaches it over the compose network,
 # so a LAN or IPv6 binding would just be a plain-HTTP side door around Cloudflare. It defaults to
-# 8090 rather than 80 so nothing collides with what already runs on the Pi. Postgres and the
-# backend listen on the compose network only.
+# 8090 rather than 80 so nothing collides with what already runs on the Pi. Postgres, the
+# backend and the collector listen on the compose network only.
 #
 # Images here and in the Dockerfiles are pinned by version and digest: `up --build` never pulls a
 # newer one on its own, so updates come only as Dependabot PRs (.github/dependabot.yml).
@@ -90,6 +91,40 @@ services:
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
     depends_on:
       - frontend
+
+  # The app's only telemetry endpoint (OTLP gRPC 4317, HTTP 4318 on the compose network). It joins
+  # the external `telemetry` network to reach Prometheus, Tempo and Loki in the observability
+  # project. Nothing depends_on it: the app runs the same with it stopped.
+  otel-collector:
+    build:
+      context: ./otel-collector
+    restart: unless-stopped
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    # Matched to memory_limiter in otel-collector.yaml (hard limit 120 MiB), so the collector
+    # refuses data before the kernel kills it. GOMEMLIMIT makes the Go GC work harder near it.
+    mem_limit: 150m
+    environment:
+      GOMEMLIMIT: 110MiB
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    networks:
+      - default
+      - telemetry
+
+networks:
+  # Created once by hand (`docker network create telemetry`), shared with the observability project.
+  telemetry:
+    external: true
 
 volumes:
   postgres-data:
