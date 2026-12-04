@@ -86,6 +86,20 @@ describe('parsePlanImport', () => {
     expect(result.errors.join('\n')).toMatch(/Split Squat.*setsR/);
   });
 
+  it('refuses a type or kind that only an object’s prototype knows', () => {
+    const data = structuredClone(VALID) as Record<string, unknown>;
+    const block = (data.days as { blocks: Record<string, unknown>[] }[])[0].blocks[0];
+    block.kind = 'constructor';
+    (block.ex as Record<string, unknown>[])[0].type = 'toString';
+
+    const result = parse(data);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toHaveLength(2);
+    expect(result.errors.join('\n')).toMatch(/kind: einer von/);
+    expect(result.errors.join('\n')).toMatch(/Kniebeuge.*type/);
+  });
+
   it('enforces the database limits', () => {
     const data = structuredClone(VALID);
     data.days[0].short = 'x'.repeat(33);
@@ -160,14 +174,13 @@ describe('mergeImport', () => {
   };
 
   it('appends the days with fresh ids and the chosen type, keeping existing ones', () => {
-    const days = toDays(parsed(), { Kraft: 2 });
+    const days = toDays(parsed(), new Map([['Kraft', 2]]));
     const plan = mergeImport(existing, days, []);
     expect(plan.days.map((d) => d.title)).toEqual(['Alt', 'Unterkörper']);
     expect(days[0]).toMatchObject({ sessionTypeId: 2, short: 'A' });
     expect(days[0].id).not.toBe('old');
     expect(days[0]).not.toHaveProperty('sessionType');
   });
-
   it('only adds warmup items that are not on the list yet', () => {
     const plan = mergeImport(existing, [], parsed().warmup);
     expect(plan.warmup).toEqual(['cat-cow', 'Seilspringen', 'Hip circles 10x']);
