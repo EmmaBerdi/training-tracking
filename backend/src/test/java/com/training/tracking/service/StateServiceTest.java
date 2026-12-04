@@ -634,10 +634,6 @@ class StateServiceTest {
         assertThat(exerciseImageRepository.findById(dropped.getId())).isEmpty();
     }
 
-    /**
-     * The upload answers before the plan carrying its id is saved. A save landing in that window
-     * would otherwise collect the picture the user is in the middle of attaching.
-     */
     @Test
     void sweepsOnlyThePictureTakenOutOfAList() {
         Instant old = Instant.now().minus(Duration.ofDays(1));
@@ -653,6 +649,10 @@ class StateServiceTest {
         assertThat(exerciseImageRepository.findById(UUID.fromString(dropped))).isEmpty();
     }
 
+    /**
+     * The upload answers before the plan carrying its id is saved. A save landing in that window
+     * would otherwise collect the picture the user is in the middle of attaching.
+     */
     @Test
     void sparesAPictureUploadedMomentsAgoThatNothingReferencesYet() {
         ExerciseImage justUploaded = storeImage(userId, Instant.now());

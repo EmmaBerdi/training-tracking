@@ -13,7 +13,7 @@ import type { PhaseKind } from '../state/timerOps';
 
 /**
  * How each exercise type is labelled. The keys are the single source of truth for
- * {@link EXERCISE_TYPES} and mirror the CHECK constraint on `exercises.type`.
+ * {@link EXERCISE_TYPES} and mirror the CHECK constraint on `exercise.type`.
  */
 export const UNIT: Record<ExerciseType, string> = {
   kg: 'kg',
@@ -103,7 +103,7 @@ export const EFFORTS = Object.keys(EFFORT_LABEL) as Effort[];
 /** Progression steps one exercise can carry; mirrors `ExerciseDto.MAX_STEPS` on the backend. */
 export const MAX_STEPS = 20;
 
-/** Block kinds and their labels; the keys mirror the CHECK constraint on `blocks.kind`. */
+/** Block kinds and their labels; the keys mirror the CHECK constraint on `block.kind`. */
 export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
   huefte: 'Hüfte',
   skill: 'Skill',

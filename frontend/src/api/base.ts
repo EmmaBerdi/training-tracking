@@ -38,7 +38,7 @@ async function doRefresh(): Promise<string | null> {
 
 /**
  * Shared low-level fetch: attaches the bearer token and retries once after a 401 refresh. Exported
- * for the two calls JSON can't carry — uploading a picture and reading its bytes back.
+ * for the calls JSON can't carry — uploading pictures and reading their bytes back.
  */
 export async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
@@ -56,10 +56,7 @@ export async function authorizedFetch(path: string, init: RequestInit = {}): Pro
   return res;
 }
 
-/**
- * A scope=future write answers 204: it changed every later occurrence of the series, so there is no
- * single session to return and the caller has to reload the visible range.
- */
+/** What `call` returns for an answer without a body; see `SERIES_CHANGED` for planned sessions. */
 export const NO_CONTENT = 'no-content';
 export type NoContent = typeof NO_CONTENT;
 

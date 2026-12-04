@@ -44,8 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('authenticated');
       })
       .catch((err: unknown) => {
-        // No answer at all — no signal in the gym: open with the account from last time; the
-        // first request that gets through refreshes with the cookie.
+        // No verdict on the session — no signal in the gym, the server down: open with the account
+        // from last time; the first request that gets through refreshes with the cookie.
         const stored = getStoredUser();
         if (!(err instanceof authClient.AuthError) && stored) {
           setUser(stored);

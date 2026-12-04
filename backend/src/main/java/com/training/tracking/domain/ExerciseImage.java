@@ -9,8 +9,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A setup photo for one exercise. Owned by a user and referenced by {@link Exercise#getImageIds()},
- * or, without an owner, a library photo of a built-in {@link LibraryExercise}; see changeset 021.
+ * A setup photo for one exercise. Owned by a user and referenced by {@link Exercise#getImageIds()}
+ * or the user's own {@link LibraryExercise} entries, or, without an owner, a library photo of a
+ * built-in {@link LibraryExercise}; see changeset 021.
  *
  * <p>The id is assigned by the application rather than the database: the upload has to answer with
  * it before any exercise references it.

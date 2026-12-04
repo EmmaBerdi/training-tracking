@@ -5,7 +5,7 @@ RUN npm ci
 COPY . .
 
 # Same-origin deploys (nginx proxying /api to the backend, see deploy/nginx.pi.conf) build with
-# "/api". Left unset the bundle falls back to window.API_BASE, as the GitHub Pages build does.
+# "/api". Left unset, the bundle uses window.API_BASE or else http://localhost:8080/api.
 ARG VITE_API_BASE
 ENV VITE_API_BASE=$VITE_API_BASE
 # The release being built, passed in because the build context has no .git to read it from.

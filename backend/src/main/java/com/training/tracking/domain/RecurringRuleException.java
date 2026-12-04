@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDate;
 
-/** A date a rule must not generate: the occurrence was deleted on its own, or moved elsewhere. */
+/** A date a rule must not generate: that occurrence was deleted or edited on its own. */
 @Entity
 @Table(name = "recurring_rule_exception")
 public class RecurringRuleException {

@@ -14,7 +14,7 @@ import java.time.Duration;
 public class RefreshCookie {
 
     public static final String NAME = "refreshToken";
-    /** Only refresh and logout read it; every other request goes without it. */
+    /** Only refresh, logout and accepting an invitation read it; other APIs go without it. */
     private static final String PATH = "/api/auth";
 
     private final boolean secure;

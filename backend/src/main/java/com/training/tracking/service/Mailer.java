@@ -50,8 +50,8 @@ public class Mailer {
     }
 
     /**
-     * Failures are logged, not thrown: callers answer anonymous requests, and an error would tell
-     * the caller that the address belongs to an account.
+     * Failures are logged, not thrown: most mails go out after the commit on another thread, with
+     * no request left to answer, and an invitation's caller acts on the returned flag instead.
      *
      * @return whether the mail server took the mail; an admin is then told to pass a link on by hand
      */

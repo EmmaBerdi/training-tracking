@@ -21,7 +21,7 @@ public class Day {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    /** The client-facing id ("mo", "tu", ...), unique per user rather than globally. */
+    /** The client-generated id, unique per user rather than globally. */
     @Column(name = "day_key", nullable = false, length = 16)
     private String dayKey;
 
