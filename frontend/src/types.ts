@@ -37,6 +37,8 @@ interface ExerciseBase {
   timerId?: number;
   /** Warm-up sets before the working sets, per side; sent as 0 once edited, like `steps` as []. */
   warmupSets?: number;
+  /** The {@link ExerciseGroup} of its block this exercise is done in turns with. */
+  groupId?: string;
 }
 
 export interface BilateralExercise extends ExerciseBase {
@@ -88,10 +90,22 @@ export interface LibraryExercise extends LibraryEntryInput {
   imageCount: number;
 }
 
+/**
+ * A superset (two exercises) or circuit (more), done in turns: one set of each, round after round.
+ * Its members sit next to each other in the block and share one set count.
+ */
+export interface ExerciseGroup {
+  id: string;
+  /** The pause after each round; unset runs no rest timer. */
+  restSec?: number;
+}
+
 export interface Block {
   kind: BlockKind;
   name: string;
   ex: Exercise[];
+  /** Sent as [] once edited, like `steps`, so the backend can tell a removed group apart. */
+  groups?: ExerciseGroup[];
 }
 
 export interface Day {

@@ -49,6 +49,8 @@ interface DayViewProps {
   progress: ProgressActions;
   timerActions: TimerActions;
   blockActions: BlockActions;
+  /** Starts the rest after a round of a superset or circuit by hand. */
+  onStartRest: (seconds: number) => void;
   onEditPlan: () => void;
   /** Opens the session behind this view; absent in edit mode, where no session is being shown. */
   onOpenSession?: () => void;
@@ -79,6 +81,7 @@ export function DayView({
   progress,
   timerActions,
   blockActions,
+  onStartRest,
   onEditPlan,
   onOpenSession,
 }: DayViewProps) {
@@ -134,6 +137,7 @@ export function DayView({
           progress={progress}
           timerActions={timerActions}
           blockActions={blockActions}
+          onStartRest={onStartRest}
         />
       ))}
 

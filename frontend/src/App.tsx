@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header/Header';
 import { Footer } from './components/Footer/Footer';
 import { DayView } from './components/DayView/DayView';
@@ -28,6 +28,7 @@ import { LibrarySheet } from './components/LibrarySheet/LibrarySheet';
 import { LibraryEntrySheet } from './components/LibraryEntrySheet/LibraryEntrySheet';
 import { LibraryPhotosSheet } from './components/LibraryPhotosSheet/LibraryPhotosSheet';
 import { TimerRun } from './components/TimerRun/TimerRun';
+import { RestTimer } from './components/RestTimer/RestTimer';
 import type { SheetState } from './components/Sheet/sheetState';
 import type { TimerActions } from './components/actions';
 import { useTrainingState } from './hooks/useTrainingState';
@@ -69,6 +70,7 @@ import {
 } from './utils/whatsNew';
 import {
   currentStep,
+  exerciseGroupOf,
   exerciseReps,
   intervalRounds,
   libraryEntryFromExercise,
@@ -77,7 +79,8 @@ import {
   timerUses,
 } from './state/planOps';
 import { toDays } from './state/planImport';
-import { startsWorkout } from './state/logOps';
+import { finishesRound, startsWorkout } from './state/logOps';
+import { loadSoundOn, unlockAudio } from './utils/sound';
 import { NAV, SET_KIND } from './data/constants';
 
 export function App() {
@@ -151,6 +154,9 @@ function TrainingApp({
     title: string;
     sessionId?: number;
   } | null>(null);
+  /** The rest after a round of a group; each new `run` starts the countdown over. */
+  const [rest, setRest] = useState<{ seconds: number; run: number } | null>(null);
+  const endRest = useCallback(() => setRest(null), []);
   const [view, setView] = useState<View>('training');
   const [month, setMonth] = useState(() => new Date());
   const [mode, setMode] = useState<Mode>('log');
@@ -289,7 +295,21 @@ function TrainingApp({
     if (session?.status === 'planned' && startsWorkout(t.log, value)) {
       void sessions.markStatus(session.id, 'done');
     }
+    const grouped = t.day && exerciseGroupOf(t.day, exId);
+    if (
+      kind === SET_KIND.work &&
+      grouped?.group.restSec &&
+      finishesRound(t.log, grouped.members, exId, side, index, value)
+    ) {
+      startRest(grouped.group.restSec);
+    }
     t.setVal(exId, side, index, kind, value, reps);
+  };
+
+  /** Runs inside the tap that starts it: iOS only lets a gesture wake the audio for the beeps. */
+  const startRest = (seconds: number) => {
+    if (loadSoundOn()) unlockAudio();
+    setRest((running) => ({ seconds, run: (running?.run ?? 0) + 1 }));
   };
 
   const openEntry = (
@@ -312,6 +332,8 @@ function TrainingApp({
     },
     deleteExercise: t.deleteExercise,
     moveExercise: t.moveExercise,
+    linkWithNext: t.linkWithNext,
+    unlinkFromNext: t.unlinkFromNext,
     setUni: t.setExerciseUni,
     setType: t.setExerciseType,
     setTimer: t.setExerciseTimer,
@@ -339,6 +361,7 @@ function TrainingApp({
     moveBlock: t.moveBlock,
     setBlockName: t.setBlockName,
     setBlockKind: t.setBlockKind,
+    setGroupRest: t.setGroupRest,
   };
 
   const warmupActions = {
@@ -489,6 +512,7 @@ function TrainingApp({
             progress={progressActions}
             timerActions={timerActions}
             blockActions={blockActions}
+            onStartRest={startRest}
             onEditPlan={() => t.day && setSheet({ type: 'editPlan', day: t.day })}
             onOpenSession={
               mode === 'log' && activeSession
@@ -838,6 +862,10 @@ function TrainingApp({
           }}
           onClose={() => setTimerRun(null)}
         />
+      )}
+
+      {rest && view === 'training' && (
+        <RestTimer key={rest.run} seconds={rest.seconds} onClose={endRest} />
       )}
 
       <Toast message={toast.message} />

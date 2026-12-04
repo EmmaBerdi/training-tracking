@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SessionValues, WorkoutLog } from '../types';
+import type { Exercise, SessionValues, WorkoutLog } from '../types';
 import * as logOps from './logOps';
 
 function log(date: string, dayId: string, vals: Record<string, SessionValues> = {}): WorkoutLog {
@@ -225,6 +225,52 @@ describe('the first entry of a workout', () => {
     expect(logOps.startsWorkout(log('2026-08-20', 'mo', { squat: { L: ['8'] } }), '60')).toBe(
       false,
     );
+  });
+});
+
+describe('the end of a round of a group', () => {
+  const press: Exercise = {
+    id: 'press',
+    name: 'Press',
+    type: 'kg',
+    uni: false,
+    sets: 3,
+    reps: '8',
+  };
+  const row: Exercise = {
+    id: 'row',
+    name: 'Row',
+    type: 'kg',
+    uni: true,
+    setsL: 3,
+    setsR: 3,
+    reps: '8',
+  };
+  const members = [press, row];
+
+  it('comes with the last missing set of the round, in whatever order they were entered', () => {
+    const l = log('2026-08-20', 'mo', { press: { B: ['60'] }, row: { L: ['20'] } });
+    expect(logOps.finishesRound(l, members, 'row', 'R', 0, '20')).toBe(true);
+
+    const rowFirst = log('2026-08-20', 'mo', { row: { L: ['20'], R: ['20'] } });
+    expect(logOps.finishesRound(rowFirst, members, 'press', 'B', 0, '60')).toBe(true);
+  });
+
+  it('does not come while a member still misses the set, nor after the last round', () => {
+    const l = log('2026-08-20', 'mo', { press: { B: ['60'] } });
+    expect(logOps.finishesRound(l, members, 'row', 'L', 0, '20')).toBe(false);
+
+    const last = log('2026-08-20', 'mo', {
+      press: { B: ['', '', '60'] },
+      row: { L: ['', '', '20'] },
+    });
+    expect(logOps.finishesRound(last, members, 'row', 'R', 2, '20')).toBe(false);
+  });
+
+  it('does not come again when a set of a finished round is changed or cleared', () => {
+    const l = log('2026-08-20', 'mo', { press: { B: ['60'] }, row: { L: ['20'], R: ['20'] } });
+    expect(logOps.finishesRound(l, members, 'press', 'B', 0, '62')).toBe(false);
+    expect(logOps.finishesRound(l, members, 'press', 'B', 0, '')).toBe(false);
   });
 });
 

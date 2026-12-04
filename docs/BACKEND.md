@@ -85,6 +85,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/019-warmup-sets.sql` | Warm-up sets: planned count `exercise.warmup_sets` (0–10), `session_value.kind` (`work` / `warmup`) in the primary key |
 | `db/changelog/changes/020-library-exercise-image.sql` | Ordered setup photos of an own library entry (`library_exercise_image`) — see [Exercise library](#exercise-library) |
 | `db/changelog/changes/021-library-photo.sql` | `exercise_image.user_id` nullable: `NULL` is a library photo of a built-in entry — see [Exercise library](#exercise-library) |
+| `db/changelog/changes/023-exercise-group.sql` | Supersets and circuits: `exercise_group` per block (client key, rest after each round), `exercise.group_key` pointing at it within the same block |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that

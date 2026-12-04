@@ -9,6 +9,8 @@ export interface BlockActions {
   moveBlock: (ref: BlockRef, dir: -1 | 1) => void;
   setBlockName: (ref: BlockRef, name: string) => void;
   setBlockKind: (ref: BlockRef, kind: BlockKind) => void;
+  /** Undefined or 0 runs no rest timer after the group's rounds. */
+  setGroupRest: (ref: BlockRef, groupId: string, restSec: number | undefined) => void;
 }
 
 export interface ExerciseActions {
@@ -19,6 +21,9 @@ export interface ExerciseActions {
   saveToLibrary: (ref: BlockRef, exId: string) => void;
   deleteExercise: (ref: BlockRef, exId: string) => void;
   moveExercise: (ref: BlockRef, exId: string, dir: -1 | 1) => void;
+  /** Does the exercise in turns with the one after it, as a superset or circuit. */
+  linkWithNext: (ref: BlockRef, exId: string) => void;
+  unlinkFromNext: (ref: BlockRef, exId: string) => void;
   setUni: (ref: BlockRef, exId: string, uni: boolean) => void;
   setType: (ref: BlockRef, exId: string, type: ExerciseType) => void;
   setTimer: (ref: BlockRef, exId: string, timerId: number | undefined) => void;

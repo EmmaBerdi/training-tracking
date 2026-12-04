@@ -1,8 +1,21 @@
-import type { Block, BlockKind, BlockRef, ExerciseType, SetKind, Side } from '../../types';
-import { BLOCK_KINDS, BLOCK_KIND_LABEL } from '../../data/constants';
+import { Fragment } from 'react';
+import type {
+  Block,
+  BlockKind,
+  BlockRef,
+  Exercise,
+  ExerciseGroup,
+  ExerciseType,
+  SetKind,
+  Side,
+} from '../../types';
+import { BLOCK_KINDS, BLOCK_KIND_LABEL, MAX_GROUP_REST_SEC } from '../../data/constants';
+import { blockSegments, canLinkWithNext, exerciseTracks } from '../../state/planOps';
+import { formatClock } from '../../state/timerOps';
 import { blockAccent } from '../../utils/cssVar';
 import { ExerciseCard } from '../ExerciseCard/ExerciseCard';
 import { ExerciseEditor } from '../ExerciseEditor/ExerciseEditor';
+import { NumberInput } from '../NumberInput/NumberInput';
 import type { BlockActions, ExerciseActions, ProgressActions, TimerActions } from '../actions';
 import styles from './BlockSection.module.scss';
 
@@ -29,6 +42,55 @@ interface BlockSectionProps {
   progress: ProgressActions;
   timerActions: TimerActions;
   blockActions: BlockActions;
+  onStartRest: (seconds: number) => void;
+}
+
+interface GroupHeadProps {
+  group: ExerciseGroup;
+  members: Exercise[];
+  editing: boolean;
+  onSetRest: (seconds: number) => void;
+  onStartRest: (seconds: number) => void;
+}
+
+/**
+ * What a group is and how it runs: two exercises done in turns are a superset, more a circuit. In
+ * the editor it takes the rest after each round; in the log it can start that rest by hand.
+ */
+function GroupHead({ group, members, editing, onSetRest, onStartRest }: GroupHeadProps) {
+  const label = members.length === 2 ? 'Supersatz' : 'Zirkel';
+  const rounds = Math.max(0, ...members.flatMap((x) => exerciseTracks(x).map((t) => t.count)));
+  const rest = group.restSec;
+  if (editing) {
+    return (
+      <div className={styles.groupHead}>
+        <span className={styles.groupLabel}>{label}</span>
+        <label className={styles.restField}>
+          Pause nach jeder Runde (s)
+          <NumberInput
+            inputMode="numeric"
+            min={0}
+            max={MAX_GROUP_REST_SEC}
+            value={rest ?? 0}
+            onChange={onSetRest}
+          />
+        </label>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.groupHead}>
+      <span className={styles.groupLabel}>{label}</span>
+      <span className={styles.groupSpec}>
+        {`${rounds} Runden${rest ? `  ·  ${formatClock(rest)} Pause` : ''}`}
+      </span>
+      {rest ? (
+        <button type="button" className={styles.smallButton} onClick={() => onStartRest(rest)}>
+          Pause starten
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 export function BlockSection({
@@ -47,6 +109,7 @@ export function BlockSection({
   progress,
   timerActions,
   blockActions,
+  onStartRest,
 }: BlockSectionProps) {
   return (
     <section className={styles.block} style={blockAccent(block.kind)}>
@@ -114,34 +177,73 @@ export function BlockSection({
       )}
 
       <div className={editing ? undefined : styles.exercises}>
-        {block.ex.map((x) =>
-          editing ? (
-            <ExerciseEditor
-              key={x.id}
-              exercise={x}
-              blockRef={blockRef}
-              actions={actions}
-              timerActions={timerActions}
-            />
-          ) : (
-            <ExerciseCard
-              key={x.id}
-              exercise={x}
-              getVal={getVal}
-              lastVal={lastVal}
-              getReps={getReps}
-              lastReps={lastReps}
-              onOpenInfo={onOpenInfo}
-              onOpenEntry={onOpenEntry}
-              rating={progress.getRating(x.id)}
-              onRate={(rating) => progress.rate(x.id, rating)}
-              suggestion={progress.suggestNext(x)}
-              onSetStep={(index) => progress.setStep(blockRef, x.id, index)}
-              timers={timerActions.timers}
-              onRunTimer={() => timerActions.run(x)}
-            />
-          ),
-        )}
+        {blockSegments(block).map(({ group, ex }, si, segments) => {
+          const exercises = ex.map((x, xi) => (
+            <Fragment key={x.id}>
+              {editing ? (
+                <ExerciseEditor
+                  exercise={x}
+                  blockRef={blockRef}
+                  actions={actions}
+                  timerActions={timerActions}
+                />
+              ) : (
+                <ExerciseCard
+                  exercise={x}
+                  getVal={getVal}
+                  lastVal={lastVal}
+                  getReps={getReps}
+                  lastReps={lastReps}
+                  onOpenInfo={onOpenInfo}
+                  onOpenEntry={onOpenEntry}
+                  rating={progress.getRating(x.id)}
+                  onRate={(rating) => progress.rate(x.id, rating)}
+                  suggestion={progress.suggestNext(x)}
+                  onSetStep={(index) => progress.setStep(blockRef, x.id, index)}
+                  timers={timerActions.timers}
+                  onRunTimer={() => timerActions.run(x)}
+                />
+              )}
+              {editing && group && xi < ex.length - 1 && (
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => actions.unlinkFromNext(blockRef, x.id)}
+                >
+                  Verbindung lösen
+                </button>
+              )}
+            </Fragment>
+          ));
+          const last = ex[ex.length - 1];
+          return (
+            <Fragment key={last.id}>
+              {group ? (
+                <div className={styles.group}>
+                  <GroupHead
+                    group={group}
+                    members={ex}
+                    editing={editing}
+                    onSetRest={(sec) => blockActions.setGroupRest(blockRef, group.id, sec)}
+                    onStartRest={onStartRest}
+                  />
+                  <div className={editing ? undefined : styles.exercises}>{exercises}</div>
+                </div>
+              ) : (
+                exercises
+              )}
+              {editing && si < segments.length - 1 && canLinkWithNext(block, last.id) && (
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => actions.linkWithNext(blockRef, last.id)}
+                >
+                  ⛓ Im Wechsel mit der nächsten
+                </button>
+              )}
+            </Fragment>
+          );
+        })}
       </div>
 
       {editing && (
