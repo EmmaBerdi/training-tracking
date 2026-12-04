@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { confirmEmailChange, requestEmailChange } from '../../api/account';
+import { MAX_LEN } from '../../data/constants';
 import { CodeInput } from '../CodeInput/CodeInput';
 import styles from './ChangeEmailSheet.module.scss';
 
@@ -78,6 +79,7 @@ export function ChangeEmailSheet({ currentEmail, onChanged, onClose }: ChangeEma
               type="email"
               autoComplete="email"
               autoCapitalize="none"
+              maxLength={MAX_LEN.account}
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               required

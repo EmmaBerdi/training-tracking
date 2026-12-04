@@ -8,6 +8,8 @@ import {
   requestPasswordReset,
   type InvitationInfo,
 } from '../../auth/authClient';
+import { PASSWORD_TOO_LONG, passwordTooLong } from '../../auth/passwordLimit';
+import { MAX_LEN } from '../../data/constants';
 import { CodeInput } from '../CodeInput/CodeInput';
 import styles from './AuthScreen.module.scss';
 
@@ -108,6 +110,8 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
 
   // Until the lookup answers there is no account to show; if it fails, only the way out is left.
   const inviteUnusable = mode === 'invite' && !invitation;
+  // Only where a password is set: one from before the limit still has to log in.
+  const newPasswordTooLong = (mode === 'invite' || mode === 'reset') && passwordTooLong(password);
 
   return (
     <div className={styles.wrap}>
@@ -148,6 +152,7 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
             placeholder="E-Mail"
             autoComplete={mode === 'invite' ? 'username' : 'email'}
             autoCapitalize="none"
+            maxLength={MAX_LEN.account}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             readOnly={mode === 'invite'}
@@ -159,6 +164,7 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
               type="text"
               placeholder="Anzeigename (optional)"
               autoComplete="nickname"
+              maxLength={MAX_LEN.account}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
@@ -196,9 +202,10 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
             />
           )}
 
+          {newPasswordTooLong && <div className={styles.error}>{PASSWORD_TOO_LONG}</div>}
           {error && <div className={styles.error}>{error}</div>}
 
-          <button type="submit" className={styles.solid} disabled={busy}>
+          <button type="submit" className={styles.solid} disabled={busy || newPasswordTooLong}>
             {SUBMIT[mode]}
           </button>
         </form>

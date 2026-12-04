@@ -192,6 +192,18 @@ class PasswordResetFlowTest {
         assertEquals(HttpStatus.OK, login(email, "new-password").getStatusCode());
     }
 
+    // Counted in UTF-8 bytes like BCrypt does: 36 umlauts are 36 characters but 72 bytes.
+    @Test
+    void aNewPasswordMustFitIntoWhatBcryptHashes() {
+        String fits = "ä".repeat(36);
+        String tooLong = fits + "a";
+        TestAccounts.Session session = createAccount("bcrypt-length@example.com", "old-password");
+
+        assertEquals(HttpStatus.BAD_REQUEST, changePassword(session, "old-password", tooLong).getStatusCode());
+        assertEquals(HttpStatus.NO_CONTENT, changePassword(session, "old-password", fits).getStatusCode());
+        assertEquals(HttpStatus.OK, login("bcrypt-length@example.com", fits).getStatusCode());
+    }
+
     private TestAccounts.Session createAccount(String email, String password) {
         TestAccounts.create(userRepository, passwordEncoder, email, password);
         return TestAccounts.login(restTemplate, email, password);

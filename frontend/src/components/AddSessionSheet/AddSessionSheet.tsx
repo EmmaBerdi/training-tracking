@@ -328,7 +328,12 @@ export function AddSessionSheet({
             </div>
             <div className={`${styles.field} ${styles.grow}`}>
               <label htmlFor="type-icon">Icon (optional)</label>
-              <input id="type-icon" value={newIcon} onChange={(e) => setNewIcon(e.target.value)} />
+              <input
+                id="type-icon"
+                maxLength={MAX_LEN.sessionTypeIcon}
+                value={newIcon}
+                onChange={(e) => setNewIcon(e.target.value)}
+              />
             </div>
           </div>
           <button
@@ -537,6 +542,7 @@ export function AddSessionSheet({
         <textarea
           id="session-notes"
           rows={3}
+          maxLength={MAX_LEN.sessionNotes}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />

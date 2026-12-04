@@ -64,7 +64,7 @@ export const REPS_MAX = 999;
 
 /**
  * The longest text each field saves; mirrors the backend's `@Size` limits. The plan and logs are
- * saved whole, so one field over its limit would get every later save refused.
+ * saved whole, so one of their fields over its limit would get every later save refused.
  */
 export const MAX_LEN = {
   /** A plan's tab label. */
@@ -78,6 +78,11 @@ export const MAX_LEN = {
   /** A logged set's value; mirrors `StateService.MAX_VALUE_LENGTH`. */
   value: 64,
   sessionTypeLabel: 64,
+  sessionTypeIcon: 32,
+  /** A planned session's or series' note; mirrors `CreatePlannedSessionRequest.MAX_NOTES`. */
+  sessionNotes: 2000,
+  /** An account's address or display name. */
+  account: 255,
 } as const;
 
 /** How a side is named in text; empty for a bilateral exercise, which has none. */
