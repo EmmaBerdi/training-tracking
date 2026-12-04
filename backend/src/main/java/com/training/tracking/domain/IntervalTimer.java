@@ -14,6 +14,7 @@ import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * One round of an interval exercise: prepare once, then its intervals in order, each work and rest.
@@ -26,6 +27,9 @@ public class IntervalTimer {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "external_id", nullable = false, unique = true, updatable = false)
+    private UUID externalId = UUID.randomUUID();
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -45,6 +49,8 @@ public class IntervalTimer {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public UUID getExternalId() { return externalId; }
 
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }

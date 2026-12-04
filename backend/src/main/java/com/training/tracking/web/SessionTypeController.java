@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/session-types")
@@ -43,7 +44,7 @@ public class SessionTypeController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteType(@AuthenticationPrincipal UserPrincipal principal,
-                                            @PathVariable Long id) {
+                                            @PathVariable UUID id) {
         sessionTypeService.deleteCustomType(principal.id(), id);
         return ResponseEntity.noContent().build();
     }

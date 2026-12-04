@@ -19,7 +19,7 @@ export function loadPlannedSessions(from: string, to: string): Promise<PlannedSe
 export function createPlannedSession(input: {
   date: string;
   time?: string;
-  sessionTypeId: number;
+  sessionTypeId: string;
   dayId?: string;
   notes?: string;
 }): Promise<PlannedSession | null> {
@@ -27,8 +27,8 @@ export function createPlannedSession(input: {
 }
 
 export function updatePlannedSession(
-  id: number,
-  patch: { sessionTypeId: number; dayId?: string; notes?: string; scope?: EditScope },
+  id: string,
+  patch: { sessionTypeId: string; dayId?: string; notes?: string; scope?: EditScope },
 ): Promise<PlannedSession | SeriesChanged | null> {
   return request<PlannedSession | SeriesChanged>(`/planned-sessions/${id}`, {
     method: 'PUT',
@@ -37,7 +37,7 @@ export function updatePlannedSession(
 }
 
 export function reschedulePlannedSession(
-  id: number,
+  id: string,
   patch: { date: string; time?: string; scope?: EditScope },
 ): Promise<PlannedSession | SeriesChanged | null> {
   return request<PlannedSession | SeriesChanged>(`/planned-sessions/${id}/schedule`, {
@@ -48,7 +48,7 @@ export function reschedulePlannedSession(
 
 /** `rotation: 'shift'` on a skip answers 204: the rest of the rotation moved along with it. */
 export function updatePlannedSessionStatus(
-  id: number,
+  id: string,
   status: PlannedSessionStatus,
   rotation?: Rotation,
 ): Promise<PlannedSession | SeriesChanged | null> {
@@ -59,7 +59,7 @@ export function updatePlannedSessionStatus(
 }
 
 export function deletePlannedSession(
-  id: number,
+  id: string,
   scope?: EditScope,
   rotation?: Rotation,
 ): Promise<boolean> {

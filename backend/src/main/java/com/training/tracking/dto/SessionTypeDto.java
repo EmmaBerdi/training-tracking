@@ -1,7 +1,9 @@
 package com.training.tracking.dto;
 
+import java.util.UUID;
+
 public record SessionTypeDto(
-        Long id,
+        UUID id,
         String label,
         String color,
         String icon,

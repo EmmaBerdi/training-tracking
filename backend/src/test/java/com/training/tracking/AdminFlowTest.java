@@ -52,6 +52,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -180,7 +181,7 @@ class AdminFlowTest {
     @Test
     void resendingRetiresTheEarlierLink() {
         TestAccounts.Session admin = session(createAccount("admin-resend", true));
-        Long id = post("/api/admin/users", new InviteUserRequest("resend@example.com", null), admin,
+        UUID id = post("/api/admin/users", new InviteUserRequest("resend@example.com", null), admin,
                 InvitationResponse.class).getBody().user().id();
         String first = lastMailedToken();
 
@@ -196,11 +197,12 @@ class AdminFlowTest {
     @Test
     void anExpiredOrUnknownLinkIsRejected() {
         TestAccounts.Session admin = session(createAccount("admin-expired", true));
-        Long id = post("/api/admin/users", new InviteUserRequest("expired@example.com", null), admin,
+        UUID id = post("/api/admin/users", new InviteUserRequest("expired@example.com", null), admin,
                 InvitationResponse.class).getBody().user().id();
         String token = lastMailedToken();
 
-        Invitation invitation = invitationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(id).orElseThrow();
+        Invitation invitation = invitationRepository.findFirstByUserIdOrderByCreatedAtDescIdDesc(
+                userRepository.findByExternalId(id).orElseThrow().getId()).orElseThrow();
         invitation.setExpiresAt(Instant.now().minusSeconds(1));
         invitationRepository.save(invitation);
 
@@ -234,17 +236,17 @@ class AdminFlowTest {
         User member = createAccount("deactivated", false);
         TestAccounts.Session memberSession = session(member);
 
-        assertThat(post("/api/admin/users/" + adminUser.getId() + "/deactivate", null, admin).getStatusCode())
+        assertThat(post("/api/admin/users/" + adminUser.getExternalId() + "/deactivate", null, admin).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
 
         ResponseEntity<AdminUserDto> deactivated =
-                post("/api/admin/users/" + member.getId() + "/deactivate", null, admin, AdminUserDto.class);
+                post("/api/admin/users/" + member.getExternalId() + "/deactivate", null, admin, AdminUserDto.class);
         assertThat(deactivated.getBody().status()).isEqualTo(User.STATUS_DEACTIVATED);
         assertThat(TestAccounts.refresh(restTemplate, memberSession).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(login(member.getEmail(), "correct-password").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        assertThat(post("/api/admin/users/" + member.getId() + "/reactivate", null, admin).getStatusCode())
+        assertThat(post("/api/admin/users/" + member.getExternalId() + "/reactivate", null, admin).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(login(member.getEmail(), "correct-password").getStatusCode()).isEqualTo(HttpStatus.OK);
     }
@@ -260,12 +262,12 @@ class AdminFlowTest {
         String list = get("/api/admin/users", admin).getBody();
         assertThat(list).contains(member.getEmail()).doesNotContain("Geheimplan", "Intervalle");
 
-        assertThat(delete(member.getId(), "someone-else@example.com", admin).getStatusCode())
+        assertThat(delete(member.getExternalId(), "someone-else@example.com", admin).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(delete(adminUser.getId(), adminUser.getEmail(), admin).getStatusCode())
+        assertThat(delete(adminUser.getExternalId(), adminUser.getEmail(), admin).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
 
-        assertThat(delete(member.getId(), member.getEmail().toUpperCase(), admin).getStatusCode())
+        assertThat(delete(member.getExternalId(), member.getEmail().toUpperCase(), admin).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(userRepository.findById(member.getId())).isEmpty();
         assertThat(sessionTypeRepository.findAll()).noneMatch(t -> member.getId().equals(t.getUserId()));
@@ -277,7 +279,7 @@ class AdminFlowTest {
 
     /** A plan under a custom type, a log, a series, a one-off session and a timer. */
     private void fillWithTrainingData(TestAccounts.Session owner) {
-        Long typeId = post("/api/session-types", new CreateSessionTypeRequest("Klettern", null, null),
+        UUID typeId = post("/api/session-types", new CreateSessionTypeRequest("Klettern", null, null),
                 owner, SessionTypeDto.class).getBody().id();
         DayDto day = new DayDto("geheim", "GEH", typeId, "Geheimplan", List.of());
         SessionDto log = new SessionDto("2026-08-20", "geheim", Map.of(), List.of(), null, null, null, null);
@@ -332,7 +334,7 @@ class AdminFlowTest {
         return exchange(HttpMethod.POST, path, body, as, type);
     }
 
-    private ResponseEntity<String> delete(Long id, String confirmEmail, TestAccounts.Session as) {
+    private ResponseEntity<String> delete(UUID id, String confirmEmail, TestAccounts.Session as) {
         return exchange(HttpMethod.DELETE, "/api/admin/users/" + id, new DeleteUserRequest(confirmEmail), as,
                 String.class);
     }

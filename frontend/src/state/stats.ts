@@ -335,7 +335,7 @@ export interface Consistency {
 export function consistency(sessions: PlannedSession[], from: string, today: string): Consistency {
   const inRange = sessions.filter((s) => s.date >= from && s.date <= today);
   const due = inRange.filter((s) => s.date < today || s.status !== 'planned');
-  const byWeek = new Map<string, Map<number, TypeTotal>>();
+  const byWeek = new Map<string, Map<string, TypeTotal>>();
   for (let w = weekStart(from); w <= today; w = shiftDays(w, 7)) byWeek.set(w, new Map());
 
   for (const s of [...inRange].sort((a, b) => a.date.localeCompare(b.date))) {

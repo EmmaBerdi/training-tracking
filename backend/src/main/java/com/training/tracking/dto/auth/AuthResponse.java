@@ -1,5 +1,7 @@
 package com.training.tracking.dto.auth;
 
+import java.util.UUID;
+
 /**
  * {@code admin} only decides whether the client shows the admin menu; the server checks it itself.
  * {@code userId} keys the copy of the account's data the client keeps for working offline. The
@@ -11,6 +13,6 @@ public record AuthResponse(
         String email,
         String displayName,
         boolean admin,
-        long userId
+        UUID userId
 ) {
 }

@@ -28,11 +28,11 @@ interface AddSessionSheetProps {
     color?: string;
     icon?: string;
   }) => Promise<SessionType | null>;
-  onDeleteType: (id: number) => Promise<boolean>;
+  onDeleteType: (id: string) => Promise<boolean>;
   onSubmit?: (input: {
     date: string;
     time?: string;
-    sessionTypeId: number;
+    sessionTypeId: string;
     dayId?: string;
     notes?: string;
   }) => void;
@@ -78,7 +78,7 @@ export function AddSessionSheet({
   const [time, setTime] = useState(rule?.time ?? '');
   // A time is the exception, not the rule: a planned session is a day entry unless asked otherwise.
   const [timed, setTimed] = useState(Boolean(rule?.time));
-  const [sessionTypeId, setSessionTypeId] = useState<number | null>(
+  const [sessionTypeId, setSessionTypeId] = useState<string | null>(
     rule?.sessionTypeId ?? types[0]?.id ?? null,
   );
   const [notes, setNotes] = useState(rule?.notes ?? '');
@@ -121,7 +121,7 @@ export function AddSessionSheet({
   const offersPlans = plansForType(days, sessionTypeId, attached).length > 0;
 
   /** Plans belong to a type, so switching the type drops the plans picked for the old one. */
-  const selectType = (id: number | null) => {
+  const selectType = (id: string | null) => {
     if (id === sessionTypeId) return;
     setSessionTypeId(id);
     setDayId('');

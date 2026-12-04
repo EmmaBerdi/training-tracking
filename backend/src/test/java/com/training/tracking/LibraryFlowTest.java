@@ -165,9 +165,9 @@ class LibraryFlowTest {
     void nobodyElseChangesOrDeletesAnEntry() {
         TestAccounts.Session owner = createAccount("library-guard@example.com");
         TestAccounts.Session other = createAccount("library-guard-other@example.com");
-        Long sharedId = send(owner, HttpMethod.POST, "/api/library", entry("Qgd Geteilt", true),
+        UUID sharedId = send(owner, HttpMethod.POST, "/api/library", entry("Qgd Geteilt", true),
                 LibraryExerciseDto.class).getBody().id();
-        Long builtInId = search(other, "?q={q}", "plank").get(0).id();
+        UUID builtInId = search(other, "?q={q}", "plank").get(0).id();
 
         assertThat(send(other, HttpMethod.PUT, "/api/library/" + sharedId, entry("Übernommen", true), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -183,15 +183,15 @@ class LibraryFlowTest {
     @Test
     void anAdminRemovesSharedEntriesButNotPrivateOrBuiltInOnes() {
         TestAccounts.Session owner = createAccount("library-admin-owner@example.com");
-        Long sharedId = send(owner, HttpMethod.POST, "/api/library", entry("Qad Geteilt", true),
+        UUID sharedId = send(owner, HttpMethod.POST, "/api/library", entry("Qad Geteilt", true),
                 LibraryExerciseDto.class).getBody().id();
-        Long privateId = send(owner, HttpMethod.POST, "/api/library", entry("Qad Privat", false),
+        UUID privateId = send(owner, HttpMethod.POST, "/api/library", entry("Qad Privat", false),
                 LibraryExerciseDto.class).getBody().id();
         User adminUser = TestAccounts.create(userRepository, passwordEncoder, "library-admin@example.com", "password");
         adminUser.setAdmin(true);
         userRepository.save(adminUser);
         TestAccounts.Session admin = TestAccounts.login(restTemplate, "library-admin@example.com", "password");
-        Long builtInId = search(admin, "?q={q}", "plank").get(0).id();
+        UUID builtInId = search(admin, "?q={q}", "plank").get(0).id();
 
         assertThat(search(admin, "?q={q}", "qad")).singleElement()
                 .extracting(LibraryExerciseDto::own, LibraryExerciseDto::removable).containsExactly(false, true);
@@ -212,7 +212,7 @@ class LibraryFlowTest {
         TestAccounts.Session owner = createAccount("library-names@example.com");
         TestAccounts.Session other = createAccount("library-names-other@example.com");
         send(owner, HttpMethod.POST, "/api/library", entry("Qnm Rudern", false), LibraryExerciseDto.class);
-        Long secondId = send(owner, HttpMethod.POST, "/api/library", entry("Qnm Ziehen", false),
+        UUID secondId = send(owner, HttpMethod.POST, "/api/library", entry("Qnm Ziehen", false),
                 LibraryExerciseDto.class).getBody().id();
 
         assertThat(send(owner, HttpMethod.POST, "/api/library", entry("QNM RUDERN", false), String.class)
@@ -234,7 +234,7 @@ class LibraryFlowTest {
         TestAccounts.Session first = createAccount("library-dup-first@example.com");
         TestAccounts.Session second = createAccount("library-dup-second@example.com");
         send(first, HttpMethod.POST, "/api/library", entry("Qdp Rudern", true), LibraryExerciseDto.class);
-        Long privateCopy = send(second, HttpMethod.POST, "/api/library", entry("air bike", false),
+        UUID privateCopy = send(second, HttpMethod.POST, "/api/library", entry("air bike", false),
                 LibraryExerciseDto.class).getBody().id();
 
         // A built-in name, in any case, whether created shared or switched to shared later.
@@ -251,7 +251,7 @@ class LibraryFlowTest {
         // An owner keeps sharing their own entry when they save it again.
         assertThat(send(first, HttpMethod.POST, "/api/library", entry("Qdp Rudern 2", true), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        Long firstShared = search(first, "?q={q}", "qdp rudern").stream()
+        UUID firstShared = search(first, "?q={q}", "qdp rudern").stream()
                 .filter(e -> e.name().equals("Qdp Rudern")).findFirst().orElseThrow().id();
         assertThat(send(first, HttpMethod.PUT, "/api/library/" + firstShared, entry("Qdp Rudern", true), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -281,7 +281,7 @@ class LibraryFlowTest {
         TestAccounts.Session other = createAccount("library-photo-other@example.com");
         Long ownerId = userRepository.findByNormalizedEmail("library-photo-owner@example.com").orElseThrow().getId();
         UUID photo = photo(ownerId);
-        Long entryId = send(owner, HttpMethod.POST, "/api/library",
+        UUID entryId = send(owner, HttpMethod.POST, "/api/library",
                 new LibraryExerciseRequest("Qph Rudern", "kg", false, null, 3, "8", null, true, List.of(photo.toString())),
                 LibraryExerciseDto.class).getBody().id();
 
@@ -320,7 +320,7 @@ class LibraryFlowTest {
         TestAccounts.Session owner = createAccount("library-photo-sweep@example.com");
         Long ownerId = userRepository.findByNormalizedEmail("library-photo-sweep@example.com").orElseThrow().getId();
         UUID photo = photo(ownerId);
-        Long entryId = send(owner, HttpMethod.POST, "/api/library",
+        UUID entryId = send(owner, HttpMethod.POST, "/api/library",
                 new LibraryExerciseRequest("Qsw Dips", "bw", false, null, 3, "8", null, false, List.of(photo.toString())),
                 LibraryExerciseDto.class).getBody().id();
         // Past the upload grace, so only the library's reference keeps it.
@@ -343,9 +343,9 @@ class LibraryFlowTest {
     void someoneElsesPrivateEntryCannotBePicked() {
         TestAccounts.Session owner = createAccount("library-pick-owner@example.com");
         TestAccounts.Session other = createAccount("library-pick-other@example.com");
-        Long privateId = send(owner, HttpMethod.POST, "/api/library", entry("Qpk Privat", false),
+        UUID privateId = send(owner, HttpMethod.POST, "/api/library", entry("Qpk Privat", false),
                 LibraryExerciseDto.class).getBody().id();
-        Long builtInId = search(other, "?q={q}", "plank").get(0).id();
+        UUID builtInId = search(other, "?q={q}", "plank").get(0).id();
 
         assertThat(send(other, HttpMethod.POST, "/api/library/" + privateId + "/pick", null, String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -356,7 +356,7 @@ class LibraryFlowTest {
     void anAdminGivesABuiltInEntryPhotosEveryoneCanSeeAndPick() {
         TestAccounts.Session admin = createAdmin("library-photo-admin@example.com");
         TestAccounts.Session user = createAccount("library-photo-user@example.com");
-        Long airBike = builtIn("Air_Bike");
+        UUID airBike = builtIn("Air_Bike");
         String photo = uploadLibraryPhoto(admin).getBody().id();
 
         ResponseEntity<LibraryExerciseDto> set = send(admin, HttpMethod.PUT, "/api/admin/library/" + airBike + "/images",
@@ -380,7 +380,7 @@ class LibraryFlowTest {
     @Test
     void onlyAdminsManageLibraryPhotos() {
         TestAccounts.Session user = createAccount("library-photo-member@example.com");
-        Long squat = builtIn("Barbell_Squat");
+        UUID squat = builtIn("Barbell_Squat");
 
         assertThat(uploadLibraryPhoto(user).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(send(user, HttpMethod.PUT, "/api/admin/library/" + squat + "/images",
@@ -393,8 +393,8 @@ class LibraryFlowTest {
         TestAccounts.Session user = createAccount("library-photo-guard-user@example.com");
         Long adminId = userRepository.findByNormalizedEmail("library-photo-guard@example.com").orElseThrow().getId();
         Long userId = userRepository.findByNormalizedEmail("library-photo-guard-user@example.com").orElseThrow().getId();
-        Long squat = builtIn("Barbell_Squat");
-        Long sharedId = send(user, HttpMethod.POST, "/api/library", entry("Qlg Geteilt", true),
+        UUID squat = builtIn("Barbell_Squat");
+        UUID sharedId = send(user, HttpMethod.POST, "/api/library", entry("Qlg Geteilt", true),
                 LibraryExerciseDto.class).getBody().id();
         String libraryPhoto = uploadLibraryPhoto(admin).getBody().id();
 
@@ -417,7 +417,7 @@ class LibraryFlowTest {
     @Test
     void aLibraryPhotoGoesOnceNoBuiltInEntryShowsIt() {
         TestAccounts.Session admin = createAdmin("library-photo-sweep-admin@example.com");
-        Long abRoller = builtIn("Ab_Roller");
+        UUID abRoller = builtIn("Ab_Roller");
         UUID kept = UUID.fromString(uploadLibraryPhoto(admin).getBody().id());
         UUID dropped = UUID.fromString(uploadLibraryPhoto(admin).getBody().id());
         UUID neverUsed = UUID.fromString(uploadLibraryPhoto(admin).getBody().id());
@@ -497,10 +497,10 @@ class LibraryFlowTest {
     }
 
     /** The built-in entry imported under the dataset's id {@code sourceRef}. */
-    private Long builtIn(String sourceRef) {
+    private UUID builtIn(String sourceRef) {
         return libraryExerciseRepository.findAllBySource(LibraryExercise.SOURCE_FREE_EXERCISE_DB).stream()
                 .filter(e -> e.getSourceRef().equals(sourceRef))
-                .findFirst().orElseThrow().getId();
+                .findFirst().orElseThrow().getExternalId();
     }
 
     private ResponseEntity<ExerciseImageDto> uploadLibraryPhoto(TestAccounts.Session session) {
@@ -532,7 +532,7 @@ class LibraryFlowTest {
                 new MockMultipartFile("file", "setup.jpg", "image/jpeg", out.toByteArray())).getId();
     }
 
-    private LibraryPickDto pick(TestAccounts.Session session, Long entryId) {
+    private LibraryPickDto pick(TestAccounts.Session session, UUID entryId) {
         ResponseEntity<LibraryPickDto> res = send(session, HttpMethod.POST, "/api/library/" + entryId + "/pick", null,
                 LibraryPickDto.class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);

@@ -8,12 +8,14 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface IntervalTimerRepository extends JpaRepository<IntervalTimer, Long> {
     List<IntervalTimer> findAllByUserIdOrderById(Long userId);
 
-    Optional<IntervalTimer> findByIdAndUserId(Long id, Long userId);
+    Optional<IntervalTimer> findByExternalIdAndUserId(UUID externalId, Long userId);
 
-    @Query("SELECT t.id FROM IntervalTimer t WHERE t.userId = :userId AND t.id IN :ids")
-    List<Long> findOwnedIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
+    @Query("SELECT t FROM IntervalTimer t WHERE t.userId = :userId AND t.externalId IN :externalIds")
+    List<IntervalTimer> findOwned(@Param("userId") Long userId,
+                                  @Param("externalIds") Collection<UUID> externalIds);
 }

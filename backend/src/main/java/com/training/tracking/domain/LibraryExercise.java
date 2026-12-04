@@ -35,6 +35,9 @@ public class LibraryExercise {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "external_id", nullable = false, unique = true, updatable = false)
+    private UUID externalId = UUID.randomUUID();
+
     /** Null means a built-in entry, visible to everyone; otherwise an entry owned by this user. */
     @Column(name = "user_id")
     private Long userId;
@@ -87,6 +90,8 @@ public class LibraryExercise {
     private Instant updatedAt;
 
     public Long getId() { return id; }
+
+    public UUID getExternalId() { return externalId; }
     public void setId(Long id) { this.id = id; }
 
     public Long getUserId() { return userId; }

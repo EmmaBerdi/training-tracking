@@ -13,14 +13,14 @@ interface ImportPlanSheetProps {
   types: SessionType[];
   onAddType: (input: { label: string; color?: string }) => Promise<SessionType | null>;
   /** `typeFor` maps each activity label of the file ('' = none given) to the chosen session type. */
-  onImport: (plan: ImportedPlan, typeFor: Record<string, number>) => void;
+  onImport: (plan: ImportedPlan, typeFor: Record<string, string>) => void;
 }
 
 export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetProps) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [plan, setPlan] = useState<ImportedPlan | null>(null);
-  const [typeFor, setTypeFor] = useState<Record<string, number>>({});
+  const [typeFor, setTypeFor] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -36,7 +36,7 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
     setErrors([]);
     setPlan(result.plan);
     // Only exact label matches are preselected; anything else is left for the user to decide.
-    const matched: Record<string, number> = {};
+    const matched: Record<string, string> = {};
     for (const label of importedTypeLabels(result.plan)) {
       const type = matchSessionType(label, types);
       if (type) matched[label] = type.id;

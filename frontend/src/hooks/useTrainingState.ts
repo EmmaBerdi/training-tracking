@@ -64,7 +64,7 @@ export interface Selection {
 export interface DayInput {
   title: string;
   short: string;
-  sessionTypeId: number;
+  sessionTypeId: string;
 }
 
 /**
@@ -74,7 +74,7 @@ export interface DayInput {
 export function useTrainingState(
   notify: (message: string) => void,
   selection: Selection,
-  userId: number,
+  userId: string,
 ) {
   const [state, setState] = useState<AppState>(() => ({ plan: emptyPlan(), logs: [] }));
   const [open, setOpen] = useState<string | null>(null);
@@ -264,12 +264,12 @@ export function useTrainingState(
     [updatePlan],
   );
   const setExerciseTimer = useCallback(
-    (ref: BlockRef, exId: string, timerId: number | undefined) =>
+    (ref: BlockRef, exId: string, timerId: string | undefined) =>
       updatePlan((p) => planOps.setExerciseTimer(p, ref, exId, timerId)),
     [updatePlan],
   );
   const clearTimer = useCallback(
-    (timerId: number) => updatePlan((p) => planOps.clearTimer(p, timerId)),
+    (timerId: string) => updatePlan((p) => planOps.clearTimer(p, timerId)),
     [updatePlan],
   );
   const setExerciseText = useCallback(

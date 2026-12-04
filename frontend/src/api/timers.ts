@@ -9,10 +9,10 @@ export function createTimer(input: IntervalTimerInput): Promise<IntervalTimer | 
   return request<IntervalTimer>('/timers', { method: 'POST', body: input });
 }
 
-export function updateTimer(id: number, input: IntervalTimerInput): Promise<IntervalTimer | null> {
+export function updateTimer(id: string, input: IntervalTimerInput): Promise<IntervalTimer | null> {
   return request<IntervalTimer>(`/timers/${id}`, { method: 'PUT', body: input });
 }
 
-export function deleteTimer(id: number): Promise<boolean> {
+export function deleteTimer(id: string): Promise<boolean> {
   return requestOk(`/timers/${id}`, { method: 'DELETE' });
 }

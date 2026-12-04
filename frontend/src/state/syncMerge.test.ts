@@ -7,7 +7,7 @@ function log(date: string, dayId: string, vals: Record<string, SessionValues> = 
 }
 
 function day(id: string, title = id): Day {
-  return { id, short: id.toUpperCase(), title, sessionTypeId: 1, blocks: [] };
+  return { id, short: id.toUpperCase(), title, sessionTypeId: 'kraft', blocks: [] };
 }
 
 function state(logs: WorkoutLog[], days: Day[] = [], warmup: string[] = []): AppState {

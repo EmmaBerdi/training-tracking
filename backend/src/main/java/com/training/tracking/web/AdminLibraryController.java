@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.UUID;
+
 /**
  * Photos of the built-in library entries. Under {@code /api/admin/**}, so only an active admin gets
  * here; see {@code AdminAccess}.
@@ -47,7 +49,7 @@ public class AdminLibraryController {
 
     @PutMapping("/{id}/images")
     public LibraryExerciseDto setPhotos(@AuthenticationPrincipal UserPrincipal principal,
-                                        @PathVariable Long id,
+                                        @PathVariable UUID id,
                                         @Valid @RequestBody LibraryPhotosRequest request) {
         return libraryExerciseService.setLibraryPhotos(principal.id(), id, request.imageIds());
     }

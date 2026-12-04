@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/timers")
@@ -44,14 +45,14 @@ public class IntervalTimerController {
 
     @PutMapping("/{id}")
     public IntervalTimerDto updateTimer(@AuthenticationPrincipal UserPrincipal principal,
-                                        @PathVariable Long id,
+                                        @PathVariable UUID id,
                                         @Valid @RequestBody IntervalTimerRequest request) {
         return timerService.updateTimer(principal.id(), id, request);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTimer(@AuthenticationPrincipal UserPrincipal principal,
-                                            @PathVariable Long id) {
+                                            @PathVariable UUID id) {
         timerService.deleteTimer(principal.id(), id);
         return ResponseEntity.noContent().build();
     }

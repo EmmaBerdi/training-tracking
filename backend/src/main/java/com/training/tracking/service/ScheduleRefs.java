@@ -10,6 +10,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Lookups and parsing shared by planned sessions, recurring rules and the plan save. */
 @Component
@@ -24,13 +27,19 @@ public class ScheduleRefs {
     }
 
     /** A global default type, or one owned by this user; anything else reads as not found. */
-    public SessionType sessionType(Long userId, Long sessionTypeId) {
-        SessionType type = sessionTypeRepository.findById(sessionTypeId)
+    public SessionType sessionType(Long userId, UUID sessionTypeId) {
+        SessionType type = sessionTypeRepository.findByExternalId(sessionTypeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "session type not found"));
         if (type.getUserId() != null && !type.getUserId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "session type not found");
         }
         return type;
+    }
+
+    /** The external id of every type this user may see, by internal id: the global ones and their own. */
+    public Map<Long, UUID> sessionTypeExternalIds(Long userId) {
+        return sessionTypeRepository.findAllByUserIdIsNullOrUserId(userId).stream()
+                .collect(Collectors.toMap(SessionType::getId, SessionType::getExternalId));
     }
 
     /** Validates that the plan exists right now, and returns the key to store. Null stays null. */

@@ -135,12 +135,12 @@ describe('parsePlanImport', () => {
 
 describe('session types', () => {
   const types: SessionType[] = [
-    { id: 1, label: 'Laufen', custom: false },
-    { id: 2, label: 'Kraft', custom: false },
+    { id: 'laufen', label: 'Laufen', custom: false },
+    { id: 'kraft', label: 'Kraft', custom: false },
   ];
 
   it('matches labels ignoring case and spaces, but nothing looser', () => {
-    expect(matchSessionType(' kraft ', types)?.id).toBe(2);
+    expect(matchSessionType(' kraft ', types)?.id).toBe('kraft');
     expect(matchSessionType('Krafttraining', types)).toBeUndefined();
     expect(matchSessionType('', types)).toBeUndefined();
   });
@@ -156,14 +156,14 @@ describe('session types', () => {
 describe('mergeImport', () => {
   const existing: Plan = {
     warmup: ['cat-cow', 'Seilspringen'],
-    days: [{ id: 'old', short: 'X', title: 'Alt', sessionTypeId: 1, blocks: [] }],
+    days: [{ id: 'old', short: 'X', title: 'Alt', sessionTypeId: 'laufen', blocks: [] }],
   };
 
   it('appends the days with fresh ids and the chosen type, keeping existing ones', () => {
-    const days = toDays(parsed(), { Kraft: 2 });
+    const days = toDays(parsed(), { Kraft: 'kraft' });
     const plan = mergeImport(existing, days, []);
     expect(plan.days.map((d) => d.title)).toEqual(['Alt', 'Unterkörper']);
-    expect(days[0]).toMatchObject({ sessionTypeId: 2, short: 'A' });
+    expect(days[0]).toMatchObject({ sessionTypeId: 'kraft', short: 'A' });
     expect(days[0].id).not.toBe('old');
     expect(days[0]).not.toHaveProperty('sessionType');
   });

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import java.util.UUID;
 
 import static com.training.tracking.dto.CreatePlannedSessionRequest.MAX_NOTES;
 
@@ -13,7 +14,7 @@ import static com.training.tracking.dto.CreatePlannedSessionRequest.MAX_NOTES;
  * the definition they were generated with, which is what "ab hier" means everywhere else too.
  */
 public record UpdateRecurringRuleRequest(
-        @NotNull Long sessionTypeId,
+        @NotNull UUID sessionTypeId,
         String dayId,
         String time,
         @Size(max = MAX_NOTES) String notes,

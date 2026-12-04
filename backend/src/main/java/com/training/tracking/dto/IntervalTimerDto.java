@@ -1,9 +1,10 @@
 package com.training.tracking.dto;
 
 import java.util.List;
+import java.util.UUID;
 
 public record IntervalTimerDto(
-        Long id,
+        UUID id,
         String name,
         int prepareSec,
         List<TimerStepDto> steps

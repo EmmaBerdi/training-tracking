@@ -22,7 +22,7 @@ import { createRecurringRule, loadRecurringRule, updateRecurringRule } from '../
 import { loadKept } from '../api/offlineStore';
 import { monthRange } from '../utils/date';
 
-export function usePlannedSessions(notify: (message: string) => void, userId: number) {
+export function usePlannedSessions(notify: (message: string) => void, userId: string) {
   const [sessions, setSessions] = useState<PlannedSession[]>([]);
   const [types, setTypes] = useState<SessionType[]>([]);
   const [range, setRange] = useState(() => monthRange(new Date()));
@@ -73,7 +73,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
   const optimistically = useCallback(
     async <T>(
       patch: (session: PlannedSession) => PlannedSession,
-      id: number,
+      id: string,
       send: () => Promise<T | null>,
       failure: string,
     ): Promise<T | null> => {
@@ -105,7 +105,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
     async (input: {
       date: string;
       time?: string;
-      sessionTypeId: number;
+      sessionTypeId: string;
       dayId?: string;
       notes?: string;
     }) => {
@@ -122,8 +122,8 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
 
   const updateSession = useCallback(
     (
-      id: number,
-      patch: { sessionTypeId: number; dayId?: string; notes?: string },
+      id: string,
+      patch: { sessionTypeId: string; dayId?: string; notes?: string },
       scope: EditScope = 'one',
     ) =>
       optimistically(
@@ -136,7 +136,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
   );
 
   const reschedule = useCallback(
-    (id: number, date: string, time?: string, scope: EditScope = 'one') =>
+    (id: string, date: string, time?: string, scope: EditScope = 'one') =>
       optimistically(
         (s) => (scope === 'one' ? { ...s, date, time } : s),
         id,
@@ -148,7 +148,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
 
   /** `rotation: 'shift'` carries the plan of a skipped occurrence over to the next date. */
   const markStatus = useCallback(
-    (id: number, status: PlannedSessionStatus, rotation?: Rotation) =>
+    (id: string, status: PlannedSessionStatus, rotation?: Rotation) =>
       optimistically(
         (s) => ({ ...s, status }),
         id,
@@ -159,7 +159,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
   );
 
   const removeSession = useCallback(
-    async (id: number, scope: EditScope = 'one', rotation?: Rotation) => {
+    async (id: string, scope: EditScope = 'one', rotation?: Rotation) => {
       let removed: PlannedSession | undefined;
       setSessions((prev) =>
         prev.filter((s) => {
@@ -195,7 +195,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
   );
 
   const loadRule = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       const rule = await loadRecurringRule(id);
       if (!rule) notify('Serie konnte nicht geladen werden');
       return rule;
@@ -205,7 +205,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
 
   /** Redefines a series from `input.from` onwards, which re-plans every occurrence after it. */
   const updateRule = useCallback(
-    async (id: number, input: RuleUpdate) => {
+    async (id: string, input: RuleUpdate) => {
       const updated = await updateRecurringRule(id, input);
       if (!updated) {
         notify('Serie konnte nicht gespeichert werden');
@@ -231,7 +231,7 @@ export function usePlannedSessions(notify: (message: string) => void, userId: nu
   );
 
   const removeSessionType = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       let removed: SessionType | undefined;
       setTypes((prev) =>
         prev.filter((t) => {

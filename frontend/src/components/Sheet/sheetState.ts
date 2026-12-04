@@ -47,7 +47,7 @@ export type SheetState =
    * Saving an exercise to the user's library. With `edit`, an own entry is being changed, and the
    * picker it was opened from at `edit.ref` comes back afterwards.
    */
-  | { type: 'libraryEntry'; input: LibraryEntryInput; edit?: { id: number; ref: BlockRef } }
+  | { type: 'libraryEntry'; input: LibraryEntryInput; edit?: { id: string; ref: BlockRef } }
   /** An admin managing a built-in entry's photos; the picker at `ref` comes back afterwards. */
   | { type: 'libraryPhotos'; entry: LibraryExercise; ref: BlockRef }
   | null;

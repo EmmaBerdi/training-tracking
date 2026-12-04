@@ -7,6 +7,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 public interface RecurringRuleRepository extends JpaRepository<RecurringRule, Long> {
 
@@ -39,4 +41,6 @@ public interface RecurringRuleRepository extends JpaRepository<RecurringRule, Lo
                                               @Param("from") LocalDate from);
 
     long countBySessionTypeId(Long sessionTypeId);
+
+    Optional<RecurringRule> findByExternalIdAndUserId(UUID externalId, Long userId);
 }

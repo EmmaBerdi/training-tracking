@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Email lookups take an already lower-cased address and compare it with lower(email), so accounts
@@ -16,6 +17,8 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where lower(u.email) = :email")
     Optional<User> findByNormalizedEmail(String email);
+
+    Optional<User> findByExternalId(UUID externalId);
 
     @Query("select count(u) > 0 from User u where lower(u.email) = :email")
     boolean existsByNormalizedEmail(String email);

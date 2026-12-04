@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import java.util.UUID;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExerciseDto(
@@ -39,7 +40,7 @@ public record ExerciseDto(
         /** Index into {@link #steps} of the step the exercise is at; null without steps. */
         @Min(0) Integer step,
         /** The interval timer this exercise runs; must be one of the caller's. */
-        Long timerId,
+        UUID timerId,
         /**
          * Planned warm-up sets before the working sets; null when there are none. Also null from a
          * client that predates warm-up sets, whose save keeps the stored count, as with {@link #steps}.

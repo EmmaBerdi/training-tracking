@@ -6,10 +6,10 @@ let nextId = 1;
 
 function session(
   date: string,
-  sessionTypeId: number,
+  sessionTypeId: string,
   status: PlannedSessionStatus = 'planned',
 ): PlannedSession {
-  return { id: nextId++, date, sessionTypeId, status };
+  return { id: String(nextId++), date, sessionTypeId, status };
 }
 
 // October 2026: the grid opens on Mon 28 Sep, and 1 Oct is a Thursday.
@@ -19,10 +19,10 @@ describe('weekly totals', () => {
   it('counts planned, done and skipped per type within each week', () => {
     const totals = weekTotals(
       [
-        session('2026-10-12', 2, 'done'),
-        session('2026-10-14', 1, 'skipped'),
-        session('2026-10-15', 2, 'done'),
-        session('2026-10-17', 2),
+        session('2026-10-12', 'kraft', 'done'),
+        session('2026-10-14', 'laufen', 'skipped'),
+        session('2026-10-15', 'kraft', 'done'),
+        session('2026-10-17', 'kraft'),
       ],
       OCTOBER,
     );
@@ -32,8 +32,8 @@ describe('weekly totals', () => {
         start: '2026-10-12',
         week: 42,
         types: [
-          { sessionTypeId: 2, total: 3, done: 2, skipped: 0 },
-          { sessionTypeId: 1, total: 1, done: 0, skipped: 1 },
+          { sessionTypeId: 'kraft', total: 3, done: 2, skipped: 0 },
+          { sessionTypeId: 'laufen', total: 1, done: 0, skipped: 1 },
         ],
       },
     ]);
@@ -41,7 +41,11 @@ describe('weekly totals', () => {
 
   it('keeps a week that straddles the month whole, and leaves out empty weeks', () => {
     const totals = weekTotals(
-      [session('2026-09-28', 3, 'done'), session('2026-10-04', 3), session('2026-10-20', 3)],
+      [
+        session('2026-09-28', 'yoga', 'done'),
+        session('2026-10-04', 'yoga'),
+        session('2026-10-20', 'yoga'),
+      ],
       OCTOBER,
     );
 
@@ -53,6 +57,6 @@ describe('weekly totals', () => {
 
   it('skips grid weeks that lie entirely in the next month', () => {
     // The last grid row of October 2026 is 2–8 Nov: loaded with the month, but not part of it.
-    expect(weekTotals([session('2026-11-04', 1)], OCTOBER)).toEqual([]);
+    expect(weekTotals([session('2026-11-04', 'laufen')], OCTOBER)).toEqual([]);
   });
 });

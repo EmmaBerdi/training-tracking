@@ -29,6 +29,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -118,8 +119,8 @@ public class CalendarFeedService {
         LocalDate today = LocalDate.now(zone);
         List<PlannedSessionDto> sessions =
                 plannedSessionService.listByRange(userId, today.minusDays(DAYS_BACK), today.plusDays(DAYS_AHEAD));
-        Map<Long, String> typeLabels = sessionTypeRepository.findAllByUserIdIsNullOrUserId(userId).stream()
-                .collect(Collectors.toMap(SessionType::getId, SessionType::getLabel));
+        Map<UUID, String> typeLabels = sessionTypeRepository.findAllByUserIdIsNullOrUserId(userId).stream()
+                .collect(Collectors.toMap(SessionType::getExternalId, SessionType::getLabel));
         Map<String, String> planTitles = dayRepository.findAllByUserIdOrderByPosition(userId).stream()
                 .collect(Collectors.toMap(Day::getDayKey, Day::getTitle));
 
@@ -144,7 +145,7 @@ public class CalendarFeedService {
         return ics.line("END", "VCALENDAR").build();
     }
 
-    private void writeEvent(IcsWriter ics, PlannedSessionDto session, Map<Long, String> typeLabels,
+    private void writeEvent(IcsWriter ics, PlannedSessionDto session, Map<UUID, String> typeLabels,
                             Map<String, String> planTitles, Instant now, String uidDomain) {
         LocalDate date = LocalDate.parse(session.date());
         ics.line("BEGIN", "VEVENT")

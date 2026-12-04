@@ -180,7 +180,7 @@ export function matchSessionType(label: string, types: SessionType[]): SessionTy
 }
 
 /** The imported days as plan days, each bound to the session type chosen for its label. */
-export function toDays(imported: ImportedPlan, typeFor: Record<string, number>): Day[] {
+export function toDays(imported: ImportedPlan, typeFor: Record<string, string>): Day[] {
   return imported.days.map(({ sessionType, ...d }) => ({
     ...d,
     id: uid(),

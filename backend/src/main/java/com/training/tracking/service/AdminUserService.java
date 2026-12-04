@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -84,7 +85,7 @@ public class AdminUserService {
     }
 
     /** A fresh link for an account still waiting; the earlier ones stop working. */
-    public InvitationResponse resendInvitation(Long userId) {
+    public InvitationResponse resendInvitation(UUID userId) {
         return sendInvitation(() -> {
             User user = find(userId);
             if (!User.STATUS_INVITED.equals(user.getStatus())) {
@@ -99,7 +100,7 @@ public class AdminUserService {
      * it expires (app.jwt.access-token-ttl), as after a password change.
      */
     @Transactional
-    public AdminUserDto deactivate(Long adminId, Long userId) {
+    public AdminUserDto deactivate(Long adminId, UUID userId) {
         User user = find(userId);
         rejectSelf(adminId, user);
         if (!user.isActive()) {
@@ -112,7 +113,7 @@ public class AdminUserService {
     }
 
     @Transactional
-    public AdminUserDto reactivate(Long userId) {
+    public AdminUserDto reactivate(UUID userId) {
         User user = find(userId);
         if (!User.STATUS_DEACTIVATED.equals(user.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "account is not deactivated");
@@ -127,7 +128,7 @@ public class AdminUserService {
      * so a request with a mixed-up id can't delete the wrong one.
      */
     @Transactional
-    public void delete(Long adminId, Long userId, String confirmEmail) {
+    public void delete(Long adminId, UUID userId, String confirmEmail) {
         User user = find(userId);
         rejectSelf(adminId, user);
         if (!Emails.normalize(user.getEmail()).equals(Emails.normalize(confirmEmail))) {
@@ -184,8 +185,8 @@ public class AdminUserService {
                 mailed ? null : pending.issued().link());
     }
 
-    private User find(Long userId) {
-        return userRepository.findById(userId)
+    private User find(UUID userId) {
+        return userRepository.findByExternalId(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no such account"));
     }
 
@@ -198,7 +199,7 @@ public class AdminUserService {
 
     private static AdminUserDto toDto(User user, Instant invitationExpiresAt) {
         boolean invited = User.STATUS_INVITED.equals(user.getStatus());
-        return new AdminUserDto(user.getId(), user.getEmail(), user.getDisplayName(), user.getStatus(),
+        return new AdminUserDto(user.getExternalId(), user.getEmail(), user.getDisplayName(), user.getStatus(),
                 user.isAdmin(), user.getCreatedAt(), user.getLastLoginAt(), invited ? invitationExpiresAt : null);
     }
 }

@@ -15,9 +15,9 @@ function session(
   id: number,
   date: string,
   status: PlannedSession['status'],
-  type = 1,
+  type = 'laufen',
 ): PlannedSession {
-  return { id, date, sessionTypeId: type, status };
+  return { id: String(id), date, sessionTypeId: type, status };
 }
 
 describe('ranges', () => {
