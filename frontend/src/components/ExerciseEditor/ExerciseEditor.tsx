@@ -9,6 +9,7 @@ import {
   UNIT,
   WITH_WARMUP,
 } from '../../data/constants';
+import { NumberInput } from '../NumberInput/NumberInput';
 import { PhotoThumb } from '../PhotoThumb/PhotoThumb';
 import { timerSummary } from '../../state/timerOps';
 import type { ExerciseActions, TimerActions } from '../actions';
@@ -230,45 +231,41 @@ export function ExerciseEditor({
           <div className={styles.field}>
             <label>Sätze L / R</label>
             <div className={styles.setsRow}>
-              <input
-                type="number"
+              <NumberInput
                 inputMode="numeric"
                 aria-label="Sätze links"
                 value={x.setsL || 0}
-                onChange={(e) => actions.setSets(blockRef, x.id, 'setsL', Number(e.target.value))}
+                onChange={(n) => actions.setSets(blockRef, x.id, 'setsL', n)}
               />
-              <input
-                type="number"
+              <NumberInput
                 inputMode="numeric"
                 aria-label="Sätze rechts"
                 value={x.setsR || 0}
-                onChange={(e) => actions.setSets(blockRef, x.id, 'setsR', Number(e.target.value))}
+                onChange={(n) => actions.setSets(blockRef, x.id, 'setsR', n)}
               />
             </div>
           </div>
         ) : (
           <div className={styles.field}>
             <label htmlFor={`sets-${x.id}`}>{interval ? 'Runden' : 'Sätze'}</label>
-            <input
+            <NumberInput
               id={`sets-${x.id}`}
-              type="number"
               inputMode="numeric"
               value={(!x.uni && x.sets) || 1}
-              onChange={(e) => actions.setSets(blockRef, x.id, 'sets', Number(e.target.value))}
+              onChange={(n) => actions.setSets(blockRef, x.id, 'sets', n)}
             />
           </div>
         )}
         {WITH_WARMUP[x.type] && (
           <div className={styles.field}>
             <label htmlFor={`warmup-${x.id}`}>Aufwärmsätze</label>
-            <input
+            <NumberInput
               id={`warmup-${x.id}`}
-              type="number"
               inputMode="numeric"
               min={0}
               max={MAX_WARMUP_SETS}
               value={x.warmupSets ?? 0}
-              onChange={(e) => actions.setWarmupSets(blockRef, x.id, Number(e.target.value))}
+              onChange={(n) => actions.setWarmupSets(blockRef, x.id, n)}
             />
           </div>
         )}

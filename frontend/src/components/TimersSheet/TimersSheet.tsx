@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { IntervalTimer, IntervalTimerInput, TimerStep } from '../../types';
 import { TIMER_MAX_SEC, TIMER_MAX_STEPS } from '../../data/constants';
 import { formatClock, roundSeconds, timerSummary } from '../../state/timerOps';
+import { NumberInput } from '../NumberInput/NumberInput';
 import styles from './TimersSheet.module.scss';
 
 interface TimersSheetProps {
@@ -26,8 +27,7 @@ const NEW_TIMER: IntervalTimerInput = {
 /** Who is being edited: nobody (the list), a new timer, or an existing one. */
 type Editing = null | 'new' | IntervalTimer;
 
-const clampSec = (value: string) =>
-  Math.min(TIMER_MAX_SEC, Math.max(0, Math.round(Number(value)) || 0));
+const clampSec = (value: number) => Math.min(TIMER_MAX_SEC, Math.max(0, Math.round(value) || 0));
 
 /** The timer page: every timer of this user, and the form to add or change one. */
 export function TimersSheet({
@@ -152,15 +152,14 @@ function TimerForm({ timer, uses, onSubmit, onDelete, onTest, onBack }: TimerFor
 
       <div className={styles.field}>
         <label htmlFor="timer-prepare">Vorbereiten (s)</label>
-        <input
+        <NumberInput
           id="timer-prepare"
           className={styles.seconds}
-          type="number"
           inputMode="numeric"
           min={0}
           max={TIMER_MAX_SEC}
           value={input.prepareSec}
-          onChange={(e) => setInput((prev) => ({ ...prev, prepareSec: clampSec(e.target.value) }))}
+          onChange={(n) => setInput((prev) => ({ ...prev, prepareSec: clampSec(n) }))}
         />
       </div>
 
@@ -189,28 +188,26 @@ function TimerForm({ timer, uses, onSubmit, onDelete, onTest, onBack }: TimerFor
             <div className={styles.stepTimes}>
               <div className={styles.stepTime}>
                 <label htmlFor={`step-${i}-work`}>Arbeit (s)</label>
-                <input
+                <NumberInput
                   id={`step-${i}-work`}
-                  type="number"
                   inputMode="numeric"
                   aria-label={`Arbeit in Intervall ${i + 1}, Sekunden`}
                   min={1}
                   max={TIMER_MAX_SEC}
                   value={s.workSec}
-                  onChange={(e) => setStep(i, { workSec: clampSec(e.target.value) })}
+                  onChange={(n) => setStep(i, { workSec: clampSec(n) })}
                 />
               </div>
               <div className={styles.stepTime}>
                 <label htmlFor={`step-${i}-rest`}>Pause (s)</label>
-                <input
+                <NumberInput
                   id={`step-${i}-rest`}
-                  type="number"
                   inputMode="numeric"
                   aria-label={`Pause nach Intervall ${i + 1}, Sekunden`}
                   min={0}
                   max={TIMER_MAX_SEC}
                   value={s.restSec}
-                  onChange={(e) => setStep(i, { restSec: clampSec(e.target.value) })}
+                  onChange={(n) => setStep(i, { restSec: clampSec(n) })}
                 />
               </div>
             </div>

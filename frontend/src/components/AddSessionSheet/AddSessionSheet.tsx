@@ -10,6 +10,7 @@ import type {
 import { defaultSessionTypeColor, sessionTypeAccent } from '../../utils/cssVar';
 import { WEEKDAY_SHORT, weekdayBit } from '../../utils/date';
 import { plansForType } from '../../state/planOps';
+import { NumberInput } from '../NumberInput/NumberInput';
 import styles from './AddSessionSheet.module.scss';
 
 /** "Einmalig" is not a rule at all — it creates a single planned session. */
@@ -378,13 +379,12 @@ export function AddSessionSheet({
       {repeat === 'interval' && (
         <div className={styles.field}>
           <label htmlFor="session-interval">Abstand in Tagen</label>
-          <input
+          <NumberInput
             id="session-interval"
-            type="number"
             min={1}
             max={365}
             value={intervalDays}
-            onChange={(e) => setIntervalDays(Number(e.target.value))}
+            onChange={setIntervalDays}
           />
         </div>
       )}
