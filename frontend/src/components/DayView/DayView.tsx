@@ -36,6 +36,8 @@ interface DayViewProps {
   lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
   lastReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
+  /** Whether a working set logged in this workout set a personal record. */
+  isRecord: (exId: string, side: Side, i: number, type: ExerciseType) => boolean;
   onOpenInfo: (exId: string) => void;
   onOpenEntry: (
     exId: string,
@@ -75,6 +77,7 @@ export function DayView({
   lastVal,
   getReps,
   lastReps,
+  isRecord,
   onOpenInfo,
   onOpenEntry,
   actions,
@@ -131,6 +134,7 @@ export function DayView({
           lastVal={lastVal}
           getReps={getReps}
           lastReps={lastReps}
+          isRecord={isRecord}
           onOpenInfo={onOpenInfo}
           onOpenEntry={onOpenEntry}
           actions={actions}

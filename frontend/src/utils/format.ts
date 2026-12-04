@@ -1,5 +1,6 @@
-import type { ExerciseType } from '../types';
-import { QUICK, UNIT } from '../data/constants';
+import type { ExerciseType, Side } from '../types';
+import { QUICK, SIDE_LABEL, UNIT } from '../data/constants';
+import { RECORD_KIND, type RecordKind, type SetRecord } from '../state/stats';
 
 // de-CH, matching the app's Swiss spelling: a decimal point, as the values are typed in.
 const NUMBER = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 1 });
@@ -34,4 +35,18 @@ export function formatSet(value: string, reps: string | number | null | undefine
 /** A plain amount without unit, for volumes and counts. */
 export function formatNumber(value: number): string {
   return NUMBER.format(value);
+}
+
+const RECORD_TITLE: Record<RecordKind, (reps: number | null) => string> = {
+  best: () => 'Neuer Rekord',
+  e1rm: () => 'Neues geschätztes Max',
+  reps: (reps) => `Neuer ${reps}er-Rekord`,
+};
+
+/** What a record set is celebrated with, "Neuer 8er-Rekord links! 40 kg". */
+export function formatRecord(record: SetRecord, type: ExerciseType, side: Side): string {
+  const sideTxt = side === 'B' ? '' : ` ${SIDE_LABEL[side].toLowerCase()}`;
+  const value = formatValue(record.value, type);
+  const shown = record.kind === RECORD_KIND.best ? formatSet(value, record.reps) : value;
+  return `${RECORD_TITLE[record.kind](record.reps)}${sideTxt}! ${shown}`;
 }

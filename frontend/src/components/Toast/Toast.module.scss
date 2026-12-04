@@ -17,4 +17,9 @@
   &.on {
     opacity: 1;
   }
+
+  &.celebrate {
+    background: var(--record);
+    color: var(--bg);
+  }
 }
