@@ -66,7 +66,7 @@ export function ExerciseTrack({
     const current = getVal(exId, side, i, kind);
     const last = lastVal(exId, side, i, kind);
     const reps = current ? getReps(exId, side, i, kind) : lastReps(exId, side, i, kind);
-    // An empty chip shows the previous workout's number as a target, greyed out.
+    // An empty chip shows the last number logged at this position as a target, greyed out.
     const shown = current || last || '·';
     const warmup = kind === SET_KIND.warmup;
     const record = !warmup && current !== '' && isRecord(exId, side, i, type);

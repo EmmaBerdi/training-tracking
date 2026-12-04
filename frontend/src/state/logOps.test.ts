@@ -211,6 +211,25 @@ describe('what an entry starts with', () => {
   });
 });
 
+describe('what the save accepts of an entry', () => {
+  it('takes a value without reps, and whole rep counts from 1 to 999', () => {
+    expect(logOps.entryProblem({ value: '40', reps: '' })).toBeNull();
+    expect(logOps.entryProblem({ value: '40', reps: '1' })).toBeNull();
+    expect(logOps.entryProblem({ value: '40', reps: '999' })).toBeNull();
+  });
+
+  it('refuses reps the save would refuse', () => {
+    for (const reps of ['0', '1000', '2.5', '1e2', '-3', '08x']) {
+      expect(logOps.entryProblem({ value: '40', reps })).toMatch(/Wiederholungen/);
+    }
+  });
+
+  it('refuses a value longer than the save keeps', () => {
+    expect(logOps.entryProblem({ value: 'x'.repeat(64), reps: '' })).toBeNull();
+    expect(logOps.entryProblem({ value: 'x'.repeat(65), reps: '' })).toMatch(/64 Zeichen/);
+  });
+});
+
 describe('the first entry of a workout', () => {
   it('is the first non-empty value, ignoring warm-up ticks and cleared sets', () => {
     expect(logOps.startsWorkout(undefined, '60')).toBe(true);

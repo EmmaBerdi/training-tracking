@@ -9,7 +9,7 @@ import type {
   SetKind,
   Side,
 } from '../../types';
-import { BLOCK_KINDS, BLOCK_KIND_LABEL, MAX_GROUP_REST_SEC } from '../../data/constants';
+import { BLOCK_KINDS, BLOCK_KIND_LABEL, MAX_GROUP_REST_SEC, MAX_LEN } from '../../data/constants';
 import { blockSegments, canLinkWithNext, exerciseTracks } from '../../state/planOps';
 import { formatClock } from '../../state/timerOps';
 import { blockAccent } from '../../utils/cssVar';
@@ -120,6 +120,7 @@ export function BlockSection({
           <div className={styles.blockEditRow}>
             <input
               className={styles.blockName}
+              maxLength={MAX_LEN.name}
               value={block.name}
               aria-label="Blockname"
               onChange={(e) => blockActions.setBlockName(blockRef, e.target.value)}

@@ -14,7 +14,7 @@ export async function loadState(): Promise<ApiResult<RemoteState>> {
   return { ok: true, data: { state: { plan, logs }, revision } };
 }
 
-/** A 409 means someone saved since `revision`; the answer holds the revision to base on next. */
+/** A 409 means `revision` isn't the server's; a success holds the revision to base on next. */
 export function saveState(
   state: AppState,
   revision: number,

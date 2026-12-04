@@ -27,7 +27,7 @@ public class StateController {
         return stateService.getState(principal.id());
     }
 
-    /** {@code 409} when {@code revision} is behind the stored one: someone saved in the meantime. */
+    /** {@code 409} when {@code revision} isn't the stored one: someone saved in the meantime. */
     @PutMapping
     public StateRevisionDto putState(@AuthenticationPrincipal UserPrincipal principal,
                                      @Valid @RequestBody StateDto state) {

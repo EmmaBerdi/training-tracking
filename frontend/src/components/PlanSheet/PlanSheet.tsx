@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Day, SessionType } from '../../types';
 import type { DayInput } from '../../hooks/useTrainingState';
+import { MAX_LEN } from '../../data/constants';
 import { sessionTypeAccent } from '../../utils/cssVar';
 import styles from './PlanSheet.module.scss';
 
@@ -40,6 +41,7 @@ export function PlanSheet({ day, types, onSubmit, onDelete, onImport }: PlanShee
         <label htmlFor="plan-title">Titel</label>
         <input
           id="plan-title"
+          maxLength={MAX_LEN.name}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="z. B. Gym-Workout"
@@ -50,6 +52,7 @@ export function PlanSheet({ day, types, onSubmit, onDelete, onImport }: PlanShee
         <label htmlFor="plan-short">Kürzel (Tab-Anzeige)</label>
         <input
           id="plan-short"
+          maxLength={MAX_LEN.dayShort}
           value={short}
           onChange={(e) => setShort(e.target.value)}
           placeholder="z. B. Gym"

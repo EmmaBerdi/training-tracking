@@ -53,7 +53,7 @@
   text-align: center;
 }
 
-/** The compact variant used inside editors, where several fit on one line. */
+/** The compact variant, for rows where several fit on one line. */
 .smallButton {
   flex: none;
   font-size: 12.5px;
@@ -76,7 +76,7 @@
   border-color: var(--kraft-line);
 }
 
-/* --- Session-type chips --- */
+/* --- Chips --- */
 
 .chips {
   display: flex;
@@ -84,7 +84,7 @@
   gap: 6px;
 }
 
-/** A pickable session type; fills with the type's `--k` accent once selected. */
+/** A pickable choice; fills with its `--k` accent (a session type's colour) once selected. */
 .chip {
   padding: 8px 12px;
   border-radius: 20px;

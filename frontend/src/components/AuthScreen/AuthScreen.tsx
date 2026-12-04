@@ -9,7 +9,7 @@ import {
   type InvitationInfo,
 } from '../../auth/authClient';
 import { PASSWORD_TOO_LONG, passwordTooLong } from '../../auth/passwordLimit';
-import { MAX_ACCOUNT_TEXT } from '../../data/constants';
+import { MAX_LEN } from '../../data/constants';
 import { CodeInput } from '../CodeInput/CodeInput';
 import styles from './AuthScreen.module.scss';
 
@@ -152,7 +152,7 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
             placeholder="E-Mail"
             autoComplete={mode === 'invite' ? 'username' : 'email'}
             autoCapitalize="none"
-            maxLength={MAX_ACCOUNT_TEXT}
+            maxLength={MAX_LEN.account}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             readOnly={mode === 'invite'}
@@ -164,7 +164,7 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
               type="text"
               placeholder="Anzeigename (optional)"
               autoComplete="nickname"
-              maxLength={MAX_ACCOUNT_TEXT}
+              maxLength={MAX_LEN.account}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />

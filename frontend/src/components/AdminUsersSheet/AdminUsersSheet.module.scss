@@ -103,7 +103,7 @@
   padding: 0 5px;
 }
 
-/** The account's state at a glance: filled when it can log in, a ring while it is only invited. */
+/** The account's state at a glance: filled if active, grey if deactivated, a ring if invited. */
 .dot {
   flex: none;
   width: 8px;

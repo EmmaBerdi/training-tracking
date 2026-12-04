@@ -13,7 +13,7 @@ import type { PhaseKind } from '../state/timerOps';
 
 /**
  * How each exercise type is labelled. The keys are the single source of truth for
- * {@link EXERCISE_TYPES} and mirror the CHECK constraint on `exercises.type`.
+ * {@link EXERCISE_TYPES} and mirror the CHECK constraint on `exercise.type`.
  */
 export const UNIT: Record<ExerciseType, string> = {
   kg: 'kg',
@@ -62,6 +62,29 @@ export const MAX_GROUP_REST_SEC = 600;
 export const REPS_MIN = 1;
 export const REPS_MAX = 999;
 
+/**
+ * The longest text each field saves; mirrors the backend's `@Size` limits. The plan and logs are
+ * saved whole, so one of their fields over its limit would get every later save refused.
+ */
+export const MAX_LEN = {
+  /** A plan's tab label. */
+  dayShort: 32,
+  /** A plan's title, a block's name and an exercise's name. */
+  name: 255,
+  reps: 64,
+  note: 2000,
+  desc: 20000,
+  warmup: 500,
+  /** A logged set's value; mirrors `StateService.MAX_VALUE_LENGTH`. */
+  value: 64,
+  sessionTypeLabel: 64,
+  sessionTypeIcon: 32,
+  /** A planned session's or series' note; mirrors `CreatePlannedSessionRequest.MAX_NOTES`. */
+  sessionNotes: 2000,
+  /** An account's address or display name. */
+  account: 255,
+} as const;
+
 /** How a side is named in text; empty for a bilateral exercise, which has none. */
 export const SIDE_LABEL: Record<Side, string> = { B: '', L: 'Links', R: 'Rechts' };
 
@@ -103,7 +126,7 @@ export const EFFORTS = Object.keys(EFFORT_LABEL) as Effort[];
 /** Progression steps one exercise can carry; mirrors `ExerciseDto.MAX_STEPS` on the backend. */
 export const MAX_STEPS = 20;
 
-/** Block kinds and their labels; the keys mirror the CHECK constraint on `blocks.kind`. */
+/** Block kinds and their labels; the keys mirror the CHECK constraint on `block.kind`. */
 export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
   huefte: 'Hüfte',
   skill: 'Skill',
@@ -142,15 +165,6 @@ export const MAX_IMAGES = 10;
 
 /** Own library entries one account can keep; mirrors `LibraryExerciseService.MAX_ENTRIES_PER_USER`. */
 export const MAX_LIBRARY_ENTRIES = 500;
-
-/** The longest address or display name an account keeps; mirrors the `@Size` on the auth requests. */
-export const MAX_ACCOUNT_TEXT = 255;
-
-/** The longest note of a planned session or series; mirrors `CreatePlannedSessionRequest.MAX_NOTES`. */
-export const MAX_SESSION_NOTES = 2000;
-
-/** The longest icon text of a session type; mirrors the `@Size` on `CreateSessionTypeRequest.icon`. */
-export const MAX_TYPE_ICON = 32;
 
 /** Named account states, so no code compares against a bare `'invited'`. */
 export const USER_STATUS = {

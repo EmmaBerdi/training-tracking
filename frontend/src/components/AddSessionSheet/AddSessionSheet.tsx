@@ -7,7 +7,7 @@ import type {
   RecurringRule,
   SessionType,
 } from '../../types';
-import { MAX_SESSION_NOTES, MAX_TYPE_ICON } from '../../data/constants';
+import { MAX_LEN } from '../../data/constants';
 import { defaultSessionTypeColor, sessionTypeAccent } from '../../utils/cssVar';
 import { WEEKDAY_SHORT, weekdayBit } from '../../utils/date';
 import { plansForType } from '../../state/planOps';
@@ -310,6 +310,7 @@ export function AddSessionSheet({
             <label htmlFor="type-label">Bezeichnung</label>
             <input
               id="type-label"
+              maxLength={MAX_LEN.sessionTypeLabel}
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
               placeholder="z. B. Klettern"
@@ -329,7 +330,7 @@ export function AddSessionSheet({
               <label htmlFor="type-icon">Icon (optional)</label>
               <input
                 id="type-icon"
-                maxLength={MAX_TYPE_ICON}
+                maxLength={MAX_LEN.sessionTypeIcon}
                 value={newIcon}
                 onChange={(e) => setNewIcon(e.target.value)}
               />
@@ -541,7 +542,7 @@ export function AddSessionSheet({
         <textarea
           id="session-notes"
           rows={3}
-          maxLength={MAX_SESSION_NOTES}
+          maxLength={MAX_LEN.sessionNotes}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />

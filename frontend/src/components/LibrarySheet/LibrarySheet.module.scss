@@ -24,7 +24,7 @@
   composes: emptyNote from '../../styles/shared.module.scss';
 }
 
-/* One entry: picking it fills the row, editing or removing sits beside it. */
+/* One entry: picking it fills the row; its side action (edit, photos, remove) sits beside it. */
 .item {
   display: flex;
   gap: 6px;

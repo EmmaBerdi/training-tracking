@@ -70,8 +70,8 @@ public class LibraryExercise {
     private String description;
 
     /**
-     * The owner's own setup photos, in display order; see changeset 020. Batched so a search
-     * doesn't query once per entry.
+     * The setup photos, in display order: the owner's own (changeset 020), or a built-in entry's
+     * library photos (021). Batched so a search doesn't query once per entry.
      */
     @ElementCollection
     @CollectionTable(name = "library_exercise_image", joinColumns = @JoinColumn(name = "library_exercise_id"))

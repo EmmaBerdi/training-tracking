@@ -40,7 +40,8 @@ services:
       # nginx puts the app and the API on one origin, so no browser sends a cross-origin request
       # here. Pinned to the real hostname anyway, so a direct call from anywhere else fails closed.
       CORS_ALLOWED_ORIGINS: https://${APP_HOSTNAME:?set APP_HOSTNAME in deploy/.env}
-      # SMTP for password reset codes. Optional: without MAIL_HOST, "Passwort vergessen?" sends nothing.
+      # SMTP for reset codes, invitations and email-change mails. Optional: without MAIL_HOST,
+      # none is sent.
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
@@ -48,7 +49,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
       MAIL_CONTACT: ${MAIL_CONTACT:-}
-      # Invitation links point at the app's public address.
+      # Invitation, calendar-feed and mail links point at the app's public address.
       APP_PUBLIC_URL: https://${APP_HOSTNAME}
       # Made admins on startup; an address without an account gets an invitation mailed.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}

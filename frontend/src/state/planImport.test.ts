@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Plan, SessionType } from '../types';
+import { MAX_LEN } from '../data/constants';
 import {
   importedTypeLabels,
   matchSessionType,
@@ -92,6 +93,27 @@ describe('parsePlanImport', () => {
     const result = parse(data);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors).toHaveLength(2);
+  });
+
+  it('enforces the save limits on note, desc and warm-up items', () => {
+    const data = structuredClone(VALID) as Record<string, unknown>;
+    const ex = (data.days as { blocks: { ex: Record<string, unknown>[] }[] }[])[0].blocks[0].ex[0];
+    ex.note = 'x'.repeat(MAX_LEN.note);
+    ex.desc = 'x'.repeat(MAX_LEN.desc);
+    data.warmup = ['x'.repeat(MAX_LEN.warmup)];
+    expect(parse(data).ok).toBe(true);
+
+    ex.note = 'x'.repeat(MAX_LEN.note + 1);
+    ex.desc = 'x'.repeat(MAX_LEN.desc + 1);
+    data.warmup = ['x'.repeat(MAX_LEN.warmup + 1)];
+    const result = parse(data);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      `warmup 1: höchstens ${MAX_LEN.warmup} Zeichen.`,
+      `Tag 1 („Unterkörper“), Block 1, Übung 1 („Kniebeuge“) note: höchstens ${MAX_LEN.note} Zeichen.`,
+      `Tag 1 („Unterkörper“), Block 1, Übung 1 („Kniebeuge“) desc: höchstens ${MAX_LEN.desc} Zeichen.`,
+    ]);
   });
 
   it('reads warm-up sets and refuses a count outside 0 to 10', () => {

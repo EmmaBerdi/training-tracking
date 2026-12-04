@@ -87,7 +87,8 @@
         </dependency>
         <dependency>
             <!-- TestRestTemplate prefers this over the JDK's HttpURLConnection, which can't
-                 replay a POST body after a 401 response (see AuthFlowTest). -->
+                 replay a POST body after a 401 response (see AuthFlowTest). AuthRateLimitFlowTest
+                 also builds one directly to turn its retries off. -->
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
             <scope>test</scope>
