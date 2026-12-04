@@ -10,7 +10,7 @@ REST API and Postgres. See `README.md` for the full layout table and `docs/BACKE
 
 - Frontend: `frontend/src/` (components, hooks, state, api client, styles)
 - Backend: `backend/` (Spring Boot, Maven, JWT auth, Postgres schema in `backend/src/main/resources/db`)
-- Local stack: `docker-compose.yml` (Postgres + backend)
+- Local stack: `docker-compose.yml` (Postgres + backend + frontend on :5500)
 
 ## Best practices — required, not optional
 
@@ -60,7 +60,7 @@ npm install         # install deps
 npm run dev          # dev server, http://localhost:5500
 npm run build         # tsc -b && vite build
 npm run lint          # eslint .
-npm test              # vitest run (state/ and utils/ unit tests)
+npm test              # vitest run (every src/**/*.test.ts)
 ```
 
 Format with Prettier (`frontend/.prettierrc.json`: single quotes, 100 col width) before finishing frontend work.
@@ -86,7 +86,8 @@ docker compose up --build
 ## Verification checklist before finishing a task
 
 - [ ] `npm run lint` passes for any frontend change
-- [ ] `npm test` passes for any change under `frontend/src/state/` or `frontend/src/utils/`
+- [ ] `npm test` passes for any frontend change with tests nearby (`state/`, `utils/`, `api/`,
+      `auth/` and some components have them)
 - [ ] `npm run build` succeeds if TypeScript types or build config changed
 - [ ] `./mvnw test` passes for any backend change (especially anything touching `security/` or auth)
 - [ ] No secrets, tokens, or real personal training data added to the repo

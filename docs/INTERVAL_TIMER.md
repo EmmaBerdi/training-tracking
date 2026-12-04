@@ -1,16 +1,16 @@
-# Interval timer — plan
+# Interval timer
 
-Working plan for branch `feat/interval-timer`. The decisions section is the source of truth; update
-it whenever one changes.
+Design record of the interval timer, shipped in #7 and extended with named intervals in #10. The
+decisions below describe how it works today; update them whenever one changes.
 
 ## Decisions
 
 | # | Decision |
 |---|----------|
 | 1 | Timers are stored on the **backend**, per user. |
-| 2 | Timers are created on their own **timer page**, reached from **Plan mode** (header button next to „+ Plan“, and „Timer verwalten…“ in the exercise editor). |
+| 2 | Timers are created on their own **timer page**, reached from **Plan mode** („Timer“ button in the tab strip next to „+ Plan“, and „Timer verwalten“ in the exercise editor). |
 | 3 | A new exercise type **`interval`** („Intervall“) in the existing type dropdown. Choosing it shows a timer picker in the exercise editor. |
-| 4 | A timer describes **one round**: prepare once, then a list of **intervals** (rows), each work + rest, run in order — e.g. 40/10 then 60/10. The **number of rounds** is set per exercise (the exercise's `sets` field, labelled „Runden“ for this type). |
+| 4 | A timer describes **one round**: prepare once, then a list of **intervals** (rows), each work + rest and an optional exercise name („High Knees“), run in order — e.g. 40/10 then 60/10. The **number of rounds** is set per exercise (the exercise's `sets` field, labelled „Runden“ for this type). |
 | 5 | Interval exercises log **no values per set**, only the **effort rating** (leicht / mittel / schwer), with the same chips as everywhere else — always shown for this type. |
 | 6 | **Beeps only**, no voice. |
 | 7 | Interval exercises are bilateral; the uni toggle is hidden for this type. |
@@ -34,6 +34,11 @@ it whenever one changes.
 - Each existing timer's `work_sec`/`rest_sec` becomes its first interval, then those columns are
   dropped. A separate changeset rather than an edit of 009, which had already run on a local DB.
 
+### Backend — `011-interval-timer-step-name.sql`
+
+- Optional `interval_timer_step.name` (≤ 64): the exercise done during that interval's work.
+  Existing intervals stay unnamed.
+
 ### Backend — code
 
 - `IntervalTimer` entity, repository, `IntervalTimerService`, `IntervalTimerController` at
@@ -50,7 +55,8 @@ it whenever one changes.
 
 ### Frontend
 
-- `types.ts`: `ExerciseType` gains `'interval'`; `timerId?: number` on exercises; `IntervalTimer`.
+- `types.ts`: `ExerciseType` gains `'interval'`; `timerId?: number` on exercises; `IntervalTimer`
+  (`prepareSec`, `steps: TimerStep[]`), `TimerStep` (`workSec`, `restSec`, optional `name`).
 - `constants.ts`: `UNIT.interval = 'Intervall'`, and every `Record<ExerciseType, …>` it needs.
 - `api/timers.ts`, `hooks/useTimers.ts` (pattern of `sessionTypes`).
 - Deleting a timer warns how many exercises use it and drops their `timerId` in the client plan, so
@@ -60,26 +66,30 @@ it whenever one changes.
 ## UI
 
 - **Timer page** (Plan mode): list with name and summary („40/10 · 60/10 s“), „+ Timer“, tap to
-  edit in a `Sheet`: prepare, one row per interval (work, rest, ×), „+ Intervall“ (copies the last
-  row), and a „Testen“ button. The run screen shows „Intervall a / b“ under the round when a timer
-  has more than one.
-- **Exercise editor**: for `interval`, a timer select (your timers + „Neuer Timer…“) and „Runden“
-  instead of „Sätze“.
+  edit in a `Sheet`: prepare, one row per interval (optional exercise name, work, rest, ×),
+  „+ Intervall“ (copies the last row's times, not its name), and „Testen (2 Runden)“. The run
+  screen shows „Intervall a / b“ under the round when a timer has more than one.
+- **Exercise editor**: for `interval`, a timer select („Kein Timer“, your timers, „Neuer Timer …“)
+  and „Runden“ instead of „Sätze“.
 - **Log**: an interval exercise card shows the timer summary and rounds, a „▶ Timer starten“
   button instead of set chips, and the effort chips.
 - **Run screen** (`components/TimerRun/`): full screen, phase colour as background (CSS tokens,
-  light + dark), big countdown, phase name, round x/y, next phase, pause/resume, skip, back, stop,
-  sound on/off.
+  light + dark), big countdown, phase name, the interval's exercise name during work („Gleich: …“
+  during prepare and rest), round x/y, next phase („Danach: …“) and total time left, pause/resume,
+  skip, back, stop (× asks „Timer abbrechen?“ while running), sound on/off; „Nochmal“ and „Fertig“
+  at the end.
 
 ## Timer engine
 
 - `state/timerOps.ts` (+ tests): `buildSchedule(timer, rounds) → Phase[]` (prepare once, then
-  work/rest per round, no rest after the last round, zero-length phases dropped), `phaseAt(schedule,
-  elapsedMs)`, `totalSeconds`.
+  work/rest per interval and round, no rest after the very last interval, zero-length phases
+  dropped), `phaseAt(schedule, elapsedMs)`, `totalSeconds`, plus `cuesFrom` (the beep schedule),
+  `exerciseAt` (the name to show), `timerSummary` and `formatClock`.
 - Time is derived from timestamps minus pauses, never by decrementing on an interval, so it stays
   correct when the browser throttles a background tab or locked screen.
 - `hooks/useIntervalTimer.ts`: controls, `requestAnimationFrame` display loop, Screen Wake Lock
-  (re-acquired on `visibilitychange`).
+  (re-acquired on `visibilitychange`, when the pending beeps are also re-scheduled — iOS stops the
+  audio clock while the page is hidden).
 
 ## Sounds — `utils/sound.ts`
 
@@ -92,11 +102,7 @@ it whenever one changes.
   run. The cost is that the mute switch silences the beeps.
 - Sound on/off kept per device in `localStorage`.
 
-## Order of work
+## Testing a change
 
-1. Migration, entity, API, `StateService` changes + tests (`./mvnw test`)
-2. Types, API client, hook, timer page + sheet
-3. Type `interval` in the exercise editor with timer picker and „Runden“
-4. `timerOps` + tests, `useIntervalTimer`, sound, run screen, log card
-5. `npm run lint`, `npm test`, `npm run build`, Prettier; manual test on iPhone (installed PWA,
-   mute switch on, screen locked)
+Besides `./mvnw test` (`IntervalTimerServiceTest`) and `npm test` (`timerOps.test.ts`), check a
+change on an iPhone: installed PWA, mute switch on, screen locked, music playing.

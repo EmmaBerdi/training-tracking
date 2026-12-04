@@ -1,6 +1,6 @@
 # Backend + Database
 
-The frontend (`index.html`/`app.js`) is now a thin client: it reads and writes the whole app state — plan and logged workouts — through one REST API, `GET`/`PUT /api/state`, backed by Postgres. Postgres is the source of truth. The app keeps a copy per account in the browser's IndexedDB, so it opens and logs without a connection, and sends what was logged offline once it has one again — see [Saving and offline edits](#saving-and-offline-edits).
+The frontend (the React app in `frontend/`) is a thin client: it reads and writes the whole app state — plan and logged workouts — through one REST API, `GET`/`PUT /api/state`, backed by Postgres. Postgres is the source of truth. The app keeps a copy per account in the browser's IndexedDB, so it opens and logs without a connection, and sends what was logged offline once it has one again — see [Saving and offline edits](#saving-and-offline-edits).
 
 ## Quick start (Docker)
 
@@ -8,7 +8,7 @@ The frontend (`index.html`/`app.js`) is now a thin client: it reads and writes t
 docker compose up --build
 ```
 
-This starts Postgres and the backend together. Liquibase applies the schema automatically on startup. The API is then at `http://localhost:8080/api`.
+This starts Postgres, the backend and the built frontend (served by nginx on `http://localhost:5500`). Liquibase applies the schema automatically on startup. The API is then at `http://localhost:8080/api`.
 
 ## Running without Docker
 
@@ -31,18 +31,21 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `DB_PASSWORD` | `training` | Database password |
 | `SERVER_PORT` | `8080` | Port the API listens on |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Comma-separated origins allowed to call the API from a browser |
+| `JWT_SECRET` | a dev-only placeholder | Signs the access tokens. Must be set to a long random value in production; the Pi compose refuses to start without it |
+| `JWT_ACCESS_TTL` | `PT15M` | How long an access token is valid (ISO-8601 duration) |
+| `JWT_REFRESH_TTL` | `P30D` | How long a refresh token is valid after each refresh; see [Sessions](#sessions) |
 | `REFRESH_COOKIE_SECURE` | `true` | `Secure` flag on the refresh cookie. Off only for a local stack on plain http: not every browser keeps a `Secure` cookie from `http://localhost` — `docker-compose.yml` turns it off |
 | `JWT_MAX_SESSION` | `P90D` | Longest a login lasts (ISO-8601 duration), however often it refreshes; see [Sessions](#sessions). `deploy/docker-compose.pi.yml` doesn't pass it on, so the Pi uses the default |
-| `MAIL_HOST` | *(empty)* | SMTP host for password reset codes and invitations; empty means no mail is sent |
+| `MAIL_HOST` | *(empty)* | SMTP host for password reset codes, invitations and email-change codes and notices; empty means no mail is sent |
 | `MAIL_PORT` | `587` | SMTP port (STARTTLS) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP login |
-| `MAIL_FROM` | *(empty)* | Sender address of the reset and invitation mails |
+| `MAIL_FROM` | *(empty)* | Sender address of every mail the app sends |
 | `MAIL_FROM_NAME` | *(empty)* | Sender name shown in the inbox; empty sends from the bare address |
 | `MAIL_CONTACT` | *(empty)* | Address for questions, named in every mail's footer; empty leaves the line out |
 | `PASSWORD_RESET_LOG_CODE` | `false` | Logs the reset code when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
 | `INVITATION_LOG_LINK` | `false` | Logs the invitation link when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
 | `EMAIL_CHANGE_LOG_CODE` | `false` | Logs the code confirming a new email address when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
-| `APP_PUBLIC_URL` | `http://localhost:5500` | Where the app is opened in a browser; invitation links point here |
+| `APP_PUBLIC_URL` | `http://localhost:5500` | Where the app is opened in a browser; invitation links and calendar-feed links (`APP_PUBLIC_URL/api/calendar/<token>.ics`) point here |
 | `ADMIN_EMAILS` | *(empty)* | Comma-separated addresses made admins on startup — see [Accounts and admins](#accounts-and-admins) |
 | `RATE_LIMIT_CLIENT_IP_HEADER` | *(empty)* | Header holding the real client address for the auth rate limit; empty uses the socket address. Set only behind a proxy that always overwrites it — the Pi deploy uses `CF-Connecting-IP` |
 | `IMAGES_MAX_COUNT` | `200` | Exercise photos one user may store |
@@ -60,7 +63,7 @@ The Pi deploy doesn't need this: nginx serves the app and the API from one origi
 sets `VITE_API_BASE=/api`. Its Content-Security-Policy (`deploy/security-headers.conf`) blocks
 inline scripts, so this snippet would not run there.
 
-And add the frontend's origin to `CORS_ALLOWED_ORIGINS` on the backend. The local dev server (`npm run dev`) runs on `http://localhost:5500`, which is already in the default allowlist below.
+And add the frontend's origin to `CORS_ALLOWED_ORIGINS` on the backend. The local dev server (`npm run dev`) runs on `http://localhost:5500`, which is already in the default allowlist (see the table above).
 
 ## Schema
 
@@ -78,13 +81,20 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/006-session-value-reps.sql` | Optional reps per logged set: `session_value.reps` (1–999) |
 | `db/changelog/changes/007-intervals.sql` | `kcal` as an exercise type, progression steps (`exercise_step`, `exercise.current_step`), effort ratings (`session_rating`) |
 | `db/changelog/changes/008-step-target.sql` | Optional target value per progression step (`exercise_step.target`) |
+| `db/changelog/changes/009-interval-timer.sql` | Interval timers per user (`interval_timer`), `interval` as an exercise type, `exercise.timer_id` — see [`INTERVAL_TIMER.md`](INTERVAL_TIMER.md) |
+| `db/changelog/changes/010-interval-timer-steps.sql` | Several work/rest intervals per round (`interval_timer_step`); drops `interval_timer.work_sec` / `rest_sec` |
+| `db/changelog/changes/011-interval-timer-step-name.sql` | Optional exercise name per interval (`interval_timer_step.name`) |
+| `db/changelog/changes/012-user-email-lower-unique.sql` | Email addresses unique regardless of case (`uq_user_email_lower`) |
+| `db/changelog/changes/013-admin-invitation.sql` | `user.is_admin`, `user.status`, `user.last_login_at`, and the `invitation` table — see [Accounts and admins](#accounts-and-admins) |
 | `db/changelog/changes/014-email-change-request.sql` | Hashed one-time codes confirming a new email address — see [Email address](#email-address) |
 | `db/changelog/changes/015-calendar-feed.sql` | Hashed token of each account's calendar feed link — see [Calendar feed](#calendar-feed) |
 | `db/changelog/changes/016-user-state-revision.sql` | Save counter per user (`user.state_revision`) — see [Saving and offline edits](#saving-and-offline-edits) |
+| `db/changelog/changes/017-refresh-token-family.sql` | `refresh_token.family_id` and `rotated_at`, for reuse detection — see [Sessions](#sessions) |
 | `db/changelog/changes/018-exercise-library.sql` | Built-in and user-created exercises to copy into a plan (`library_exercise`) — see [Exercise library](#exercise-library) |
 | `db/changelog/changes/019-warmup-sets.sql` | Warm-up sets: planned count `exercise.warmup_sets` (0–10), `session_value.kind` (`work` / `warmup`) in the primary key |
 | `db/changelog/changes/020-library-exercise-image.sql` | Ordered setup photos of an own library entry (`library_exercise_image`) — see [Exercise library](#exercise-library) |
 | `db/changelog/changes/021-library-photo.sql` | `exercise_image.user_id` nullable: `NULL` is a library photo of a built-in entry — see [Exercise library](#exercise-library) |
+| `db/changelog/changes/022-refresh-token-family-start.sql` | `refresh_token.family_started_at`, backfilled from each family's oldest token, so `JWT_MAX_SESSION` can cap a login — see [Sessions](#sessions) |
 | `db/changelog/changes/023-exercise-group.sql` | Supersets and circuits: `exercise_group` per block (client key, rest after each round), `exercise.group_key` pointing at it within the same block |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
@@ -99,7 +109,7 @@ database, without Liquibase in the picture at all:
 psql -d training_tracking -f backend/src/main/resources/db/changelog/changes/001-init-schema.sql
 ```
 
-What it creates:
+What it creates, with the tables later changesets hang off it:
 
 Table and column names are singular throughout — one row is one user, one day, one exercise — so a
 table is named after the thing a row holds. `"user"` is a reserved word in PostgreSQL and is always
@@ -107,9 +117,10 @@ double-quoted; `day` is reserved in H2, so both entities carry a backtick-quoted
 Hibernate rewrites into whichever quote character the dialect wants.
 
 - `"user"`, `refresh_token` — accounts; refresh tokens are stored hashed so they stay revocable, grouped into the family of the login they came from, and deleted by the nightly cleanup once expired (see [Sessions](#sessions)).
-- `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`.
-- `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items, per-set logged values (working and warm-up sets, told apart by `session_value.kind`) and per-exercise effort ratings (`session_rating`) hanging off it.
+- `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`. Later: progression steps (`exercise_step`, 007), photos (`exercise_image`, `exercise_image_link`, 002/005) interval timers (`interval_timer`, `interval_timer_step`, 009/010) and supersets/circuits (`exercise_group`, 023).
+- `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items and per-set logged values hanging off it. Later: per-exercise effort ratings (`session_rating`, 007) and warm-up sets told apart from working sets by `session_value.kind` (019).
 - `session_type`, `recurring_rule`, `recurring_rule_plan`, `recurring_rule_exception`, `planned_session` — the calendar: activity kinds, repeating series and the sessions they generate.
+- Added later: `password_reset_token` (004), `invitation` (013), `email_change_request` (014), `calendar_feed` (015), `library_exercise` and `library_exercise_image` (018/020).
 
 ### Adding a change
 
@@ -137,18 +148,20 @@ takes. The leftover `flyway_schema_history` table is unused after that and can b
 If you'd rather be explicit, `./mvnw liquibase:changelogSync` does the same marking without
 starting the application.
 
-Every `PUT /api/state` call replaces the entire contents of these tables in one transaction (the app always saves the whole state at once, so there's no partial-update path to reconcile). Deleting an exercise from the plan also deletes its historical logged values, since they no longer have anything valid to reference.
+Every `PUT /api/state` call replaces the user's plan and logs — `day`, `block` with its `exercise_group`s, `exercise` with its steps and photo links, `warmup_item`, `session`, `session_warmup`, `session_value`, `session_rating` — in one transaction; accounts, session types, the calendar tables and timers are untouched (the app always saves the whole state at once, so there's no partial-update path to reconcile). Deleting an exercise from the plan also deletes its historical logged values, since they no longer have anything valid to reference.
 
 ### Saving and offline edits
 
 | Call | Answer |
 |---|---|
 | `GET /api/state` | `200 {plan, logs, revision}` |
-| `PUT /api/state {plan, logs, revision}` | `200 {revision}`, the revision the next save is based on; `409` when `revision` is behind the stored one |
+| `PUT /api/state {plan, logs, revision}` | `200 {revision}`, the revision the next save is based on; `409` when `revision` differs from the stored one |
 
 `revision` counts the user's saves (`user.state_revision`). A save names the revision it was read at, and a device that was offline while another one saved gets `409` instead of overwriting that save. The app then reads the newer state, puts its own edits on top — per workout (date and plan) and per plan, its own version where it changed one — and saves again. A save without `revision` skips the check, for an installed app still running code from before it. Saves of one user run one after another, since each locks the user's row first.
 
-Each plan in the payload names its `sessionTypeId`. A type that is neither a seeded global nor one of the caller's own is rejected with `404`, the same answer the planned-session endpoints give, and `DELETE /api/session-types/{id}` answers `409` while a plan still belongs to the type.
+Each plan in the payload names its `sessionTypeId`. A type that is neither a seeded global nor one of the caller's own is rejected with `404`, the same answer the planned-session endpoints give, and `DELETE /api/session-types/{id}` answers `409` while a plan, a planned session or a series still uses the type. An exercise's `timerId` must name one of the caller's own timers, or the save is rejected with `400`.
+
+The calendar (`/api/session-types`, `/api/planned-sessions`, `/api/recurring-rules`) and the interval timers (`/api/timers`, see [`INTERVAL_TIMER.md`](INTERVAL_TIMER.md)) have their own endpoints; [`USER_STORIES.md`](USER_STORIES.md) (E2) describes how series, scopes and rotations behave.
 
 ## Passwords
 

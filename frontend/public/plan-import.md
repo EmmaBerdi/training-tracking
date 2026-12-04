@@ -54,11 +54,11 @@ Block {
 
 Exercise {
   name:  string              // required, ≤ 255 characters
-  type:  "kg" | "band" | "bw" | "sek" | "min" | "m" | "cm"                // required
+  type:  "kg" | "band" | "bw" | "sek" | "min" | "m" | "cm" | "kcal" | "interval"   // required
   reps:  string              // required, ≤ 64 characters (a plain number is also accepted)
   note?: string              // optional
   desc?: string              // optional
-  warmupSets?: integer 0–10  // optional; kg, band and bw only
+  warmupSets?: integer 0–10  // optional; only has an effect for kg, band and bw
 
   // either both sides together:
   sets:  integer 0–99        // required unless uni is true
@@ -120,7 +120,7 @@ Exercise {
 | `reps` | yes | The target per set, as text. Shown on the card as `sets × reps · unit`. See the table below for what it means per `type`. Ranges like `"6–8"` are fine. |
 | `note` | no | A short cue shown directly under the sets: rest, tempo, intensity, what to record. E.g. `"2 min Pause, RPE 8"`. Keep it to one line. |
 | `desc` | no | A longer how-to (execution, setup, common mistakes), shown behind the ⓘ button. Plain text, a few sentences. |
-| `warmupSets` | no | Ramp-up sets before the working sets, whole number 0–10, per side. Only for `kg`, `band` and `bw`. They are logged separately and left out of statistics and records, so `sets` counts the working sets only. |
+| `warmupSets` | no | Ramp-up sets before the working sets, whole number 0–10, per side. Only has an effect for `kg`, `band` and `bw`; leave it out for other types. They are logged separately and left out of statistics and records, so `sets` counts the working sets only. |
 
 | `type` | The user logs per set | Shown as | `reps` means |
 |---|---|---|---|
@@ -131,10 +131,12 @@ Exercise {
 | `min` | a duration in minutes | Min | target minutes, e.g. `"20"` |
 | `m` | a distance in metres | m | target distance or reps, e.g. `"400"` |
 | `cm` | a distance or height in centimetres | cm | attempts per set, usually `"1"` |
+| `kcal` | the calories of one round on a machine; the sets are summed per workout | kcal | target calories per set, e.g. `"15"` |
+| `interval` | nothing per set, only how hard it felt; the exercise runs an interval timer | Intervall | not used, but must be given, e.g. `"1"`; `sets` is the number of rounds |
 
 Choosing `type`: weighted lifts → `kg`; band exercises → `band`; push-ups, pull-ups, bodyweight
 reps → `bw`; holds and planks → `sek`; runs or rides by time → `min`; by distance → `m`; jump tests
-→ `cm`.
+→ `cm`; calorie rounds on a rower or bike → `kcal`; work/rest intervals with beeps → `interval`.
 
 ---
 
@@ -148,7 +150,8 @@ reps → `bw`; holds and planks → `sek`; runs or rides by time → `min`; by d
 - `uni` anything other than `true` or `false`.
 - `days` missing or empty; `blocks` or `ex` not a list; `warmup` not a list of texts.
 
-Photos can't be imported; add them to an exercise in the app afterwards.
+Photos, progression steps, interval timers and supersets/circuits can't be imported; add them in
+the app afterwards (an `interval` exercise needs a timer chosen before it can run).
 
 ---
 
