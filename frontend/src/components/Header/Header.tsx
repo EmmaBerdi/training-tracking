@@ -26,6 +26,7 @@ interface HeaderProps {
   /** Edits are kept on the device because they couldn't be sent yet. */
   unsynced: boolean;
   onLogout: () => void;
+  onLogoutEverywhere: () => void;
 }
 
 export function Header({
@@ -47,6 +48,7 @@ export function Header({
   onManageUsers,
   unsynced,
   onLogout,
+  onLogoutEverywhere,
 }: HeaderProps) {
   return (
     <header className={styles.header}>
@@ -72,6 +74,7 @@ export function Header({
             onOpenCalendarFeed={onOpenCalendarFeed}
             onManageUsers={onManageUsers}
             onLogout={onLogout}
+            onLogoutEverywhere={onLogoutEverywhere}
           />
         </div>
       </div>

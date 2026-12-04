@@ -37,6 +37,7 @@ import { useToast } from './hooks/useToast';
 import { useAuth } from './auth/useAuth';
 import { forgetUser } from './api/offlineStore';
 import { pickLibraryEntry } from './api/library';
+import { logoutAll } from './api/account';
 import { SYNC_STATUS } from './utils/stateSync';
 import type { TabItem } from './components/Tabs/Tabs';
 import type {
@@ -227,6 +228,14 @@ function TrainingApp({
   const signOut = (notice?: string) => {
     if (t.syncStatus === SYNC_STATUS.synced) void forgetUser(userId);
     onLogout(notice);
+  };
+
+  // Stays signed in when the server didn't confirm: a local sign-out alone would read as done while
+  // the other devices keep their sessions.
+  const signOutEverywhere = async () => {
+    if (!window.confirm('Auf allen Geräten abmelden, auch auf diesem?')) return;
+    if (await logoutAll()) signOut('Auf allen Geräten abgemeldet.');
+    else toast.show('Abmelden auf allen Geräten fehlgeschlagen — Verbindung prüfen.');
   };
 
   if (!t.ready) return null;
@@ -453,6 +462,7 @@ function TrainingApp({
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
         onLogout={() => signOut()}
+        onLogoutEverywhere={() => void signOutEverywhere()}
       />
 
       <main>

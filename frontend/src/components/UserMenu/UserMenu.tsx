@@ -12,6 +12,7 @@ interface UserMenuProps {
   /** Only given to admins; without it the entry doesn't show. */
   onManageUsers?: () => void;
   onLogout: () => void;
+  onLogoutEverywhere: () => void;
 }
 
 export function UserMenu({
@@ -23,6 +24,7 @@ export function UserMenu({
   onOpenCalendarFeed,
   onManageUsers,
   onLogout,
+  onLogoutEverywhere,
 }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -120,6 +122,14 @@ export function UserMenu({
           )}
           <button type="button" role="menuitem" className={styles.item} onClick={run(onLogout)}>
             Abmelden
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
+            onClick={run(onLogoutEverywhere)}
+          >
+            Überall abmelden
           </button>
           {import.meta.env.VITE_APP_VERSION && (
             <div className={styles.version}>Version {import.meta.env.VITE_APP_VERSION}</div>
