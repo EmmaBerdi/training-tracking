@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,7 +42,7 @@ class IntervalTimerServiceTest {
     private SessionTypeRepository sessionTypeRepository;
 
     private Long userId;
-    private Long typeId;
+    private UUID typeId;
 
     @BeforeEach
     void createUser() {
@@ -50,7 +51,7 @@ class IntervalTimerServiceTest {
         type.setUserId(userId);
         type.setLabel("HIIT");
         type.setCreatedAt(Instant.now());
-        typeId = sessionTypeRepository.save(type).getId();
+        typeId = sessionTypeRepository.save(type).getExternalId();
     }
 
     private Long createUser(String prefix) {
@@ -65,7 +66,7 @@ class IntervalTimerServiceTest {
         return new IntervalTimerRequest("Tabata", 10, List.of(new TimerStepDto(20, 10, null)));
     }
 
-    private StateDto planWith(Long timerId) {
+    private StateDto planWith(UUID timerId) {
         ExerciseDto burpees = new ExerciseDto("ex1", "Burpees", "interval", false, 8, null, null, "",
                 null, null, null, null, null, null, timerId, null, null);
         DayDto day = new DayDto("mo", "MO", typeId, "HIIT",
@@ -73,7 +74,7 @@ class IntervalTimerServiceTest {
         return new StateDto(new PlanDto(List.of(), List.of(day)), List.of(), null);
     }
 
-    private Long linkedTimer() {
+    private UUID linkedTimer() {
         return stateService.getState(userId).plan().days().get(0).blocks().get(0).ex().get(0).timerId();
     }
 
@@ -124,7 +125,7 @@ class IntervalTimerServiceTest {
 
     @Test
     void anIntervalExerciseKeepsItsTimerAcrossASave() {
-        Long timerId = timerService.createTimer(userId, tabata()).id();
+        UUID timerId = timerService.createTimer(userId, tabata()).id();
 
         stateService.saveState(userId, planWith(timerId));
 
@@ -133,14 +134,14 @@ class IntervalTimerServiceTest {
 
     @Test
     void refusesAPlanLinkingSomeoneElsesTimer() {
-        Long theirs = timerService.createTimer(createUser("other"), tabata()).id();
+        UUID theirs = timerService.createTimer(createUser("other"), tabata()).id();
 
         assertStatus(() -> stateService.saveState(userId, planWith(theirs)), HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void deletingATimerLeavesItsExerciseWithoutOne() {
-        Long timerId = timerService.createTimer(userId, tabata()).id();
+        UUID timerId = timerService.createTimer(userId, tabata()).id();
         stateService.saveState(userId, planWith(timerId));
 
         timerService.deleteTimer(userId, timerId);

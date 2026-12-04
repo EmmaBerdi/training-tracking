@@ -26,7 +26,7 @@ export interface ExerciseActions {
   unlinkFromNext: (ref: BlockRef, exId: string) => void;
   setUni: (ref: BlockRef, exId: string, uni: boolean) => void;
   setType: (ref: BlockRef, exId: string, type: ExerciseType) => void;
-  setTimer: (ref: BlockRef, exId: string, timerId: number | undefined) => void;
+  setTimer: (ref: BlockRef, exId: string, timerId: string | undefined) => void;
   setText: (ref: BlockRef, exId: string, field: ExerciseTextField, value: string) => void;
   setSets: (ref: BlockRef, exId: string, field: ExerciseSetsField, value: number) => void;
   setWarmupSets: (ref: BlockRef, exId: string, value: number) => void;

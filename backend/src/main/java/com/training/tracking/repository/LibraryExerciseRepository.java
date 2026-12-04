@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface LibraryExerciseRepository extends JpaRepository<LibraryExercise, Long> {
 
@@ -34,7 +35,9 @@ public interface LibraryExerciseRepository extends JpaRepository<LibraryExercise
 
     List<LibraryExercise> findAllBySource(String source);
 
-    Optional<LibraryExercise> findByIdAndUserId(Long id, Long userId);
+    Optional<LibraryExercise> findByExternalId(UUID externalId);
+
+    Optional<LibraryExercise> findByExternalIdAndUserId(UUID externalId, Long userId);
 
     long countByUserId(Long userId);
 

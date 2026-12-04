@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 /**
  * Rules are created and redefined here. Everyday edits still go through the occurrence a rule
  * appears as in the calendar (see {@link PlannedSessionController}, scope=future); this endpoint is
@@ -41,13 +43,13 @@ public class RecurringRuleController {
 
     @GetMapping("/{id}")
     public RecurringRuleDto get(@AuthenticationPrincipal UserPrincipal principal,
-                                 @PathVariable Long id) {
+                                 @PathVariable UUID id) {
         return recurringRuleService.find(principal.id(), id);
     }
 
     @PutMapping("/{id}")
     public RecurringRuleDto update(@AuthenticationPrincipal UserPrincipal principal,
-                                    @PathVariable Long id,
+                                    @PathVariable UUID id,
                                     @Valid @RequestBody UpdateRecurringRuleRequest request) {
         return recurringRuleService.update(principal.id(), id, request);
     }

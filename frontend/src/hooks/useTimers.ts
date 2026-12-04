@@ -4,7 +4,7 @@ import { createTimer, deleteTimer, loadTimers, updateTimer } from '../api/timers
 import { loadKept } from '../api/offlineStore';
 
 /** The user's interval timers. Each change waits for the backend, which assigns ids and checks ranges. */
-export function useTimers(notify: (message: string) => void, userId: number) {
+export function useTimers(notify: (message: string) => void, userId: string) {
   const [timers, setTimers] = useState<IntervalTimer[]>([]);
 
   // `notify` is stable and the account doesn't change while this is mounted, so this loads once.
@@ -35,7 +35,7 @@ export function useTimers(notify: (message: string) => void, userId: number) {
   );
 
   const saveTimer = useCallback(
-    async (id: number, input: IntervalTimerInput) => {
+    async (id: string, input: IntervalTimerInput) => {
       const updated = await updateTimer(id, input);
       if (!updated) {
         notify('Timer konnte nicht gespeichert werden');
@@ -48,7 +48,7 @@ export function useTimers(notify: (message: string) => void, userId: number) {
   );
 
   const removeTimer = useCallback(
-    async (id: number) => {
+    async (id: string) => {
       if (!(await deleteTimer(id))) {
         notify('Timer konnte nicht gelöscht werden');
         return false;

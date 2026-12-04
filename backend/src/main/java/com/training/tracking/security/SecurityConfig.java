@@ -1,5 +1,6 @@
 package com.training.tracking.security;
 
+import com.training.tracking.repository.UserRepository;
 import com.training.tracking.security.AuthRateLimitFilter.Limit;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -77,7 +78,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    JwtService jwtService,
                                                    AuthRateLimiter rateLimiter,
-                                                   AdminAccess adminAccess) throws Exception {
+                                                   AdminAccess adminAccess,
+                                                   UserRepository userRepository) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
@@ -90,7 +92,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(this::unauthorized))
                 .addFilterBefore(authRateLimitFilter(rateLimiter), UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

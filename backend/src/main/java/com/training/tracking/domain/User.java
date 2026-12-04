@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 // Backtick-quoted because `user` is a reserved word in PostgreSQL and in H2 (the test
@@ -24,6 +25,10 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** What the API and the access token know this account by; {@link #id} never leaves the backend. */
+    @Column(name = "external_id", nullable = false, unique = true, updatable = false)
+    private UUID externalId = UUID.randomUUID();
 
     @Column(nullable = false, unique = true)
     private String email;
@@ -53,6 +58,8 @@ public class User {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public UUID getExternalId() { return externalId; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

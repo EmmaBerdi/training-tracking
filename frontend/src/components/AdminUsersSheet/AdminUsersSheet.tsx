@@ -12,7 +12,7 @@ interface AdminUsersSheetProps {
    * deactivate or delete it. By id, since the address held here can be outdated by a change made on
    * another device.
    */
-  currentUserId: number;
+  currentUserId: string;
   onError: (message: string) => void;
   onClose: () => void;
 }

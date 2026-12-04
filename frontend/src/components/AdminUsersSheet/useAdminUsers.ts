@@ -4,7 +4,7 @@ import { inviteUser, listUsers, type AdminUser, type Invitation } from '../../ap
 
 /** The list, one user opened from it, or the invitation just made. */
 type View =
-  { kind: 'list' } | { kind: 'user'; id: number } | { kind: 'invited'; invitation: Invitation };
+  { kind: 'list' } | { kind: 'user'; id: string } | { kind: 'invited'; invitation: Invitation };
 
 /** The state behind `AdminUsersSheet`: the user list, the invite form, and which view is open. */
 export function useAdminUsers(onError: (message: string) => void) {
@@ -62,7 +62,7 @@ export function useAdminUsers(onError: (message: string) => void) {
     busy,
     handleInvite,
     showList,
-    openUser: (id: number) => setView({ kind: 'user', id }),
+    openUser: (id: string) => setView({ kind: 'user', id }),
     handleChanged: replaceUser,
     handleResent: (invitation: Invitation) => {
       replaceUser(invitation.user);

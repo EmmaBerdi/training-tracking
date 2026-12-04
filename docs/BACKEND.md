@@ -96,6 +96,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/021-library-photo.sql` | `exercise_image.user_id` nullable: `NULL` is a library photo of a built-in entry — see [Exercise library](#exercise-library) |
 | `db/changelog/changes/022-refresh-token-family-start.sql` | `refresh_token.family_started_at`, backfilled from each family's oldest token, so `JWT_MAX_SESSION` can cap a login — see [Sessions](#sessions) |
 | `db/changelog/changes/023-exercise-group.sql` | Supersets and circuits: `exercise_group` per block (client key, rest after each round), `exercise.group_key` pointing at it within the same block |
+| `db/changelog/changes/024-external-ids.sql` | A random `external_id` UUID on `user`, `session_type`, `planned_session`, `recurring_rule`, `interval_timer` and `library_exercise` — see [External ids](#external-ids) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -160,6 +161,15 @@ Every `PUT /api/state` call replaces the user's plan and logs — `day`, `block`
 `revision` counts the user's saves (`user.state_revision`). A save names the revision it was read at, and a device that was offline while another one saved gets `409` instead of overwriting that save. The app then reads the newer state, puts its own edits on top — per workout (date and plan) and per plan, its own version where it changed one — and saves again. A save without `revision` skips the check, for an installed app still running code from before it. Saves of one user run one after another, since each locks the user's row first.
 
 Each plan in the payload names its `sessionTypeId`. A type that is neither a seeded global nor one of the caller's own is rejected with `404`, the same answer the planned-session endpoints give, and `DELETE /api/session-types/{id}` answers `409` while a plan, a planned session or a series still uses the type. An exercise's `timerId` must name one of the caller's own timers, or the save is rejected with `400`.
+
+### External ids
+
+Every id the API hands out or takes — in a body, in a path, and the access token's `sub` — is the
+row's `external_id`, a random UUID. The `BIGSERIAL` keys count up, so they would tell a client how
+many users or rows exist and invite guessing; they stay inside the backend, as do foreign keys such
+as `day.session_type_id`, which `StateService` translates in both directions. Each request looks up
+the account behind the token's `sub`. An id that isn't a UUID answers `400`; one that belongs to
+someone else answers `404`, like one that doesn't exist.
 
 The calendar (`/api/session-types`, `/api/planned-sessions`, `/api/recurring-rules`) and the interval timers (`/api/timers`, see [`INTERVAL_TIMER.md`](INTERVAL_TIMER.md)) have their own endpoints; [`USER_STORIES.md`](USER_STORIES.md) (E2) describes how series, scopes and rotations behave.
 

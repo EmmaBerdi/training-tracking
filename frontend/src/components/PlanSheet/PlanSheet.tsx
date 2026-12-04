@@ -19,7 +19,7 @@ export function PlanSheet({ day, types, onSubmit, onDelete, onImport }: PlanShee
   const [title, setTitle] = useState(day?.title ?? '');
   const [short, setShort] = useState(day?.short ?? '');
   // No preselection for a new plan: which activity it belongs to is the one thing worth deciding.
-  const [sessionTypeId, setSessionTypeId] = useState<number | null>(day?.sessionTypeId ?? null);
+  const [sessionTypeId, setSessionTypeId] = useState<string | null>(day?.sessionTypeId ?? null);
 
   const complete = Boolean(title.trim() && short.trim() && sessionTypeId != null);
 

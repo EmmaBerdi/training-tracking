@@ -14,7 +14,7 @@ import {
 
 /** A timer of one interval per round. */
 function single(prepareSec: number, workSec: number, restSec: number): IntervalTimer {
-  return { id: 1, name: 'Tabata', prepareSec, steps: [{ workSec, restSec }] };
+  return { id: 'tabata', name: 'Tabata', prepareSec, steps: [{ workSec, restSec }] };
 }
 
 const TABATA = single(10, 20, 10);
@@ -33,7 +33,7 @@ describe('buildSchedule', () => {
 
   it('runs every interval of a round in order, resting after each but the very last', () => {
     const ski: IntervalTimer = {
-      id: 2,
+      id: 'ski',
       name: 'Ski',
       prepareSec: 0,
       steps: [
@@ -114,7 +114,7 @@ describe('cuesFrom', () => {
 
 describe('exerciseAt', () => {
   const circuit: IntervalTimer = {
-    id: 3,
+    id: 'zirkel',
     name: 'Zirkel',
     prepareSec: 10,
     steps: [

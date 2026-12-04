@@ -1,10 +1,11 @@
 package com.training.tracking.dto;
 
 import java.util.List;
+import java.util.UUID;
 
 public record RecurringRuleDto(
-        Long id,
-        Long sessionTypeId,
+        UUID id,
+        UUID sessionTypeId,
         String dayId,
         String time,
         String notes,

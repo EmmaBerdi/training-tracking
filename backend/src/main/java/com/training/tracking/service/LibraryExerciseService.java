@@ -69,8 +69,8 @@ public class LibraryExerciseService {
 
     /** Only the owner may change an entry; anyone else's answers 404, like a missing one. */
     @Transactional
-    public LibraryExerciseDto update(Long userId, Long id, LibraryExerciseRequest request) {
-        LibraryExercise entry = repository.findByIdAndUserId(id, userId).orElseThrow(LibraryExerciseService::notFound);
+    public LibraryExerciseDto update(Long userId, UUID id, LibraryExerciseRequest request) {
+        LibraryExercise entry = repository.findByExternalIdAndUserId(id, userId).orElseThrow(LibraryExerciseService::notFound);
         return save(userId, entry, request);
     }
 
@@ -80,8 +80,8 @@ public class LibraryExerciseService {
      * owner's photos go once neither the plan nor another entry shows them.
      */
     @Transactional
-    public void delete(Long userId, Long id) {
-        LibraryExercise entry = repository.findById(id).orElseThrow(LibraryExerciseService::notFound);
+    public void delete(Long userId, UUID id) {
+        LibraryExercise entry = repository.findByExternalId(id).orElseThrow(LibraryExerciseService::notFound);
         if (!canRemove(entry, userId, isActiveAdmin(userId))) {
             throw notFound();
         }
@@ -97,8 +97,8 @@ public class LibraryExerciseService {
      * {@code /api/admin/**} checks before this runs.
      */
     @Transactional
-    public LibraryExerciseDto setLibraryPhotos(Long adminId, Long id, List<String> rawImageIds) {
-        LibraryExercise entry = repository.findById(id)
+    public LibraryExerciseDto setLibraryPhotos(Long adminId, UUID id, List<String> rawImageIds) {
+        LibraryExercise entry = repository.findByExternalId(id)
                 .filter(e -> e.getUserId() == null)
                 .orElseThrow(LibraryExerciseService::notFound);
         List<UUID> imageIds = rawImageIds.stream().map(ExerciseImageService::parseId).toList();
@@ -116,8 +116,8 @@ public class LibraryExerciseService {
      * ever holds the user's own pictures. A full photo quota answers 409, as an upload does.
      */
     @Transactional
-    public LibraryPickDto pick(Long userId, Long id) {
-        LibraryExercise entry = repository.findById(id)
+    public LibraryPickDto pick(Long userId, UUID id) {
+        LibraryExercise entry = repository.findByExternalId(id)
                 .filter(e -> e.getUserId() == null || e.getUserId().equals(userId)
                         || LibraryExercise.VISIBILITY_SHARED.equals(e.getVisibility()))
                 .orElseThrow(LibraryExerciseService::notFound);
@@ -197,7 +197,7 @@ public class LibraryExerciseService {
         boolean builtIn = e.getUserId() == null;
         // The caller can read these photos: their own, or a built-in entry's library photos.
         boolean readable = own || builtIn;
-        return new LibraryExerciseDto(e.getId(), e.getName(), e.getType(), e.isUni(), e.getBlockKind(),
+        return new LibraryExerciseDto(e.getExternalId(), e.getName(), e.getType(), e.isUni(), e.getBlockKind(),
                 e.getSets(), e.getReps(), e.getDescription(),
                 own,
                 builtIn,

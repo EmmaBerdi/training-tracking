@@ -62,16 +62,16 @@ class CalendarFeedFlowTest {
         LocalDate tomorrow = LocalDate.now(ZONE).plusDays(1);
         LocalDate later = tomorrow.plusDays(2);
         planSession(session, new CreatePlannedSessionRequest(
-                tomorrow.toString(), "18:00", kraft.getId(), "ok1", "Rücken, locker; danach Sauna"));
-        planSession(session, new CreatePlannedSessionRequest(later.toString(), null, kraft.getId(), null, null));
+                tomorrow.toString(), "18:00", kraft.getExternalId(), "ok1", "Rücken, locker; danach Sauna"));
+        planSession(session, new CreatePlannedSessionRequest(later.toString(), null, kraft.getExternalId(), null, null));
         PlannedSessionDto skipped = planSession(session, new CreatePlannedSessionRequest(
-                tomorrow.toString(), "07:00", kraft.getId(), null, "übersprungen"));
+                tomorrow.toString(), "07:00", kraft.getExternalId(), null, "übersprungen"));
         put(session, "/api/planned-sessions/" + skipped.id() + "/status", new UpdateStatusRequest("skipped", null));
 
         TestAccounts.Session other = createAccount("feed-other@example.com");
         Long otherId = userRepository.findByNormalizedEmail("feed-other@example.com").orElseThrow().getId();
         planSession(other, new CreatePlannedSessionRequest(
-                tomorrow.toString(), "18:00", sessionType(otherId, "Fremdlauf").getId(), null, null));
+                tomorrow.toString(), "18:00", sessionType(otherId, "Fremdlauf").getExternalId(), null, null));
 
         ResponseEntity<String> res = restTemplate.getForEntity(feedPath(createFeed(session)), String.class);
 

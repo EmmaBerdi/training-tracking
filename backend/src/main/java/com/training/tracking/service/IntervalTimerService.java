@@ -14,9 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class IntervalTimerService {
@@ -45,7 +46,7 @@ public class IntervalTimerService {
     }
 
     @Transactional
-    public IntervalTimerDto updateTimer(Long userId, Long timerId, IntervalTimerRequest request) {
+    public IntervalTimerDto updateTimer(Long userId, UUID timerId, IntervalTimerRequest request) {
         IntervalTimer timer = owned(userId, timerId);
         apply(timer, request);
         return toDto(timer);
@@ -53,28 +54,39 @@ public class IntervalTimerService {
 
     /** The exercises that ran this timer stay in the plan, without one. */
     @Transactional
-    public void deleteTimer(Long userId, Long timerId) {
+    public void deleteTimer(Long userId, UUID timerId) {
         IntervalTimer timer = owned(userId, timerId);
-        exerciseRepository.clearTimer(timerId);
+        exerciseRepository.clearTimer(timer.getId());
         timerRepository.delete(timer);
     }
 
-    /** Refuses a plan that links a timer this user doesn't own, so one account can't run another's. */
-    public void requireOwnership(Long userId, Collection<Long> ids) {
-        if (ids.isEmpty()) {
-            return;
+    /**
+     * The internal id of each of these timers, refusing a plan that links one this user doesn't own,
+     * so one account can't run another's.
+     */
+    public Map<UUID, Long> resolveOwned(Long userId, Collection<UUID> externalIds) {
+        if (externalIds.isEmpty()) {
+            return Map.of();
         }
-        Set<Long> owned = new HashSet<>(timerRepository.findOwnedIds(userId, ids));
-        for (Long id : ids) {
-            if (!owned.contains(id)) {
+        Map<UUID, Long> owned = timerRepository.findOwned(userId, externalIds).stream()
+                .collect(Collectors.toMap(IntervalTimer::getExternalId, IntervalTimer::getId));
+        for (UUID id : externalIds) {
+            if (!owned.containsKey(id)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown timer " + id);
             }
         }
+        return owned;
+    }
+
+    /** The external id of every timer this user owns, to name them in the plan the client reads. */
+    public Map<Long, UUID> externalIds(Long userId) {
+        return timerRepository.findAllByUserIdOrderById(userId).stream()
+                .collect(Collectors.toMap(IntervalTimer::getId, IntervalTimer::getExternalId));
     }
 
     /** Someone else's timer reads as not found, like one that doesn't exist. */
-    private IntervalTimer owned(Long userId, Long timerId) {
-        return timerRepository.findByIdAndUserId(timerId, userId)
+    private IntervalTimer owned(Long userId, UUID timerId) {
+        return timerRepository.findByExternalIdAndUserId(timerId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "timer not found"));
     }
 
@@ -92,7 +104,7 @@ public class IntervalTimerService {
     }
 
     private static IntervalTimerDto toDto(IntervalTimer timer) {
-        return new IntervalTimerDto(timer.getId(), timer.getName(), timer.getPrepareSec(),
+        return new IntervalTimerDto(timer.getExternalId(), timer.getName(), timer.getPrepareSec(),
                 timer.getSteps().stream()
                         .map(s -> new TimerStepDto(s.getWorkSec(), s.getRestSec(), s.getName()))
                         .toList());

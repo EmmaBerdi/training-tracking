@@ -44,3 +44,9 @@ so set them in `deploy/.env` first.
 - [ ] #101 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env exec backend id`
   prints `uid=100(app)`, and `docker compose … images` shows postgres `16.16-alpine` and cloudflared
   `2026.12.0`. The app loads through the tunnel and your logged workouts are all there.
+- [ ] #129 — Before publishing: every device has opened the app online, so no offline edit is
+  pending. The new version drops the device copy kept under the old numeric account id.
+- [ ] #129 — The backend log of the deploy shows changeset `024-external-ids` ran, and devices that
+  were signed in before stay signed in.
+- [ ] #129 — Plans, timers and series open and save; the calendar feed still shows each session
+  under its type's name (its events are replaced once, since their UIDs changed).

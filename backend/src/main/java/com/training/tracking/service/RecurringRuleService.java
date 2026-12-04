@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Recurring rules and the occurrences they generate.
@@ -86,7 +87,7 @@ public class RecurringRuleService {
     }
 
     @Transactional(readOnly = true)
-    public RecurringRuleDto find(Long userId, Long ruleId) {
+    public RecurringRuleDto find(Long userId, UUID ruleId) {
         RecurringRule rule = findOwned(userId, ruleId);
         return toDto(rule, plansOf(rule));
     }
@@ -96,7 +97,7 @@ public class RecurringRuleService {
      * old definition, so a rotation reordered today does not rewrite last month's calendar.
      */
     @Transactional
-    public RecurringRuleDto update(Long userId, Long ruleId, UpdateRecurringRuleRequest request) {
+    public RecurringRuleDto update(Long userId, UUID ruleId, UpdateRecurringRuleRequest request) {
         RecurringRule rule = findOwned(userId, ruleId);
         LocalDate from = request.from() == null || request.from().isBlank()
                 ? LocalDate.now()
@@ -364,9 +365,8 @@ public class RecurringRuleService {
         return session;
     }
 
-    private RecurringRule findOwned(Long userId, Long ruleId) {
-        return ruleRepository.findById(ruleId)
-                .filter(r -> r.getUserId().equals(userId))
+    private RecurringRule findOwned(Long userId, UUID ruleId) {
+        return ruleRepository.findByExternalIdAndUserId(ruleId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "recurring rule not found"));
     }
 
@@ -587,8 +587,8 @@ public class RecurringRuleService {
 
     private static RecurringRuleDto toDto(RecurringRule rule, List<RecurringRulePlan> plans) {
         return new RecurringRuleDto(
-                rule.getId(),
-                rule.getSessionType().getId(),
+                rule.getExternalId(),
+                rule.getSessionType().getExternalId(),
                 rule.getDayKey(),
                 rule.getScheduledTime() == null ? null : rule.getScheduledTime().toString(),
                 rule.getNotes(),

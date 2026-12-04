@@ -16,14 +16,14 @@ interface ImportPlanSheetProps {
    * `typeFor` maps each activity label of the file ('' = none given) to the chosen session type.
    * A Map, as the labels are the file's text: on an object, "constructor" would find a value.
    */
-  onImport: (plan: ImportedPlan, typeFor: Map<string, number>) => void;
+  onImport: (plan: ImportedPlan, typeFor: Map<string, string>) => void;
 }
 
 export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetProps) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [plan, setPlan] = useState<ImportedPlan | null>(null);
-  const [typeFor, setTypeFor] = useState<Map<string, number>>(new Map());
+  const [typeFor, setTypeFor] = useState<Map<string, string>>(new Map());
   const [creating, setCreating] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -39,7 +39,7 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
     setErrors([]);
     setPlan(result.plan);
     // Only exact label matches are preselected; anything else is left for the user to decide.
-    const matched = new Map<string, number>();
+    const matched = new Map<string, string>();
     for (const label of importedTypeLabels(result.plan)) {
       const type = matchSessionType(label, types);
       if (type) matched.set(label, type.id);

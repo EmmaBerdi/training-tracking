@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/library")
@@ -49,19 +50,19 @@ public class LibraryExerciseController {
 
     @PutMapping("/{id}")
     public LibraryExerciseDto update(@AuthenticationPrincipal UserPrincipal principal,
-                                     @PathVariable Long id,
+                                     @PathVariable UUID id,
                                      @Valid @RequestBody LibraryExerciseRequest request) {
         return libraryExerciseService.update(principal.id(), id, request);
     }
 
     /** Picking an entry for the plan: hands back its setup photos as the caller's own. */
     @PostMapping("/{id}/pick")
-    public LibraryPickDto pick(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+    public LibraryPickDto pick(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
         return libraryExerciseService.pick(principal.id(), id);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
         libraryExerciseService.delete(principal.id(), id);
         return ResponseEntity.noContent().build();
     }

@@ -34,7 +34,7 @@ interface ExerciseBase {
   /** Index into `steps` of the step the exercise is at; 0 when unset. */
   step?: number;
   /** The interval timer an `interval` exercise runs, by its backend id. */
-  timerId?: number;
+  timerId?: string;
   /** Warm-up sets before the working sets, per side; sent as 0 once edited, like `steps` as []. */
   warmupSets?: number;
   /** The {@link ExerciseGroup} of its block this exercise is done in turns with. */
@@ -79,7 +79,7 @@ export interface LibraryEntryInput {
  * the plan never refers back to it. Sets and reps are often unset; the plan's defaults apply then.
  */
 export interface LibraryExercise extends LibraryEntryInput {
-  id: number;
+  id: string;
   /** The caller's own entry, which they may edit. */
   own: boolean;
   /** From the dataset, for everyone; an admin may change its photos and nothing else. */
@@ -112,7 +112,7 @@ export interface Day {
   id: string;
   short: string;
   /** The activity this plan is a workout for; scheduling offers a type's plans under that type. */
-  sessionTypeId: number;
+  sessionTypeId: string;
   title: string;
   blocks: Block[];
 }
@@ -166,7 +166,7 @@ export interface TimerStep {
  * how many rounds.
  */
 export interface IntervalTimer {
-  id: number;
+  id: string;
   name: string;
   prepareSec: number;
   steps: TimerStep[];
@@ -197,7 +197,7 @@ export type PlannedSessionStatus = 'planned' | 'done' | 'skipped';
 export type UserStatus = 'invited' | 'active' | 'deactivated';
 
 export interface SessionType {
-  id: number;
+  id: string;
   label: string;
   color?: string;
   icon?: string;
@@ -206,15 +206,15 @@ export interface SessionType {
 }
 
 export interface PlannedSession {
-  id: number;
+  id: string;
   date: string; // YYYY-MM-DD
   time?: string; // HH:mm
-  sessionTypeId: number;
+  sessionTypeId: string;
   dayId?: string; // optional link to a structured plan Day, chosen when scheduling
   status: PlannedSessionStatus;
   notes?: string;
   /** Set when this session is one occurrence of a series; drives the "nur dieser Termin?" prompt. */
-  ruleId?: number;
+  ruleId?: string;
   /** True when that series rotates its plans, so skipping asks what happens to the missed plan. */
   rotating?: boolean;
 }
@@ -237,8 +237,8 @@ export interface RulePlan {
 }
 
 export interface RecurringRule {
-  id: number;
-  sessionTypeId: number;
+  id: string;
+  sessionTypeId: string;
   /** The pinned plan; only used by planMode 'fixed'. */
   dayId?: string;
   time?: string;

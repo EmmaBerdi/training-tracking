@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/planned-sessions")
@@ -56,7 +57,7 @@ public class PlannedSessionController {
      */
     @PutMapping("/{id}")
     public ResponseEntity<PlannedSessionDto> update(@AuthenticationPrincipal UserPrincipal principal,
-                                                     @PathVariable Long id,
+                                                     @PathVariable UUID id,
                                                      @Valid @RequestBody UpdatePlannedSessionRequest request) {
         return orNoContent(plannedSessionService.update(principal.id(), id, request));
     }
@@ -64,7 +65,7 @@ public class PlannedSessionController {
     /** 200 for a single occurrence, 204 when the rest of the series moved — see {@link #update}. */
     @PutMapping("/{id}/schedule")
     public ResponseEntity<PlannedSessionDto> reschedule(@AuthenticationPrincipal UserPrincipal principal,
-                                                         @PathVariable Long id,
+                                                         @PathVariable UUID id,
                                                          @Valid @RequestBody RescheduleRequest request) {
         return orNoContent(plannedSessionService.reschedule(principal.id(), id, request));
     }
@@ -72,14 +73,14 @@ public class PlannedSessionController {
     /** 200 for the updated session, 204 when skipping it slid a rotating series along — see {@link #update}. */
     @PutMapping("/{id}/status")
     public ResponseEntity<PlannedSessionDto> updateStatus(@AuthenticationPrincipal UserPrincipal principal,
-                                                           @PathVariable Long id,
+                                                           @PathVariable UUID id,
                                                            @Valid @RequestBody UpdateStatusRequest request) {
         return orNoContent(plannedSessionService.updateStatus(principal.id(), id, request));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal principal,
-                                        @PathVariable Long id,
+                                        @PathVariable UUID id,
                                         @RequestParam(required = false) String scope,
                                         @RequestParam(required = false) String rotation) {
         plannedSessionService.delete(principal.id(), id, scope, rotation);

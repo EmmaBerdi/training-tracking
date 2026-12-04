@@ -133,7 +133,7 @@ function TimerPicker({ exercise: x, blockRef, actions, timerActions }: ExerciseE
         onChange={(e) => {
           const value = e.target.value;
           if (value === NEW_TIMER) manage({ ref: blockRef, exId: x.id });
-          else actions.setTimer(blockRef, x.id, value ? Number(value) : undefined);
+          else actions.setTimer(blockRef, x.id, value || undefined);
         }}
       >
         <option value="">Kein Timer</option>

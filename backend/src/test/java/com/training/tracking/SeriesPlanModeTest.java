@@ -30,6 +30,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,7 +62,7 @@ class SeriesPlanModeTest {
     private PasswordEncoder passwordEncoder;
 
     private HttpHeaders headers;
-    private Long gymTypeId;
+    private UUID gymTypeId;
 
     @BeforeEach
     void signUpWithThreePlans() {

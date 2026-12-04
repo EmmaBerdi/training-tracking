@@ -1,6 +1,7 @@
 package com.training.tracking.dto.admin;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * What an admin may see of an account: its metadata, never its plans, logs or images.
@@ -9,7 +10,7 @@ import java.time.Instant;
  *                            otherwise null
  */
 public record AdminUserDto(
-        Long id,
+        UUID id,
         String email,
         String displayName,
         String status,

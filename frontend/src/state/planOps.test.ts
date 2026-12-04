@@ -18,7 +18,7 @@ function day(id: string, over: Partial<Day> = {}): Day {
   return {
     id,
     short: id.toUpperCase(),
-    sessionTypeId: 2,
+    sessionTypeId: 'kraft',
     title: `Plan ${id}`,
     blocks: [{ kind: 'core', name: 'Block', ex: [exercise('a'), exercise('b')] }],
     ...over,
@@ -35,8 +35,8 @@ describe('plans', () => {
   it('adds, renames and removes a plan without touching its siblings', () => {
     let p = plan(day('mo'), day('di'));
 
-    p = planOps.updateDay(p, 'mo', { title: 'Oberkörper', short: 'OK', sessionTypeId: 3 });
-    expect(p.days[0]).toMatchObject({ title: 'Oberkörper', short: 'OK', sessionTypeId: 3 });
+    p = planOps.updateDay(p, 'mo', { title: 'Oberkörper', short: 'OK', sessionTypeId: 'yoga' });
+    expect(p.days[0]).toMatchObject({ title: 'Oberkörper', short: 'OK', sessionTypeId: 'yoga' });
     expect(p.days[1].title).toBe('Plan di');
 
     p = planOps.deleteDay(p, 'mo');
@@ -44,23 +44,23 @@ describe('plans', () => {
   });
 
   it('offers only the plans of the chosen type, plus any plan already attached', () => {
-    const days = [day('ok', { sessionTypeId: 2 }), day('lauf', { sessionTypeId: 1 })];
+    const days = [day('ok', { sessionTypeId: 'kraft' }), day('lauf', { sessionTypeId: 'laufen' })];
 
-    expect(planOps.plansForType(days, 2).map((d) => d.id)).toEqual(['ok']);
-    expect(planOps.plansForType(days, 5)).toEqual([]);
-    expect(planOps.plansForType(days, 2, ['lauf']).map((d) => d.id)).toEqual(['ok', 'lauf']);
+    expect(planOps.plansForType(days, 'kraft').map((d) => d.id)).toEqual(['ok']);
+    expect(planOps.plansForType(days, 'rudern')).toEqual([]);
+    expect(planOps.plansForType(days, 'kraft', ['lauf']).map((d) => d.id)).toEqual(['ok', 'lauf']);
   });
 
   it('groups plans by type in the order the types are listed', () => {
     const types = [
-      { id: 1, label: 'Laufen', custom: false },
-      { id: 2, label: 'Kraft', custom: false },
+      { id: 'laufen', label: 'Laufen', custom: false },
+      { id: 'kraft', label: 'Kraft', custom: false },
     ];
     const days = [
-      day('a', { sessionTypeId: 2 }),
-      day('b', { sessionTypeId: 9 }),
-      day('c', { sessionTypeId: 1 }),
-      day('d', { sessionTypeId: 2 }),
+      day('a', { sessionTypeId: 'kraft' }),
+      day('b', { sessionTypeId: 'unbekannt' }),
+      day('c', { sessionTypeId: 'laufen' }),
+      day('d', { sessionTypeId: 'kraft' }),
     ];
 
     expect(planOps.sortByType(days, types).map((d) => d.id)).toEqual(['c', 'a', 'd', 'b']);
@@ -131,7 +131,7 @@ describe('blocks', () => {
 
 describe('library exercises', () => {
   const plank: LibraryExercise = {
-    id: 7,
+    id: 'plank',
     name: 'Plank',
     type: 'sek',
     uni: false,
@@ -637,26 +637,28 @@ describe('interval exercises', () => {
   it('link a timer, and lose it when switched to another type', () => {
     let p = plan(day('mo'));
     p = planOps.setExerciseType(p, FIRST_BLOCK, 'a', 'interval');
-    p = planOps.setExerciseTimer(p, FIRST_BLOCK, 'a', 7);
-    expect(planOps.findExercise(p, 'a')?.timerId).toBe(7);
+    p = planOps.setExerciseTimer(p, FIRST_BLOCK, 'a', 'tabata');
+    expect(planOps.findExercise(p, 'a')?.timerId).toBe('tabata');
 
     p = planOps.setExerciseUni(p, FIRST_BLOCK, 'a', true);
-    expect(planOps.findExercise(p, 'a')?.timerId).toBe(7);
+    expect(planOps.findExercise(p, 'a')?.timerId).toBe('tabata');
 
     p = planOps.setExerciseType(p, FIRST_BLOCK, 'a', 'kg');
     expect(planOps.findExercise(p, 'a')?.timerId).toBeUndefined();
   });
 
   it('count and clear the uses of a timer across every plan', () => {
-    const linked = (id: string, timerId: number) => exercise(id, { type: 'interval', timerId });
+    const linked = (id: string, timerId: string) => exercise(id, { type: 'interval', timerId });
     let p = plan(
-      day('mo', { blocks: [{ kind: 'core', name: 'B', ex: [linked('a', 7), linked('b', 8)] }] }),
-      day('di', { blocks: [{ kind: 'core', name: 'B', ex: [linked('c', 7)] }] }),
+      day('mo', {
+        blocks: [{ kind: 'core', name: 'B', ex: [linked('a', 'tabata'), linked('b', 'emom')] }],
+      }),
+      day('di', { blocks: [{ kind: 'core', name: 'B', ex: [linked('c', 'tabata')] }] }),
     );
-    expect(planOps.timerUses(p, 7)).toBe(2);
+    expect(planOps.timerUses(p, 'tabata')).toBe(2);
 
-    p = planOps.clearTimer(p, 7);
-    expect(planOps.timerUses(p, 7)).toBe(0);
-    expect(planOps.findExercise(p, 'b')?.timerId).toBe(8);
+    p = planOps.clearTimer(p, 'tabata');
+    expect(planOps.timerUses(p, 'tabata')).toBe(0);
+    expect(planOps.findExercise(p, 'b')?.timerId).toBe('emom');
   });
 });

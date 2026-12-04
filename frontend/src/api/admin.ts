@@ -3,7 +3,7 @@ import { API_FAILURE, authorizedFetch, call, request } from './base';
 
 /** What an admin may see of an account: its metadata, never its plans, logs or images. */
 export interface AdminUser {
-  id: number;
+  id: string;
   email: string;
   displayName: string | null;
   status: UserStatus;
@@ -43,15 +43,15 @@ export function inviteUser(email: string, displayName?: string): Promise<AdminRe
   return post('/admin/users', { email, displayName: displayName || undefined });
 }
 
-export function resendInvitation(id: number): Promise<AdminResult<Invitation>> {
+export function resendInvitation(id: string): Promise<AdminResult<Invitation>> {
   return post(`/admin/users/${id}/invitation`);
 }
 
-export function deactivateUser(id: number): Promise<AdminResult<AdminUser>> {
+export function deactivateUser(id: string): Promise<AdminResult<AdminUser>> {
   return post(`/admin/users/${id}/deactivate`);
 }
 
-export function reactivateUser(id: number): Promise<AdminResult<AdminUser>> {
+export function reactivateUser(id: string): Promise<AdminResult<AdminUser>> {
   return post(`/admin/users/${id}/reactivate`);
 }
 
@@ -61,7 +61,7 @@ export type DeleteResult = 'ok' | 'mismatch' | 'failed';
  * `confirmEmail` repeats the address, so a mixed-up id can't delete the wrong account; it goes in
  * the body to stay out of access logs.
  */
-export async function deleteUser(id: number, confirmEmail: string): Promise<DeleteResult> {
+export async function deleteUser(id: string, confirmEmail: string): Promise<DeleteResult> {
   const result = await call(`/admin/users/${id}`, { method: 'DELETE', body: { confirmEmail } });
   if (result.ok) return 'ok';
   return result.kind === API_FAILURE.invalid ? 'mismatch' : 'failed';
@@ -87,7 +87,7 @@ export async function uploadLibraryPhoto(blob: Blob): Promise<string | null> {
 }
 
 /** Replaces a built-in entry's photos with these library photos, in order. */
-export function setLibraryPhotos(id: number, imageIds: string[]): Promise<LibraryExercise | null> {
+export function setLibraryPhotos(id: string, imageIds: string[]): Promise<LibraryExercise | null> {
   return request<LibraryExercise>(`/admin/library/${id}/images`, {
     method: 'PUT',
     body: { imageIds },

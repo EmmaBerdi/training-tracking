@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class SessionTypeService {
@@ -56,12 +57,13 @@ public class SessionTypeService {
     }
 
     @Transactional
-    public void deleteCustomType(Long userId, Long typeId) {
-        SessionType type = sessionTypeRepository.findById(typeId)
+    public void deleteCustomType(Long userId, UUID externalId) {
+        SessionType type = sessionTypeRepository.findByExternalId(externalId)
                 .orElseThrow(SessionTypeService::notFound);
         if (type.getUserId() == null || !type.getUserId().equals(userId)) {
             throw notFound();
         }
+        Long typeId = type.getId();
         if (plannedSessionRepository.countBySessionTypeId(typeId) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "session type is still referenced by a planned session");
         }
@@ -79,7 +81,7 @@ public class SessionTypeService {
     }
 
     private static SessionTypeDto toDto(SessionType type) {
-        return new SessionTypeDto(type.getId(), type.getLabel(), type.getColor(), type.getIcon(),
+        return new SessionTypeDto(type.getExternalId(), type.getLabel(), type.getColor(), type.getIcon(),
                 type.getUserId() != null);
     }
 }

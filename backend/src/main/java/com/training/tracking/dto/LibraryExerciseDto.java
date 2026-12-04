@@ -3,6 +3,7 @@ package com.training.tracking.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A library entry as the picker shows it; picking one copies the exercise fields into the plan.
@@ -10,7 +11,7 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LibraryExerciseDto(
-        Long id,
+        UUID id,
         String name,
         String type,
         boolean uni,

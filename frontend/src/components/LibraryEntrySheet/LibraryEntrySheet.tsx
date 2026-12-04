@@ -14,7 +14,7 @@ import styles from './LibraryEntrySheet.module.scss';
 interface LibraryEntrySheetProps {
   initial: LibraryEntryInput;
   /** The own entry being edited; without it, saving creates a new one. */
-  id?: number;
+  id?: string;
   onSaved: (entry: LibraryExercise) => void;
   onDeleted?: () => void;
 }

@@ -15,8 +15,16 @@ let opening: Promise<IDBDatabase> | null = null;
 
 function openDb(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = (event) => {
+      if (event.oldVersion < 1) {
+        req.result.createObjectStore(STORE);
+        return;
+      }
+      // Version 1 keyed entries by the account's numeric id, which no account answers to since
+      // external ids. Numbers sort before strings, so this range holds exactly those entries.
+      req.transaction?.objectStore(STORE).delete(IDBKeyRange.upperBound([''], true));
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   }).catch((err: unknown) => {
@@ -43,11 +51,11 @@ async function run<T>(
   }
 }
 
-export async function readCache<T>(userId: number, name: string): Promise<T | undefined> {
+export async function readCache<T>(userId: string, name: string): Promise<T | undefined> {
   return (await run('readonly', (s) => s.get([userId, name]))) as T | undefined;
 }
 
-export async function writeCache(userId: number, name: string, value: unknown): Promise<void> {
+export async function writeCache(userId: string, name: string, value: unknown): Promise<void> {
   await run('readwrite', (s) => s.put(value, [userId, name]));
 }
 
@@ -56,7 +64,7 @@ export async function writeCache(userId: number, name: string, value: unknown): 
  * used instead, so what a workout needs is there without signal.
  */
 export async function loadKept<T>(
-  userId: number,
+  userId: string,
   name: string,
   load: () => Promise<T | null>,
 ): Promise<T | null> {
@@ -66,6 +74,6 @@ export async function loadKept<T>(
 }
 
 /** Every entry of the account. An array sorts after any string, so `[userId, []]` ends the range. */
-export async function forgetUser(userId: number): Promise<void> {
+export async function forgetUser(userId: string): Promise<void> {
   await run('readwrite', (s) => s.delete(IDBKeyRange.bound([userId], [userId, []])));
 }

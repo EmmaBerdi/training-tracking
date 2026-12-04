@@ -183,7 +183,7 @@ export function matchSessionType(label: string, types: SessionType[]): SessionTy
  * The imported days as plan days, each bound to the session type chosen for its label. `typeFor`
  * has to cover every label of {@link importedTypeLabels}.
  */
-export function toDays(imported: ImportedPlan, typeFor: Map<string, number>): Day[] {
+export function toDays(imported: ImportedPlan, typeFor: Map<string, string>): Day[] {
   return imported.days.map(({ sessionType, ...d }) => ({
     ...d,
     id: uid(),

@@ -7,7 +7,7 @@ const NOW = '2026-11-20T12:00:00Z';
 
 function user(overrides: Partial<AdminUser>): AdminUser {
   return {
-    id: 1,
+    id: 'jonas',
     email: 'jonas@example.com',
     displayName: null,
     status: 'active',

@@ -118,7 +118,7 @@ public class AuthService {
     }
 
     private AuthSession issueTokens(User user, UUID familyId, Instant familyStartedAt) {
-        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
+        String accessToken = jwtService.generateAccessToken(user.getExternalId(), user.getEmail());
         String rawRefreshToken = jwtService.generateOpaqueRefreshToken();
 
         RefreshToken refreshToken = new RefreshToken();
@@ -132,7 +132,7 @@ public class AuthService {
         refreshTokenRepository.save(refreshToken);
 
         AuthResponse response = new AuthResponse(accessToken, jwtService.getAccessTokenTtlSeconds(),
-                user.getEmail(), user.getDisplayName(), user.isAdmin(), user.getId());
+                user.getEmail(), user.getDisplayName(), user.isAdmin(), user.getExternalId());
         return new AuthSession(response, rawRefreshToken);
     }
 

@@ -13,6 +13,6 @@ export function createSessionType(input: {
   return request<SessionType>('/session-types', { method: 'POST', body: input });
 }
 
-export function deleteSessionType(id: number): Promise<boolean> {
+export function deleteSessionType(id: string): Promise<boolean> {
   return requestOk(`/session-types/${id}`, { method: 'DELETE' });
 }

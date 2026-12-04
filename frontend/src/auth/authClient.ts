@@ -7,7 +7,7 @@ export interface AuthResult {
   email: string;
   displayName: string | null;
   admin: boolean;
-  userId: number;
+  userId: string;
 }
 
 /** The account an invitation link is for, so the person sees what they are claiming. */

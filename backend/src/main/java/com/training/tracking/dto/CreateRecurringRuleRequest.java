@@ -5,11 +5,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import java.util.UUID;
 
 import static com.training.tracking.dto.CreatePlannedSessionRequest.MAX_NOTES;
 
 public record CreateRecurringRuleRequest(
-        @NotNull Long sessionTypeId,
+        @NotNull UUID sessionTypeId,
         String dayId,
         String time,
         @Size(max = MAX_NOTES) String notes,

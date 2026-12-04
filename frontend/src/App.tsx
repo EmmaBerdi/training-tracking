@@ -137,7 +137,7 @@ function TrainingApp({
   onLogout,
   onEmailChanged,
 }: {
-  userId: number;
+  userId: string;
   userEmail: string;
   admin: boolean;
   onLogout: (notice?: string) => void;
@@ -155,7 +155,7 @@ function TrainingApp({
     timer: IntervalTimer;
     rounds: number;
     title: string;
-    sessionId?: number;
+    sessionId?: string;
   } | null>(null);
   /** The rest after a round of a group; each new `run` starts the countdown over. */
   const [rest, setRest] = useState<{ seconds: number; run: number } | null>(null);
@@ -164,7 +164,7 @@ function TrainingApp({
   const [month, setMonth] = useState(() => new Date());
   const [mode, setMode] = useState<Mode>('log');
   /** Log mode follows the calendar: which scheduled session the training view is showing. */
-  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   /** Edit mode follows the plan list instead, since an unscheduled plan still needs editing. */
   const [editDayId, setEditDayId] = useState('');
   const [introDone, setIntroDone] = useState(false);
@@ -254,7 +254,7 @@ function TrainingApp({
           const type = typeById.get(s.sessionTypeId);
           const day = t.plan.days.find((d) => d.id === s.dayId);
           return {
-            id: String(s.id),
+            id: s.id,
             top: formatTabDate(s.date),
             bottom: day?.title ?? type?.label ?? '',
             accent: type?.color,
@@ -264,7 +264,7 @@ function TrainingApp({
 
   const handleSelectTab = (id: string) => {
     if (mode === 'edit') setEditDayId(id);
-    else setSelectedSessionId(Number(id));
+    else setSelectedSessionId(id);
     t.setOpen(null);
   };
 
@@ -475,9 +475,7 @@ function TrainingApp({
         monthLabel={formatMonthLabel(month)}
         view={view}
         tabItems={tabItems}
-        activeTabId={
-          mode === 'edit' ? t.dayId || null : activeSession ? String(activeSession.id) : null
-        }
+        activeTabId={mode === 'edit' ? t.dayId || null : activeSession ? activeSession.id : null}
         onSelectTab={handleSelectTab}
         onPrevMonth={mode === 'log' ? () => setMonth(addMonths(month, -1)) : undefined}
         onNextMonth={mode === 'log' ? () => setMonth(addMonths(month, 1)) : undefined}
@@ -704,7 +702,7 @@ function TrainingApp({
                 sheet.session.ruleId == null
                   ? undefined
                   : async () => {
-                      const ruleId = sheet.session.ruleId as number;
+                      const ruleId = sheet.session.ruleId as string;
                       const rule = await sessions.loadRule(ruleId);
                       if (rule) setSheet({ type: 'editSeries', rule, from: sheet.session.date });
                     }

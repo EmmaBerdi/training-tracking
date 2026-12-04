@@ -35,7 +35,7 @@ export type SaveLibraryEntryResult = LibraryExercise | 'name-taken' | 'full' | '
 /** Creates an entry, or with `id` replaces the caller's own one. */
 export async function saveLibraryEntry(
   input: LibraryEntryInput,
-  id?: number,
+  id?: string,
 ): Promise<SaveLibraryEntryResult> {
   const result = await call<LibraryExercise>(id == null ? PATH : `${PATH}/${id}`, {
     method: id == null ? 'POST' : 'PUT',
@@ -51,12 +51,12 @@ export async function saveLibraryEntry(
  * Picking an entry for the plan: its setup photos as the user's own, copied to them unless the entry
  * is theirs. `'quota'` when they have no room for more photos.
  */
-export async function pickLibraryEntry(id: number): Promise<string[] | 'quota' | 'failed'> {
+export async function pickLibraryEntry(id: string): Promise<string[] | 'quota' | 'failed'> {
   const result = await call<{ imageIds: string[] }>(`${PATH}/${id}/pick`, { method: 'POST' });
   if (result.ok) return result.data.imageIds;
   return result.kind === API_FAILURE.conflict ? 'quota' : 'failed';
 }
 
-export function deleteLibraryEntry(id: number): Promise<boolean> {
+export function deleteLibraryEntry(id: string): Promise<boolean> {
   return requestOk(`${PATH}/${id}`, { method: 'DELETE' });
 }

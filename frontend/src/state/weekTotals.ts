@@ -3,7 +3,7 @@ import { isoDate, isoWeek, monthGrid } from '../utils/date';
 
 /** How one activity went in one week. `total` counts everything scheduled, whatever its status. */
 export interface TypeTotal {
-  sessionTypeId: number;
+  sessionTypeId: string;
   total: number;
   done: number;
   skipped: number;
@@ -29,7 +29,7 @@ export function weekTotals(sessions: PlannedSession[], month: Date): WeekTotal[]
     const start = isoDate(days[0]);
     const end = isoDate(days[6]);
 
-    const byType = new Map<number, TypeTotal>();
+    const byType = new Map<string, TypeTotal>();
     const inWeek = sessions
       .filter((s) => s.date >= start && s.date <= end)
       .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));

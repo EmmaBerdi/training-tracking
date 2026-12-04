@@ -171,7 +171,7 @@ export function planRepsHint(planReps: string): PlanRepsHint | null {
  */
 export function plansForType(
   days: Day[],
-  sessionTypeId: number | null,
+  sessionTypeId: string | null,
   keep: string[] = [],
 ): Day[] {
   return days.filter((d) => d.sessionTypeId === sessionTypeId || keep.includes(d.id));
@@ -191,7 +191,7 @@ export function addDay(plan: Plan, day: Day): Plan {
 export function updateDay(
   plan: Plan,
   dayId: string,
-  patch: { title: string; short: string; sessionTypeId: number },
+  patch: { title: string; short: string; sessionTypeId: string },
 ): Plan {
   return {
     ...plan,
@@ -481,13 +481,13 @@ export function setExerciseTimer(
   plan: Plan,
   ref: BlockRef,
   exId: string,
-  timerId: number | undefined,
+  timerId: string | undefined,
 ): Plan {
   return withExercise(plan, ref, exId, (x) => ({ ...x, timerId }));
 }
 
 /** How many exercises across all plans run this timer. */
-export function timerUses(plan: Plan, timerId: number): number {
+export function timerUses(plan: Plan, timerId: string): number {
   return plan.days.flatMap(dayExercises).filter((x) => x.timerId === timerId).length;
 }
 
@@ -495,7 +495,7 @@ export function timerUses(plan: Plan, timerId: number): number {
  * Unlinks a deleted timer everywhere. The backend has already done the same to its rows, but the
  * next save sends this plan, and a dead id in it would be refused.
  */
-export function clearTimer(plan: Plan, timerId: number): Plan {
+export function clearTimer(plan: Plan, timerId: string): Plan {
   return {
     ...plan,
     days: plan.days.map((d) => ({

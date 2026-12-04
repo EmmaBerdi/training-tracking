@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 /** Account management. Only admins get past SecurityConfig to here (see AdminAccess). */
 @RestController
@@ -42,23 +43,23 @@ public class AdminUserController {
     }
 
     @PostMapping("/{id}/invitation")
-    public InvitationResponse resendInvitation(@PathVariable Long id) {
+    public InvitationResponse resendInvitation(@PathVariable UUID id) {
         return adminUserService.resendInvitation(id);
     }
 
     @PostMapping("/{id}/deactivate")
-    public AdminUserDto deactivate(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
+    public AdminUserDto deactivate(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
         return adminUserService.deactivate(principal.id(), id);
     }
 
     @PostMapping("/{id}/reactivate")
-    public AdminUserDto reactivate(@PathVariable Long id) {
+    public AdminUserDto reactivate(@PathVariable UUID id) {
         return adminUserService.reactivate(id);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal principal,
-                                       @PathVariable Long id,
+                                       @PathVariable UUID id,
                                        @Valid @RequestBody DeleteUserRequest request) {
         adminUserService.delete(principal.id(), id, request.confirmEmail());
         return ResponseEntity.noContent().build();

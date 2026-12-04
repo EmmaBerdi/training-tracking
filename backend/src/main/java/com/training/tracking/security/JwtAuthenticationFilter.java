@@ -1,5 +1,6 @@
 package com.training.tracking.security;
 
+import com.training.tracking.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,12 +13,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * The token names the account by its external id, so each request looks up the internal id the
+ * services work with; a token whose account no longer exists authenticates nobody.
+ */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -27,10 +34,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring("Bearer ".length());
-            jwtService.parseAccessToken(token).ifPresent(principal -> {
-                var authentication = new UsernamePasswordAuthenticationToken(principal, null, List.of());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            });
+            jwtService.parseAccessToken(token)
+                    .flatMap(claims -> userRepository.findByExternalId(claims.userExternalId())
+                            .map(user -> new UserPrincipal(user.getId(), claims.email())))
+                    .ifPresent(principal -> {
+                        var authentication = new UsernamePasswordAuthenticationToken(principal, null, List.of());
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    });
         }
         filterChain.doFilter(request, response);
     }

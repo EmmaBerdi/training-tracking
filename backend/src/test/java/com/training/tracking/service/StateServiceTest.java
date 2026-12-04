@@ -52,7 +52,7 @@ class StateServiceTest {
     private Long userId;
 
     /** A type of this user's own, since the test schema carries none of the seeded defaults. */
-    private Long typeId;
+    private UUID typeId;
 
     @BeforeEach
     void createUser() {
@@ -65,12 +65,12 @@ class StateServiceTest {
         typeId = customType(userId, "Kraft");
     }
 
-    private Long customType(Long owner, String label) {
+    private UUID customType(Long owner, String label) {
         SessionType type = new SessionType();
         type.setUserId(owner);
         type.setLabel(label);
         type.setCreatedAt(Instant.now());
-        return sessionTypeRepository.save(type).getId();
+        return sessionTypeRepository.save(type).getExternalId();
     }
 
     private static ExerciseDto exercise(String id, String name, String... imageIds) {
@@ -687,7 +687,7 @@ class StateServiceTest {
 
     @Test
     void rejectsAPlanFiledUnderSomeoneElsesType() {
-        Long foreignType = customType(createOtherUser(), "Fremd");
+        UUID foreignType = customType(createOtherUser(), "Fremd");
 
         DayDto foreign = new DayDto("mo", "MO", foreignType, "Plan mo", List.of());
 
@@ -706,6 +706,6 @@ class StateServiceTest {
 
         stateService.saveState(userId, state(List.of(), List.of()));
         sessionTypeService.deleteCustomType(userId, typeId);
-        assertThat(sessionTypeRepository.findById(typeId)).isEmpty();
+        assertThat(sessionTypeRepository.findByExternalId(typeId)).isEmpty();
     }
 }

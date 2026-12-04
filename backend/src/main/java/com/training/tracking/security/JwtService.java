@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Access tokens are short-lived signed JWTs (stateless, no DB lookup to verify).
@@ -40,10 +41,15 @@ public class JwtService {
         this.maxSessionLifetime = Duration.parse(maxSessionLifetime);
     }
 
-    public String generateAccessToken(Long userId, String email) {
+    /** What a valid access token says: whose it is, by the account's external id, and its email. */
+    public record AccessToken(UUID userExternalId, String email) {
+    }
+
+    /** The subject is the external id: a JWT is only signed, so the client can read everything in it. */
+    public String generateAccessToken(UUID userExternalId, String email) {
         Instant now = Instant.now();
         return Jwts.builder()
-                .subject(userId.toString())
+                .subject(userExternalId.toString())
                 .claim("email", email)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
@@ -55,13 +61,16 @@ public class JwtService {
         return accessTokenTtl.getSeconds();
     }
 
-    /** Returns the authenticated user, or empty if the token is missing, malformed, or expired. */
-    public Optional<UserPrincipal> parseAccessToken(String token) {
+    /**
+     * Returns the token's claims, or empty if the token is missing, malformed, or expired — or still
+     * carries the numeric user id tokens had before external ids, which then simply reads as signed out.
+     */
+    public Optional<AccessToken> parseAccessToken(String token) {
         try {
             var jws = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token);
-            Long userId = Long.parseLong(jws.getPayload().getSubject());
+            UUID userExternalId = UUID.fromString(jws.getPayload().getSubject());
             String email = jws.getPayload().get("email", String.class);
-            return Optional.of(new UserPrincipal(userId, email));
+            return Optional.of(new AccessToken(userExternalId, email));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -20,6 +20,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.UUID;
+
 import static com.training.tracking.dto.CreatePlannedSessionRequest.MAX_NOTES;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,7 +65,7 @@ class ScheduleInputFlowTest {
 
     @Test
     void notesAreLimitedOnSessionsAndSeries() {
-        Long typeId = createType("Gym", null, null).getBody().id();
+        UUID typeId = createType("Gym", null, null).getBody().id();
         String longest = "x".repeat(MAX_NOTES);
         String tooLong = longest + "x";
 

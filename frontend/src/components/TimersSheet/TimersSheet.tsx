@@ -8,12 +8,12 @@ import styles from './TimersSheet.module.scss';
 interface TimersSheetProps {
   timers: IntervalTimer[];
   /** How many exercises run a timer, for the warning before deleting it. */
-  usesOf: (timerId: number) => number;
+  usesOf: (timerId: string) => number;
   /** Opens straight on a new timer, e.g. from an exercise that has none yet. */
   startWithNew?: boolean;
   onCreate: (input: IntervalTimerInput) => Promise<IntervalTimer | null>;
-  onSave: (id: number, input: IntervalTimerInput) => Promise<IntervalTimer | null>;
-  onDelete: (id: number) => Promise<boolean>;
+  onSave: (id: string, input: IntervalTimerInput) => Promise<IntervalTimer | null>;
+  onDelete: (id: string) => Promise<boolean>;
   /** Runs the timer being edited for a couple of rounds, to hear it before training with it. */
   onTest: (timer: IntervalTimer) => void;
 }
@@ -233,7 +233,7 @@ function TimerForm({ timer, uses, onSubmit, onDelete, onTest, onBack }: TimerFor
         type="button"
         className={styles.ghost}
         disabled={!complete}
-        onClick={() => onTest({ id: timer?.id ?? 0, ...trimmed })}
+        onClick={() => onTest({ id: timer?.id ?? '', ...trimmed })}
       >
         Testen (2 Runden)
       </button>

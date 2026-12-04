@@ -1,11 +1,12 @@
 package com.training.tracking.dto;
 
 import java.util.List;
+import java.util.UUID;
 
 /** What a series is, apart from where it starts — shared by creating one and redefining one. */
 public interface RecurringRuleDefinition {
 
-    Long sessionTypeId();
+    UUID sessionTypeId();
 
     /** The pinned plan, for {@code planMode=fixed}. */
     String dayId();

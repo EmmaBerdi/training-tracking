@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class PlannedSessionService {
@@ -108,7 +109,7 @@ public class PlannedSessionService {
 
     /** Null means the change applied to the whole rest of the series — the client must reload the range. */
     @Transactional
-    public PlannedSessionDto update(Long userId, Long id, UpdatePlannedSessionRequest request) {
+    public PlannedSessionDto update(Long userId, UUID id, UpdatePlannedSessionRequest request) {
         PlannedSession session = findOwned(userId, id);
         var type = refs.sessionType(userId, request.sessionTypeId());
         String dayKey = refs.dayKey(userId, request.dayId());
@@ -127,7 +128,7 @@ public class PlannedSessionService {
 
     /** Null means the whole rest of the series moved — the client must reload the range. */
     @Transactional
-    public PlannedSessionDto reschedule(Long userId, Long id, RescheduleRequest request) {
+    public PlannedSessionDto reschedule(Long userId, UUID id, RescheduleRequest request) {
         PlannedSession session = findOwned(userId, id);
         LocalDate date = ScheduleRefs.parseDate(request.date());
         LocalTime time = ScheduleRefs.parseTime(request.time());
@@ -145,7 +146,7 @@ public class PlannedSessionService {
 
     /** Null means the rest of a rotating series moved along — the client must reload the range. */
     @Transactional
-    public PlannedSessionDto updateStatus(Long userId, Long id, UpdateStatusRequest request) {
+    public PlannedSessionDto updateStatus(Long userId, UUID id, UpdateStatusRequest request) {
         if (!PlannedSession.STATUSES.contains(request.status())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "status must be one of " + PlannedSession.STATUSES);
@@ -165,7 +166,7 @@ public class PlannedSessionService {
     }
 
     @Transactional
-    public void delete(Long userId, Long id, String scope, String rotationOption) {
+    public void delete(Long userId, UUID id, String scope, String rotationOption) {
         Rotation rotation = Rotation.of(rotationOption);
         PlannedSession session = findOwned(userId, id);
         if (appliesToSeries(session, scope)) {
@@ -196,21 +197,21 @@ public class PlannedSessionService {
         }
     }
 
-    private PlannedSession findOwned(Long userId, Long id) {
-        return plannedSessionRepository.findByIdAndUserId(id, userId)
+    private PlannedSession findOwned(Long userId, UUID id) {
+        return plannedSessionRepository.findByExternalIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "planned session not found"));
     }
 
     private static PlannedSessionDto toDto(PlannedSession session) {
         return new PlannedSessionDto(
-                session.getId(),
+                session.getExternalId(),
                 session.getScheduledDate().toString(),
                 session.getScheduledTime() == null ? null : session.getScheduledTime().toString(),
-                session.getSessionType().getId(),
+                session.getSessionType().getExternalId(),
                 session.getDayKey(),
                 session.getStatus(),
                 session.getNotes(),
-                session.getRule() == null ? null : session.getRule().getId(),
+                session.getRule() == null ? null : session.getRule().getExternalId(),
                 session.getRule() != null
                         && RecurringRule.PLAN_ROTATION.equals(session.getRule().getPlanMode()));
     }
