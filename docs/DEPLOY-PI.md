@@ -315,7 +315,9 @@ collector refuses new data (`memory_limiter`, hard limit 120 MiB) before it reac
 and query strings; the route templates (`http.route`, `url.template`) stay. Captured HTTP headers
 are deleted except `content-type` and `content-length`. Spans for `/actuator/…` and for the
 browser's own `/otlp/` uploads are dropped. In log lines it masks email addresses, bearer tokens,
-JWTs and calendar-feed paths (`/api/calendar/{token}.ics`). This is a safety net: each SDK and
+JWTs and calendar-feed paths (`/api/calendar/{token}.ics`); in spans it masks email addresses,
+including the status message and exception of a failed mail, whose SMTP reply can name the
+recipient. This is a safety net: each SDK and
 log line still must not record personal data or secrets in the first place.
 
 **Logs.** Every app container logs to stdout as before, so `docker compose logs` works as it always
@@ -328,7 +330,8 @@ forwards them to Loki:
   request carries its `trace_id` and `span_id`, and Grafana links it to that trace in Tempo.
 - nginx logs each request as JSON with method, status, size and duration, and the path with the
   calendar-feed token and UUIDs masked (`/api/calendar/{token}.ics`, `/api/planned-sessions/{id}`).
-  No client address, query string, referrer or user agent.
+  No client address, query string, referrer or user agent. Of the browser's `/otlp/` uploads only
+  the refused ones (403, 413, 429) are logged, not the accepted ones every few seconds.
 - Postgres, cloudflared and the collector are shipped as plain text.
 
 In Loki, `service_name` is `training-backend`, `training-nginx`, `training-postgres`,
