@@ -52,6 +52,13 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `RATE_LIMIT_CLIENT_IP_HEADER` | *(empty)* | Header holding the real client address for the auth rate limit; empty uses the socket address. Set only behind a proxy that always overwrites it — the Pi deploy uses `CF-Connecting-IP` |
 | `IMAGES_MAX_COUNT` | `200` | Exercise photos one user may store |
 | `IMAGES_MAX_TOTAL_SIZE` | `100MB` | Total size of the exercise photos one user may store |
+| `MANAGEMENT_PORT` | `8081` | Port of the health endpoints, see [Telemetry and health](#telemetry-and-health) |
+| `OTEL_SDK_DISABLED` | `true` (off) | `false` exports traces over OTLP |
+| `OTEL_METRICS_EXPORTER` | `none` (off) | `otlp` exports metrics over OTLP |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | *(unset)* | OTLP/HTTP endpoint for both, without `/v1/…`, e.g. `http://otel-collector:4318` |
+| `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Milliseconds between metric exports |
+| `OTEL_RESOURCE_ATTRIBUTES` | *(empty)* | Extra resource attributes, e.g. `deployment.environment.name=production` |
+| `APP_VERSION` | `dev` | `service.version` on every span and metric; `deploy/auto-deploy.sh` sets it from the release tag |
 
 ## Pointing the frontend at the backend
 
@@ -458,6 +465,49 @@ photos.
 
 To update the dataset, replace the snapshot as its `README.md` there describes; the next start
 applies the difference.
+
+## Telemetry and health
+
+The backend exports traces and metrics over OTLP/HTTP with Spring Boot's OpenTelemetry starter
+(no Java agent). Both are off unless switched on: `OTEL_SDK_DISABLED=false` for traces,
+`OTEL_METRICS_EXPORTER=otlp` for metrics. They are two switches because Micrometer's metrics
+registry isn't part of the OpenTelemetry SDK. The Pi turns both on and sends to the collector
+(`deploy/docker-compose.pi.yml`); locally the `observability` profile does
+([`docs/SETUP.md`](SETUP.md#telemetrie-lokal-ansehen)). Resource attributes are
+`service.name=training-backend` (set in `application.yml`, not taken from
+`spring.application.name`), `service.version` from `APP_VERSION`, and
+`deployment.environment.name` from `OTEL_RESOURCE_ATTRIBUTES`.
+
+**Traces.** Every trace is kept (parent-based sampling at 100 %), and a W3C `traceparent` header
+from the browser continues its trace. A request's span is named after its route template, e.g.
+`GET /api/calendar/{token}.ics`, and carries `http.route` but no path: the raw path holds the
+calendar-feed token and the external ids (`RouteOnlyServerRequestObservationConvention`;
+`TelemetryFlowTest` checks it). Below it are the JDBC spans from datasource-micrometer, named
+like `SELECT planned_session`, with `db.query.text` holding the statement with every literal
+replaced by `?`; bind values are never recorded. JDBC outside a request or job (Liquibase and the
+importers at startup) isn't traced at all. A sent mail is a `mail.send` span, in the trace of the
+request that sent it even when it goes out on another thread. The nightly `TokenCleanup` is a
+trace of its own with its deletes below it. Spring Security's filter-chain spans are turned off.
+
+**Metrics** use OpenTelemetry semantic-convention names and are exported every 60 s. As
+Prometheus names them:
+
+| Metric | What |
+|---|---|
+| `http_server_request_duration_seconds_{bucket,count,sum}` | Requests by `http_route`, `http_request_method`, `http_response_status_code`; 11 explicit buckets from 5 ms to 10 s, with exemplars linking to the trace |
+| `jdbc_query_seconds_{count,sum}`, `jdbc_query_max_seconds` | Statements by `db_collection_name` and `db_operation_name` |
+| `mail_send_seconds_{count,sum}` | SMTP round trips; `error` names the exception of a failed one |
+| `hikaricp_connections*` | Connection pool |
+| `jvm_*`, `process_*`, `system_*`, `logback_events_total` | Memory, GC, threads, CPU, log events by level |
+
+No metric label or span attribute holds an email address, user id (internal or external), token
+or request body.
+
+**Health.** The actuator listens on its own port, `MANAGEMENT_PORT` (8081), and exposes only
+`/actuator/health` with `/actuator/health/liveness` and `/actuator/health/readiness`, without a
+token. nginx doesn't proxy that port and neither compose file publishes it, so it is reachable
+only inside the compose network; the containers' healthcheck asks readiness. Requests to it are
+not traced.
 
 ## Deploying for real use
 
