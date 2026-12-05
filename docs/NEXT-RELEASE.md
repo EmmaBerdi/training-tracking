@@ -24,6 +24,10 @@ so set them in `deploy/.env` first.
 - [ ] #140 — Nothing to set: the Pi build turns browser telemetry on. It needs the collector from
   #134 with this PR's `otlp/browser` receiver; to ship the release without it, set
   `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env`.
+- [ ] #141 — On the Pi, once, so the deploy can sync the dashboard:
+  `sudo install -d -o berdi-websites -g berdi-websites -m 755 /srv/observability/dashboards`, then
+  `sudo install -m 644 -o root -g grafana deploy/observability/grafana/provisioning/dashboards/training-tracking.yaml /etc/grafana/provisioning/dashboards/`
+  (from a checkout of this PR's branch or the release tag) and `sudo systemctl restart grafana-server`.
 
 ## After the deploy
 
@@ -137,3 +141,13 @@ so set them in `deploy/.env` first.
   (`connect-src 'self'`).
 - [ ] #140 — `docker compose … stop otel-collector`: the app loads and logs in as before, and
   `/otlp/` uploads answer `204`. Then `start otel-collector`.
+- [ ] #141 — `journalctl -u training-deploy` for the deploy shows no `warning:` line about
+  `/srv/observability/dashboards` or `dashboards/training-tracking.yaml`, and
+  `ls -l /srv/observability/dashboards` lists `training-tracking.json` (mode `-rw-r--r--`).
+- [ ] #141 — In Grafana, Dashboards → Training Tracking: every panel shows data after using the app
+  once (Web Vitals need two app opens), the temperature line and the `/` bar under "Disk used"
+  appear, and "Disk read-only" says `writable`. Click an exemplar dot on the latency panel: the
+  trace opens in Tempo, and its "Logs for this span" finds the backend line. Add a screenshot to
+  PR #141.
+- [ ] #141 — With the first later release that changes the dashboard: the change shows in Grafana
+  within a minute of the deploy, without restarting `grafana-server`.
