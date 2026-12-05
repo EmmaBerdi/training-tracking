@@ -15,6 +15,10 @@ DEPLOYED_FILE="$REPO_DIR/deploy/.deployed-version"
 # The release notes, baked into the build for the in-app "Neuigkeiten". Public, so no token.
 RELEASES_URL="https://api.github.com/repos/EmmaBerdi/training-tracking/releases?per_page=20"
 NOTES_FILE="$REPO_DIR/frontend/public/whats-new.json"
+# The native Grafana's datasources and alert rules: copied there by hand (docs/DEPLOY-PI.md), so
+# each deploy checks the copy hasn't fallen behind the repo.
+GRAFANA_PROVISIONING=${GRAFANA_PROVISIONING:-/etc/grafana/provisioning}
+REPO_PROVISIONING="$REPO_DIR/deploy/observability/grafana/provisioning"
 
 # A first-time build can outlast the timer interval; a second run must not start alongside it.
 exec 9>"${TMPDIR:-/tmp}/training-auto-deploy.lock"
@@ -43,4 +47,9 @@ curl -fsS --max-time 10 -o "$NOTES_FILE" "$RELEASES_URL" || echo '[]' > "$NOTES_
 APP_VERSION=${NEW#v} $COMPOSE up -d --build
 # Every rebuild leaves the previous images dangling, a few hundred MB each.
 docker image prune -f >/dev/null
+for f in "$REPO_PROVISIONING"/datasources/* "$REPO_PROVISIONING"/alerting/*; do
+  [ -f "$f" ] || continue
+  copy="$GRAFANA_PROVISIONING/${f#"$REPO_PROVISIONING"/}"
+  cmp -s "$f" "$copy" || echo "$(date -Is) warning: $copy is missing or differs from the repo; copy it again (docs/DEPLOY-PI.md)" >&2
+done
 echo "$(date -Is) deployed $NEW"

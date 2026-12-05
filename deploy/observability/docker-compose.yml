@@ -1,0 +1,109 @@
+# Telemetry backends for the Raspberry Pi: Prometheus (metrics), Tempo (traces), Loki (logs) and
+# node-exporter (host metrics). See docs/DEPLOY-PI.md.
+#
+#   docker compose -f deploy/observability/docker-compose.yml up -d
+#
+# A project of its own, so an app redeploy (deploy/auto-deploy.sh) never restarts it. The app's
+# collector reaches it over the external `telemetry` network; the native Grafana on the host
+# reaches Prometheus, Tempo and Loki on ports bound to 127.0.0.1 only, so nothing listens on the
+# LAN or goes through the tunnel.
+#
+# All data sits in bind mounts below one host directory, so moving it to another disk is: stop,
+# copy, mount at the same path, start.
+#
+# Images are pinned by version and digest; updates come as Dependabot PRs.
+
+name: observability
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-otlp-receiver
+      # Tempo's metrics-generator writes the service graph and span metrics this way.
+      - --web.enable-remote-write-receiver
+      # Still a feature flag in 3.16; exemplars are what links a latency spike to its trace.
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${OBSERVABILITY_DATA_DIR:-/srv/observability/data}/prometheus:/prometheus
+    ports:
+      - '127.0.0.1:9090:9090'
+    networks: [telemetry]
+    # Prometheus sets GOMEMLIMIT from this limit on its own (--auto-gomemlimit, on by default).
+    mem_limit: 300m
+    logging: *logging
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9090/-/ready']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  tempo:
+    image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+    restart: unless-stopped
+    command: ['-config.file=/etc/tempo/tempo.yaml']
+    # Go ignores the container limit unless told; at ~88 % of it, it collects garbage before the
+    # kernel kills it. The image is distroless, so there is no shell for a healthcheck: check
+    # GET /ready instead.
+    environment:
+      GOMEMLIMIT: 175MiB
+    volumes:
+      - ./tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - ${OBSERVABILITY_DATA_DIR:-/srv/observability/data}/tempo:/var/tempo
+    ports:
+      - '127.0.0.1:3200:3200'
+    networks: [telemetry]
+    mem_limit: 200m
+    logging: *logging
+
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    restart: unless-stopped
+    command: ['-config.file=/etc/loki/loki.yaml']
+    # As for Tempo: GOMEMLIMIT below the container limit, and GET /ready in place of a healthcheck.
+    environment:
+      GOMEMLIMIT: 175MiB
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - ${OBSERVABILITY_DATA_DIR:-/srv/observability/data}/loki:/loki
+    ports:
+      - '127.0.0.1:3100:3100'
+    networks: [telemetry]
+    mem_limit: 200m
+    logging: *logging
+
+  # Reads the host's /proc and /sys and a read-only view of its filesystems; the image's own
+  # unprivileged user is enough for that. No host port: only Prometheus scrapes it.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    restart: unless-stopped
+    command: ['--path.rootfs=/host']
+    pid: host
+    environment:
+      GOMEMLIMIT: 35MiB
+    volumes:
+      - /:/host:ro,rslave
+    networks: [telemetry]
+    mem_limit: 40m
+    logging: *logging
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9100/']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+networks:
+  # Created once by hand (docs/DEPLOY-PI.md), shared with the app stack's collector.
+  telemetry:
+    external: true
+    name: telemetry
