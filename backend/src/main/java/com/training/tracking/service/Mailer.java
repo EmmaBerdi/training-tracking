@@ -1,5 +1,7 @@
 package com.training.tracking.service;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
@@ -23,9 +25,12 @@ public class Mailer {
 
     private static final Logger log = LoggerFactory.getLogger(Mailer.class);
     private static final String UTF_8 = StandardCharsets.UTF_8.name();
+    /** A span of its own for the SMTP round trip, and a timer of the same name. */
+    static final String OBSERVATION = "mail.send";
 
     private final ObjectProvider<JavaMailSender> mailSender;
     private final MailLayout layout;
+    private final ObservationRegistry observationRegistry;
     // Checked here rather than left to Boot: an empty MAIL_HOST still sets spring.mail.host, and Boot
     // then creates a sender that fails on first use.
     private final String host;
@@ -34,11 +39,13 @@ public class Mailer {
 
     public Mailer(ObjectProvider<JavaMailSender> mailSender,
                   MailLayout layout,
+                  ObservationRegistry observationRegistry,
                   @Value("${spring.mail.host:}") String host,
                   @Value("${app.mail.from:}") String from,
                   @Value("${app.mail.from-name:}") String fromName) {
         this.mailSender = mailSender;
         this.layout = layout;
+        this.observationRegistry = observationRegistry;
         this.host = host;
         this.from = from;
         this.fromName = fromName;
@@ -60,7 +67,17 @@ public class Mailer {
             log.warn("No mail host configured; mail \"{}\" to {} was not delivered", content.subject(), to);
             return false;
         }
-        JavaMailSender sender = mailSender.getIfAvailable();
+        // Neither recipient nor subject goes on it: the one is personal data, and the trace already
+        // shows which request sent the mail.
+        Observation observation = Observation.createNotStarted(OBSERVATION, observationRegistry).start();
+        try (Observation.Scope ignored = observation.openScope()) {
+            return deliver(mailSender.getIfAvailable(), to, content, observation);
+        } finally {
+            observation.stop();
+        }
+    }
+
+    private boolean deliver(JavaMailSender sender, String to, MailContent content, Observation observation) {
         try {
             MimeMessage message = sender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, UTF_8);
@@ -84,6 +101,7 @@ public class Mailer {
             sender.send(message);
             return true;
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
+            observation.error(e);
             log.error("Could not send mail \"{}\" to {}", content.subject(), to, e);
             return false;
         }

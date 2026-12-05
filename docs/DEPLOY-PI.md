@@ -266,10 +266,12 @@ run back home fetches every dump it missed — the Pi keeps 14 days of them. If 
 
 Nothing binds 8080 or 8081. The backend listens on 8080 *inside its own container*, which is a
 separate network namespace and does not collide with anything on the Pi; nginx reaches it over the
-compose network. The only host port in use is `HOST_PORT` (8090 by default), bound to 127.0.0.1
-so it's reachable from the Pi itself only — the tunnel doesn't need it, and on all interfaces it
-would serve the app over plain HTTP to the LAN and, through Docker's own firewall rules, to the
-Pi's public IPv6 address. Change it in `deploy/.env` if 8090 is taken too.
+compose network. Its health endpoints are on 8081, likewise inside the container only, for the
+container's healthcheck (`docker compose … ps` shows the backend as `(healthy)`). The only host
+port in use is `HOST_PORT` (8090 by default), bound to 127.0.0.1 so it's reachable from the Pi
+itself only — the tunnel doesn't need it, and on all interfaces it would serve the app over plain
+HTTP to the LAN and, through Docker's own firewall rules, to the Pi's public IPv6 address. Change
+it in `deploy/.env` if 8090 is taken too.
 
 ## Step 7 — Automatic deploys
 

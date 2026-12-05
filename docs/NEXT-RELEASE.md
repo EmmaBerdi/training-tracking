@@ -12,6 +12,13 @@ comes from.
 Settings the new version reads at startup. The Pi redeploys as soon as the release is published,
 so set them in `deploy/.env` first.
 
+- [ ] #138 — Needs the collector from #134 and the backends from #120 on the Pi first; without
+  them the backend logs an export error every minute. If this release comes earlier, set
+  `OTEL_SDK_DISABLED=true` and `OTEL_METRICS_EXPORTER=none` in `deploy/.env`.
+- [ ] #138 — Note the running backend's startup line (`docker compose … logs backend | grep
+  "Started TrackingBackendApplication"`) and its memory (`docker stats --no-stream`), to compare
+  after the deploy.
+
 ## After the deploy
 
 - [ ] #73 — The backend log of the deploy shows changeset `018-exercise-library` ran and
@@ -53,3 +60,16 @@ so set them in `deploy/.env` first.
 - [ ] #132 — The backend log of the deploy shows changeset `025-exercise-rest` ran. Give an
   exercise "Pause nach jedem Satz" of 60 s, log its first set on the iPhone: the rest bar counts
   down and beeps; after its last set it does not start.
+- [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
+  release, and add both pairs to PR #138 (on the Mac it was about +0.65 s and +75 MiB).
+- [ ] #138 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps` shows the
+  backend `(healthy)`, and its log has no `Failed to export` or `Failed to publish metrics` line.
+- [ ] #138 — Open the app once, then in Grafana's Explore with Tempo search
+  `{resource.service.name="training-backend"}`: a `GET /api/state` trace has its `SELECT …` spans
+  below it. No span shows an email address, a UUID from the URL or the calendar-feed token, and
+  the Prometheus metric `http_server_request_duration_seconds_bucket` carries `service_version`
+  with the release number.
+- [ ] #138 — Stop the collector (`docker compose … stop otel-collector`) and use the app for a
+  minute: it answers as fast as before. The backend logs about one export error per minute and per
+  span batch, nothing else. Start the collector again: new traces arrive without restarting the
+  backend.

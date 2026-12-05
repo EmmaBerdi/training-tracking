@@ -75,11 +75,12 @@ Die beiden Variablen schalten die Telemetrie im Backend ein. Ohne sie bleibt sie
 1. Grafana unter `http://localhost:3000` öffnen. Es ist nur von diesem Rechner aus erreichbar und braucht lokal keine Anmeldung
 2. **Drilldown** (oder **Explore**) öffnen und die Datenquelle wählen: Prometheus für Metriken, Tempo für Traces, Loki für Logs
 3. Das Backend heisst dort `training-backend` (`service.name`); lokale Daten tragen `deployment.environment.name=local`
+4. Ein Trace zeigt die Anfrage (`GET /api/state`) mit ihren SQL-Abfragen darunter; welche Metriken es gibt, steht in [`docs/BACKEND.md`](BACKEND.md#telemetry-and-health)
 
 Ein Backend, das per `./mvnw spring-boot:run` direkt auf dem Rechner läuft, sendet an `http://localhost:4318`. Das ist der einzige OTLP-Port, der auf den Rechner freigegeben ist:
 
 ```bash
-OTEL_SDK_DISABLED=false OTEL_METRICS_EXPORTER=otlp OTEL_SERVICE_NAME=training-backend ./mvnw spring-boot:run
+OTEL_SDK_DISABLED=false OTEL_METRICS_EXPORTER=otlp OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./mvnw spring-boot:run
 ```
 
 Die Daten liegen nur im Container und sind nach `docker compose down` weg. Auf dem Pi läuft dieses Profil nicht.
