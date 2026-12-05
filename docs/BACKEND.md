@@ -10,6 +10,8 @@ docker compose up --build
 
 This starts Postgres, the backend and the built frontend (served by nginx on `http://localhost:5500`). Liquibase applies the schema automatically on startup. The API is then at `http://localhost:8080/api`.
 
+Telemetry is off in this stack. To see it in a local Grafana, start the `observability` profile as described in [`docs/SETUP.md`](SETUP.md#telemetrie-lokal-ansehen).
+
 ## Running without Docker
 
 Requires Java 21 and a running Postgres instance.
