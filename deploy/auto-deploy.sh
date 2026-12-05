@@ -15,10 +15,13 @@ DEPLOYED_FILE="$REPO_DIR/deploy/.deployed-version"
 # The release notes, baked into the build for the in-app "Neuigkeiten". Public, so no token.
 RELEASES_URL="https://api.github.com/repos/EmmaBerdi/training-tracking/releases?per_page=20"
 NOTES_FILE="$REPO_DIR/frontend/public/whats-new.json"
-# The native Grafana's datasources and alert rules: copied there by hand (docs/DEPLOY-PI.md), so
-# each deploy checks the copy hasn't fallen behind the repo.
+# The native Grafana's datasources, alert rules and dashboard provider: copied there by hand
+# (docs/DEPLOY-PI.md), so each deploy checks the copy hasn't fallen behind the repo.
 GRAFANA_PROVISIONING=${GRAFANA_PROVISIONING:-/etc/grafana/provisioning}
 REPO_PROVISIONING="$REPO_DIR/deploy/observability/grafana/provisioning"
+# The dashboards, synced on every deploy into a directory the deploy user owns and Grafana's file
+# provider polls, so a dashboard change needs neither root nor a Grafana restart.
+GRAFANA_DASHBOARDS=${GRAFANA_DASHBOARDS:-/srv/observability/dashboards}
 
 # A first-time build can outlast the timer interval; a second run must not start alongside it.
 exec 9>"${TMPDIR:-/tmp}/training-auto-deploy.lock"
@@ -47,9 +50,30 @@ curl -fsS --max-time 10 -o "$NOTES_FILE" "$RELEASES_URL" || echo '[]' > "$NOTES_
 APP_VERSION=${NEW#v} $COMPOSE up -d --build
 # Every rebuild leaves the previous images dangling, a few hundred MB each.
 docker image prune -f >/dev/null
-for f in "$REPO_PROVISIONING"/datasources/* "$REPO_PROVISIONING"/alerting/*; do
+for f in "$REPO_PROVISIONING"/datasources/* "$REPO_PROVISIONING"/alerting/* "$REPO_PROVISIONING"/dashboards/*.yaml; do
   [ -f "$f" ] || continue
   copy="$GRAFANA_PROVISIONING/${f#"$REPO_PROVISIONING"/}"
   cmp -s "$f" "$copy" || echo "$(date -Is) warning: $copy is missing or differs from the repo; copy it again (docs/DEPLOY-PI.md)" >&2
 done
+# Like the check above, a failed sync only warns: the app is deployed by now.
+if [ -d "$GRAFANA_DASHBOARDS" ] && [ -w "$GRAFANA_DASHBOARDS" ]; then
+  for f in "$REPO_PROVISIONING"/dashboards/*.json; do
+    [ -f "$f" ] || continue
+    target="$GRAFANA_DASHBOARDS/${f##*/}"
+    cmp -s "$f" "$target" && continue
+    # Written under a name the provider ignores and then renamed, so Grafana never reads half a
+    # file. Readable by grafana whatever the deploy user's umask.
+    tmp="$GRAFANA_DASHBOARDS/.${f##*/}.tmp"
+    { cp "$f" "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$target"; } ||
+      echo "$(date -Is) warning: could not update $target" >&2
+  done
+  # A dashboard deleted from the repo goes from Grafana too.
+  for target in "$GRAFANA_DASHBOARDS"/*.json; do
+    [ -f "$target" ] || continue
+    [ -f "$REPO_PROVISIONING/dashboards/${target##*/}" ] || rm -f "$target" ||
+      echo "$(date -Is) warning: could not remove $target" >&2
+  done
+else
+  echo "$(date -Is) warning: $GRAFANA_DASHBOARDS is missing or not writable; dashboards not updated (docs/DEPLOY-PI.md)" >&2
+fi
 echo "$(date -Is) deployed $NEW"
