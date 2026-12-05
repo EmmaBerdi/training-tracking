@@ -114,11 +114,22 @@ processors:
   transform/scrub:
     error_mode: ignore
     trace_statements:
-      - delete_matching_keys(span.attributes, "^(url\\.(full|path|query|fragment)|http\\.(url|target))$")
-      - set(span.cache["headers"], span.attributes)
-      - keep_matching_keys(span.cache["headers"], "^http\\.(request|response)\\.header\\.(content-type|content-length)$")
-      - delete_matching_keys(span.attributes, "^http\\.(request|response)\\.header\\.")
-      - merge_maps(span.attributes, span.cache["headers"], "insert")
+      - context: span
+        statements:
+          - delete_matching_keys(span.attributes, "^(url\\.(full|path|query|fragment)|http\\.(url|target))$")
+          - set(span.cache["headers"], span.attributes)
+          - keep_matching_keys(span.cache["headers"], "^http\\.(request|response)\\.header\\.(content-type|content-length)$")
+          - delete_matching_keys(span.attributes, "^http\\.(request|response)\\.header\\.")
+          - merge_maps(span.attributes, span.cache["headers"], "insert")
+          # A failed mail's exception message quotes the server's reply, which names the
+          # recipient; it lands in the span's status and exception event. Same masks as for logs.
+          - replace_pattern(span.status.message, "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}", "<email>")
+          - replace_all_patterns(span.attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}", "<email>")
+      # A group of its own: in one list with the span statements, the processor would run all of
+      # them once per event, and not at all on spans without events.
+      - context: spanevent
+        statements:
+          - replace_all_patterns(spanevent.attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}", "<email>")
     log_statements:
       - delete_matching_keys(log.attributes, "^(url\\.(full|path|query|fragment)|http\\.(url|target))$")
       - set(log.cache["headers"], log.attributes)
