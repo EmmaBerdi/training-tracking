@@ -502,8 +502,8 @@ Prometheus names them:
 | `jvm_*`, `process_*`, `system_*`, `logback_events_total` | Memory, GC, threads, CPU, log events by level |
 
 **Domain metrics** say whether the features work. Each label takes only the values listed, named
-constants next to the code that records them. The counters start at 0 for every value, so the first
-event shows up in `increase()` and in alerts.
+constants next to the code that records them. The counters and the `mail_send_seconds` timer start
+at 0 for every value, so the first event shows up in `increase()` and in alerts.
 
 | Metric | Labels | What |
 |---|---|---|

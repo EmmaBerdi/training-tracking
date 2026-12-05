@@ -1,5 +1,7 @@
 package com.training.tracking.service;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.mail.MessagingException;
@@ -71,6 +73,7 @@ public class Mailer {
     public Mailer(ObjectProvider<JavaMailSender> mailSender,
                   MailLayout layout,
                   ObservationRegistry observationRegistry,
+                  MeterRegistry meterRegistry,
                   @Value("${spring.mail.host:}") String host,
                   @Value("${app.mail.from:}") String from,
                   @Value("${app.mail.from-name:}") String fromName) {
@@ -80,6 +83,24 @@ public class Mailer {
         this.host = host;
         this.from = from;
         this.fromName = fromName;
+        registerTimersAtZero(meterRegistry);
+    }
+
+    /**
+     * The timer the observation records into, registered up front for every kind and outcome, as
+     * {@link com.training.tracking.observability.LabeledCounter} does for counters: a series that
+     * first shows up at 1 has no {@code increase()}, so the first failed mail after a restart would
+     * slip past the "Mail failing" alert.
+     */
+    private static void registerTimersAtZero(MeterRegistry meterRegistry) {
+        for (Kind kind : Kind.values()) {
+            for (String outcome : List.of(SENT, FAILED)) {
+                Timer.builder(OBSERVATION)
+                        .tag(KIND, kind.label())
+                        .tag(OUTCOME, outcome)
+                        .register(meterRegistry);
+            }
+        }
     }
 
     /** Whether there is a mail host to send to; without one {@link #send} delivers nothing. */
