@@ -34,6 +34,7 @@ Status per user story, and what is still open, is tracked in [`docs/USER_STORIES
 | `frontend/src/state/` | Pure, unit-tested logic: plan edits (`planOps`), logs (`logOps`), weekly totals (`weekTotals`), statistics (`stats`), progression (`progression`), plan import (`planImport`), offline merge (`syncMerge`), timer schedule (`timerOps`) |
 | `frontend/src/api/` | Typed calls against the backend; `base.ts` owns auth, refresh and error handling, `offlineStore.ts` keeps the device copy |
 | `frontend/src/auth/` | Login state and token storage |
+| `frontend/src/telemetry/` | Optional browser telemetry (API traces, Web Vitals, JS errors), loaded as its own chunk; `scrub.ts` keeps URLs to route templates |
 | `frontend/src/styles/` | Design tokens as CSS custom properties (`global.scss`) + the primitives components compose from (`shared.module.scss`) |
 | `frontend/public/` | Static assets served as-is: icons, and inputs to the PWA plugin |
 | `frontend/vite.config.ts` | Build config, incl. the PWA plugin |

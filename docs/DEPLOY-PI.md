@@ -117,6 +117,7 @@ Only the variables `docker-compose.pi.yml` lists reach the backend; anything els
 keeps its default unless you add it there.
 
 ```bash
+docker network create telemetry   # once; see Telemetry below
 docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
 ```
 
@@ -273,6 +274,106 @@ itself only — the tunnel doesn't need it, and on all interfaces it would serve
 HTTP to the LAN and, through Docker's own firewall rules, to the Pi's public IPv6 address. Change
 it in `deploy/.env` if 8090 is taken too.
 
+The OpenTelemetry Collector's OTLP ports (4317, 4318, and 4319 for the browser) and its health
+check (13133) aren't published either: the backend and nginx reach the collector over the compose
+network, and the health check answers on the container's own loopback only.
+
+## Telemetry
+
+The app sends its metrics, traces and logs over OTLP to one place: the `otel-collector` service in
+`docker-compose.pi.yml`, configured by `deploy/otel-collector.yaml`. The collector batches them,
+strips what must never be stored and forwards metrics to Prometheus, traces to Tempo and logs to
+Loki. Those three run in their own compose project, `deploy/observability/`, so an app redeploy
+never restarts them; the native Grafana reads from them.
+
+```
+backend ──OTLP──► otel-collector ──┬─► prometheus:9090/api/v1/otlp   metrics
+ (compose network)  (app stack)    ├─► tempo:4317                    traces
+                                   └─► loki:3100/otlp                logs
+                     ▲ `telemetry` network (shared with the observability project)
+```
+
+**The `telemetry` network.** The collector reaches the backends over a Docker network both
+projects join as `external`, so neither project owns it and `down` on one never pulls it out from
+under the other. Create it once, before the first `up` of either stack:
+
+```bash
+docker network create telemetry
+```
+
+Without it `docker compose up` refuses to start the app stack at all (`network telemetry declared
+as external, but could not be found`). With it, the app starts whether or not the observability
+project is running: the collector stays healthy, retries each export for up to 5 minutes from a
+bounded queue, then drops it.
+
+**Failing open.** Nothing in the app stack `depends_on` the collector, and the SDKs drop telemetry
+rather than wait for it, so the app runs the same with the collector stopped or broken. The
+collector refuses new data (`memory_limiter`, hard limit 120 MiB) before it reaches its 150 MB
+`mem_limit`; it uses around 50 MB when idle.
+
+**What it removes.** Concrete URLs and paths (`url.full`, `url.path`, `url.query`, `http.url`,
+`http.target`) are deleted from spans and logs, since they carry UUIDs, the calendar-feed token
+and query strings; the route templates (`http.route`, `url.template`) stay. Captured HTTP headers
+are deleted except `content-type` and `content-length`. Spans for `/actuator/…` and for the
+browser's own `/otlp/` uploads are dropped. This is a safety net: each SDK still must not record
+personal data or secrets in the first place.
+
+**Its own metrics** (accepted, refused and dropped items, exporter queue size) go to the same
+Prometheus every 60 s as `otelcol_*`, so a backend being down shows up as a growing
+`otelcol_exporter_queue_size` and then `otelcol_exporter_send_failed_*`.
+
+Check it:
+
+```bash
+COMPOSE="docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env"
+$COMPOSE ps otel-collector            # "(healthy)"
+$COMPOSE logs --tail 50 otel-collector # "Everything is ready"; "Exporting failed" means a backend is unreachable
+docker inspect --format '{{.Config.User}}' training-otel-collector-1   # 10001:10001, not root
+```
+
+The image is the upstream `otel/opentelemetry-collector-contrib`, which holds nothing but the
+collector binary, plus a static busybox `wget` (`deploy/otel-collector/Dockerfile`) so the compose
+healthcheck can call the health endpoint. Both are pinned by version and digest and updated by
+Dependabot.
+
+### Browser telemetry
+
+The app in the browser (`frontend/src/telemetry/`) sends traces of its API calls and of the page
+load, Web Vitals and uncaught JS errors to `/otlp/` on its own origin, so the CSP's
+`connect-src 'self'` covers it and no third party is involved:
+
+```
+browser ──OTLP/HTTP──► nginx /otlp/v1/{traces,metrics,logs} ──► otel-collector:4319 (otlp/browser)
+```
+
+- **Joined traces.** Each fetch to `/api` carries a `traceparent`, so the browser's span is the
+  root of the backend's request span and its SQL spans: one trace per call in Tempo
+  (`{resource.service.name="training-frontend"}`).
+- **Web Vitals** are histograms in seconds (CLS without a unit): `browser_web_vitals_lcp_seconds`,
+  `…_fcp_seconds`, `…_ttfb_seconds`, `…_inp_seconds` and `browser_web_vitals_cls`, with
+  `job="training-frontend"`. p75 of LCP over a day:
+  `histogram_quantile(0.75, sum by (le) (increase(browser_web_vitals_lcp_seconds_bucket[1d])))`.
+  The PWA has one route (its views aren't URLs), so there is no route label.
+- **JS errors** are logs in Loki, `{service_name="training-frontend"}`, with `exception.type` and
+  the stack frames, never the message (it can quote what the user typed).
+- **Privacy.** Paths only as templates (`url.template`, span names like
+  `PUT /api/planned-sessions/{id}` and `GET /api/calendar/{token}.ics`), never a raw URL, query
+  string, the `#invite=` token, the user agent, a user id or an email. The browser keeps an
+  allow-list of span attributes, and the collector applies its own to everything from `/otlp/`.
+- **Abuse.** The route is public. nginx accepts only `POST` to the three OTLP paths (anything else
+  under `/otlp/` is 404, other methods 403), bodies up to 256 KB (413 above) and 30 uploads a
+  minute per `CF-Connecting-IP` with a burst of 20 (429 above). The collector's `otlp/browser`
+  receiver is separate from the backend's: its pipelines drop anything that isn't
+  `service.name=training-frontend`, any metric other than the five Web Vitals histograms, and
+  attributes outside an allow-list, so nobody can write as the backend or add Prometheus series.
+  The browsers send delta histograms, which `deltatocumulative` adds up into one series per Web
+  Vital.
+- **Fail open.** The SDK is a separate chunk loaded after the first render, and it drops a batch
+  when the device is offline or the upload fails. The service worker doesn't touch `/otlp/`: it
+  only answers navigations and precached files.
+- **Off switch:** `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env` builds the app without any of it
+  on the next deploy.
+
 ## Step 7 — Automatic deploys
 
 Every published release goes live on its own; merges to `main` alone don't. Work happens on
@@ -335,7 +436,7 @@ images dangling.
 ### Image and dependency updates
 
 `up --build` never pulls a newer image by itself, so every image (Postgres, cloudflared and the
-base images in both Dockerfiles) is pinned by version and digest, and the actions in
+base images in the backend, frontend and collector Dockerfiles) is pinned by version and digest, and the actions in
 `ci.yml` by commit SHA. Updates come as weekly Dependabot PRs (`.github/dependabot.yml`), one per
 ecosystem, for npm, Maven, the images and the actions. Merge them like any other PR; they reach the
 Pi with the next release. New majors of Postgres, Java and Node are left out: a Postgres major
