@@ -27,7 +27,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directories: [/backend, /frontend]
+    directories: [/backend, /frontend, /deploy/otel-collector]
     schedule:
       interval: weekly
     cooldown:

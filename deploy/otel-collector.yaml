@@ -1,0 +1,121 @@
+# OpenTelemetry Collector: the app's only telemetry endpoint. It receives OTLP on the compose
+# network and forwards metrics to Prometheus, traces to Tempo and logs to Loki, which run in the
+# observability project and are reached over the shared `telemetry` network. See docs/DEPLOY-PI.md.
+#
+# Fails open: when a backend is down, exporters retry from a bounded queue and then drop, and
+# memory_limiter refuses data before the container's mem_limit is reached. The SDKs drop rather
+# than block too, so the app never waits on any of this.
+
+extensions:
+  # Polled by the compose healthcheck from inside the container; not published anywhere.
+  health_check:
+    endpoint: 127.0.0.1:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Soft limit 90 MiB, hard 120 MiB, under the 150 MB mem_limit in docker-compose.pi.yml.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 120
+    spike_limit_mib: 30
+
+  # Requests nobody needs to see: health probes and the browser's own OTLP uploads through nginx.
+  # Runs before scrubbing, which removes the paths it matches on. Spans these requests start
+  # further down keep their parent's trace id; the SDKs should not record them in the first place.
+  filter/noise:
+    error_mode: ignore
+    traces:
+      span:
+        - IsMatch(attributes["http.route"], "^/actuator(/|$)")
+        - IsMatch(attributes["uri"], "^/actuator(/|$)")
+        - IsMatch(attributes["url.path"], "^/(actuator|otlp)(/|$)")
+        - IsMatch(attributes["url.template"], "^/(actuator|otlp)(/|$)")
+        - IsMatch(attributes["url.full"], "^https?://[^/]+/(actuator|otlp)(/|$)")
+        - IsMatch(attributes["http.url"], "^(https?://[^/]+)?/(actuator|otlp)(/|$)")
+        - IsMatch(attributes["http.target"], "^/(actuator|otlp)(/|$)")
+
+  # Data from sources that don't set it themselves (receivers, the log agent) is still production.
+  resource:
+    attributes:
+      - key: deployment.environment.name
+        value: production
+        action: insert
+
+  # Safety net for personal data and secrets; each SDK must still not record them. Concrete paths
+  # carry a UUID since #115 and the calendar token in /api/calendar/{token}.ics, and query strings
+  # can carry anything, so only route templates (http.route, url.template) survive. Captured
+  # headers are dropped except the allow-list, which is set aside in cache and put back, since
+  # RE2 has no negative lookahead to exclude it from the delete.
+  transform/scrub:
+    error_mode: ignore
+    trace_statements:
+      - delete_matching_keys(span.attributes, "^(url\\.(full|path|query|fragment)|http\\.(url|target))$")
+      - set(span.cache["headers"], span.attributes)
+      - keep_matching_keys(span.cache["headers"], "^http\\.(request|response)\\.header\\.(content-type|content-length)$")
+      - delete_matching_keys(span.attributes, "^http\\.(request|response)\\.header\\.")
+      - merge_maps(span.attributes, span.cache["headers"], "insert")
+    log_statements:
+      - delete_matching_keys(log.attributes, "^(url\\.(full|path|query|fragment)|http\\.(url|target))$")
+      - set(log.cache["headers"], log.attributes)
+      - keep_matching_keys(log.cache["headers"], "^http\\.(request|response)\\.header\\.(content-type|content-length)$")
+      - delete_matching_keys(log.attributes, "^http\\.(request|response)\\.header\\.")
+      - merge_maps(log.attributes, log.cache["headers"], "insert")
+
+  batch: {}
+
+exporters:
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    sending_queue: &queue
+      enabled: true
+      queue_size: 1000
+    retry_on_failure: &retry
+      enabled: true
+      max_elapsed_time: 5m
+
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+    sending_queue: *queue
+    retry_on_failure: *retry
+
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    sending_queue: *queue
+    retry_on_failure: *retry
+
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/noise, resource, transform/scrub, batch]
+      exporters: [otlp_grpc/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, transform/scrub, batch]
+      exporters: [otlp_http/loki]
+  # The collector's own metrics (accepted, refused and dropped items, queue sizes) go to the same
+  # Prometheus, so a full queue or memory_limiter refusing data can be graphed and alerted on.
+  telemetry:
+    metrics:
+      level: normal
+      readers:
+        - periodic:
+            interval: 60000
+            exporter:
+              otlp:
+                protocol: http/protobuf
+                endpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
