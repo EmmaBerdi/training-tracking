@@ -18,12 +18,12 @@ so set them in `deploy/.env` first.
 - [ ] #138 — Needs the collector from #134 and the backends from #120 on the Pi first; without
   them the backend logs an export error every minute. If this release comes earlier, set
   `OTEL_SDK_DISABLED=true` and `OTEL_METRICS_EXPORTER=none` in `deploy/.env`.
-- [ ] #140 — Nothing to set: the Pi build turns browser telemetry on. It needs the collector from
-  #134 with this PR's `otlp/browser` receiver; to ship the release without it, set
-  `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env`.
 - [ ] #138 — Note the running backend's startup line (`docker compose … logs backend | grep
   "Started TrackingBackendApplication"`) and its memory (`docker stats --no-stream`), to compare
   after the deploy.
+- [ ] #140 — Nothing to set: the Pi build turns browser telemetry on. It needs the collector from
+  #134 with this PR's `otlp/browser` receiver; to ship the release without it, set
+  `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env`.
 
 ## After the deploy
 
@@ -71,6 +71,41 @@ so set them in `deploy/.env` first.
   `docker stats --no-stream training-otel-collector-1` stays well under its 150 MiB limit.
 - [ ] #134 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env stop otel-collector`:
   the app still loads, logs in and saves a workout through the tunnel. Then `start otel-collector`.
+- [ ] #135 — Start the observability backends once, from the checked-out release, as in
+  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134);
+  `sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus`;
+  `sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki`;
+  `docker compose -f deploy/observability/docker-compose.yml up -d`. `curl -s
+  http://127.0.0.1:9090/-/ready`, `…:3200/ready` and `…:3100/ready` all answer ready, and
+  `docker compose -f deploy/observability/docker-compose.yml ps` shows prometheus and node-exporter
+  `(healthy)` with no restarts.
+- [ ] #135 — Copy the datasources into Grafana and restart it:
+  `sudo install -m 644 -o root -g grafana deploy/observability/grafana/provisioning/datasources/observability.yaml /etc/grafana/provisioning/datasources/`,
+  then `sudo systemctl restart grafana-server`. In Grafana, Connections → Data sources:
+  Prometheus, Tempo and Loki each pass "Save & test", the previous default datasource is still the
+  default, and existing dashboards are unchanged.
+- [ ] #135 — In Grafana Explore → Prometheus, `node_load1` and `node_hwmon_temp_celsius` (or
+  `node_thermal_zone_temp`) show the Pi's own values. `ss -tln | grep -E ':(9090|3200|3100|9100)\b'`
+  lists only `127.0.0.1` addresses (9100 not at all).
+- [ ] #135 — After the next deploy, `journalctl -u training-deploy` shows no `warning: … differs
+  from the repo` line (if it does, the deploy user can't read `/etc/grafana/provisioning/datasources/`
+  or the copy is stale), and `docker ps` shows the observability containers' uptime unchanged.
+- [ ] #135 — A week later: `sudo du -sh /srv/observability/data/*` and `docker stats --no-stream`;
+  note the numbers on #128.
+- [ ] #137 — `docker info --format '{{.DockerRootDir}} {{.LoggingDriver}}'` prints
+  `/var/lib/docker json-file` (the log agent mounts that directory), and
+  `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps log-agent` shows
+  `(healthy)`. `docker compose … logs backend` now shows JSON lines.
+- [ ] #137 — In Grafana Explore → Loki, the `service_name` label lists `training-backend`,
+  `training-nginx`, `training-postgres`, `training-tunnel` and `training-otel-collector`, and the
+  only labels are `service_name` and `deployment_environment_name`.
+- [ ] #137 — Let a calendar app fetch the feed (or open the feed link once):
+  `{service_name="training-nginx"} |= "calendar"` shows `GET /api/calendar/{token}.ics 200`,
+  never the token. `{service_name=~"training-.+"} |= "@"` shows no email address.
+- [ ] #137 — A backend log line has a Tempo link to its trace, and that trace's "Logs for this
+  span" finds the line again.
+- [ ] #137 — A week later: `docker stats --no-stream training-log-agent-1` stays well under its
+  128 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
 - [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
   release, and add both pairs to PR #138 (on the Mac it was about +0.65 s and +75 MiB).
 - [ ] #138 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps` shows the

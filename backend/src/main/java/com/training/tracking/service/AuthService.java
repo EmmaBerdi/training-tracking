@@ -116,7 +116,7 @@ public class AuthService {
 
     private void revokeReusedFamily(RefreshToken reused) {
         log.warn("Rotated refresh token reused for user {}; revoking token family {}",
-                reused.getUser().getId(), reused.getFamilyId());
+                reused.getUser().getExternalId(), reused.getFamilyId());
         refreshTokenRepository.revokeFamily(reused.getFamilyId());
     }
 

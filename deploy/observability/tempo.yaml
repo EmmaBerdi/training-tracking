@@ -1,0 +1,57 @@
+# Trace store, monolithic mode (no Kafka). Receives OTLP gRPC from the collector on the telemetry
+# network; Grafana queries it on 3200. See docs/DEPLOY-PI.md.
+
+server:
+  http_listen_port: 3200
+  log_level: info
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+# Turns spans into the service graph and request-rate metrics Grafana links traces to, written to
+# Prometheus by remote write.
+metrics_generator:
+  registry:
+    # Matches the 60 s metric interval everywhere else, to keep SD card writes low.
+    collection_interval: 60s
+  storage:
+    path: /var/tempo/generator/wal
+    remote_write:
+      - url: http://prometheus:9090/api/v1/write
+        send_exemplars: true
+
+# The default 250 MB of live traces alone would exceed the container's 200 MB limit.
+live_store:
+  max_live_traces_bytes: 30000000
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+overrides:
+  defaults:
+    # Tempo has no size-based retention; these caps bound what a runaway client can write per day.
+    ingestion:
+      rate_limit_bytes: 5000000
+      burst_size_bytes: 10000000
+      max_traces_per_user: 5000
+    global:
+      max_bytes_per_trace: 2000000
+    compaction:
+      block_retention: 168h
+    metrics_generator:
+      processors: [service-graphs, span-metrics]
+      max_active_series: 10000
+      # The same label the OTLP exemplars in Prometheus carry, so one Grafana link serves both.
+      trace_id_label_name: trace_id
+
+usage_report:
+  reporting_enabled: false

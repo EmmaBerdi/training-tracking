@@ -1,0 +1,77 @@
+# Datasources for the native Grafana on the Pi. Copied by hand to
+# /etc/grafana/provisioning/datasources/ (docs/DEPLOY-PI.md); deploy/auto-deploy.sh warns when the
+# copy differs from this file. The uids are fixed because dashboards and alert rules refer to them.
+#
+# Grafana expands environment variables in this file, so a literal $ is written $$.
+#
+# isDefault is false throughout: Grafana makes the first provisioned datasource the default on its
+# own, and refuses the whole file if that clashes with a default already set on the Pi.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: false
+    editable: false
+    jsonData:
+      httpMethod: POST
+      # The scrape and export interval, so $__rate_interval never covers less than one sample.
+      timeInterval: 60s
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo
+
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://127.0.0.1:3200
+    isDefault: false
+    editable: false
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        filterByTraceID: true
+        tags:
+          - key: service.name
+            value: service_name
+      tracesToMetrics:
+        datasourceUid: prometheus
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        tags:
+          - key: service.name
+            value: service
+        queries:
+          - name: Request rate
+            query: sum by (span_name) (rate(traces_spanmetrics_calls_total{$$__tags}[5m]))
+          - name: Error rate
+            query: sum by (span_name) (rate(traces_spanmetrics_calls_total{$$__tags, status_code="STATUS_CODE_ERROR"}[5m]))
+      serviceMap:
+        datasourceUid: prometheus
+      nodeGraph:
+        enabled: true
+      lokiSearch:
+        datasourceUid: loki
+
+  - name: Loki
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://127.0.0.1:3100
+    isDefault: false
+    editable: false
+    jsonData:
+      # The collector sends trace_id as structured metadata on every log record that has one.
+      derivedFields:
+        - name: trace_id
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: tempo
+          url: $${__value.raw}
+          urlDisplayLabel: View trace
