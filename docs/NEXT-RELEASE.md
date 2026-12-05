@@ -73,3 +73,9 @@ so set them in `deploy/.env` first.
   minute: it answers as fast as before. The backend logs about one export error per minute and per
   span batch, nothing else. Start the collector again: new traces arrive without restarting the
   backend.
+- [ ] #139 — Log in once with a wrong password, then correctly, and save a plan edit. A minute
+  later Grafana's Explore with Prometheus shows `auth_login_total` with `outcome`
+  `invalid_credentials` and `success` increased, `state_save_seconds_count{outcome="ok"}`, and
+  `auth_refresh_total`, `auth_rate_limited_total`, `images_upload_total` and
+  `token_cleanup_deleted_total` with a series per value (at 0 where nothing happened). None of
+  them has a label other than those listed in `docs/BACKEND.md` plus the resource labels.
