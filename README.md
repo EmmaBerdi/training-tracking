@@ -39,7 +39,7 @@ Status per user story, and what is still open, is tracked in [`docs/USER_STORIES
 | `frontend/vite.config.ts` | Build config, incl. the PWA plugin |
 | `backend/` | Spring Boot REST API + Liquibase-managed Postgres schema — see [`docs/BACKEND.md`](docs/BACKEND.md) |
 | `docker-compose.yml` | Local stack: Postgres + backend + frontend |
-| `deploy/` | Raspberry Pi deployment: compose stack, nginx reverse proxy, Cloudflare tunnel, backup script, auto-deploy timer |
+| `deploy/` | Raspberry Pi deployment: compose stack, nginx reverse proxy, Cloudflare tunnel, backup script, auto-deploy timer; `deploy/observability/` holds the telemetry backends (Prometheus, Tempo, Loki) and Grafana datasources |
 | `.github/workflows/ci.yml` | Lint, tests and build on every pull request into `main` (releases from `main` auto-deploy to the Pi) |
 | `docs/SETUP.md` | Feature-branch workflow, install on iPhone, backups (German) |
 | `docs/BACKEND.md` | Running and configuring the backend + database |
