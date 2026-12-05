@@ -18,6 +18,9 @@ so set them in `deploy/.env` first.
 - [ ] #138 — Needs the collector from #134 and the backends from #120 on the Pi first; without
   them the backend logs an export error every minute. If this release comes earlier, set
   `OTEL_SDK_DISABLED=true` and `OTEL_METRICS_EXPORTER=none` in `deploy/.env`.
+- [ ] #140 — Nothing to set: the Pi build turns browser telemetry on. It needs the collector from
+  #134 with this PR's `otlp/browser` receiver; to ship the release without it, set
+  `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env`.
 - [ ] #138 — Note the running backend's startup line (`docker compose … logs backend | grep
   "Started TrackingBackendApplication"`) and its memory (`docker stats --no-stream`), to compare
   after the deploy.
@@ -81,3 +84,15 @@ so set them in `deploy/.env` first.
   minute: it answers as fast as before. The backend logs about one export error per minute and per
   span batch, nothing else. Start the collector again: new traces arrive without restarting the
   backend.
+- [ ] #140 — Open the app on the iPhone, then in Grafana's Explore with Tempo search
+  `{resource.service.name="training-frontend" && name="GET /api/state"}`: the trace goes on into
+  `training-backend` and its `SELECT …` spans. No span shows a UUID, the calendar-feed token, a
+  query string or `#invite=`.
+- [ ] #140 — Close the app (swipe it away), wait a minute: Prometheus has
+  `browser_web_vitals_lcp_seconds_count{job="training-frontend"}` and the other Web Vitals.
+- [ ] #140 — From the Mac, through the tunnel: 40 quick
+  `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"resourceSpans":[]}' https://<APP_HOSTNAME>/otlp/v1/traces`
+  give about 21× `200`, then `429`; a `GET` gives `403`. The page's CSP is unchanged
+  (`connect-src 'self'`).
+- [ ] #140 — `docker compose … stop otel-collector`: the app loads and logs in as before, and
+  `/otlp/` uploads answer `204`. Then `start otel-collector`.
