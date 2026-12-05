@@ -274,9 +274,9 @@ itself only — the tunnel doesn't need it, and on all interfaces it would serve
 HTTP to the LAN and, through Docker's own firewall rules, to the Pi's public IPv6 address. Change
 it in `deploy/.env` if 8090 is taken too.
 
-The OpenTelemetry Collector's OTLP ports (4317, 4318) and its health check (13133) aren't
-published either: the backend reaches the collector over the compose network, and the health check
-answers on the container's own loopback only.
+The OpenTelemetry Collector's OTLP ports (4317, 4318, and 4319 for the browser) and its health
+check (13133) aren't published either: the backend and nginx reach the collector over the compose
+network, and the health check answers on the container's own loopback only.
 
 ## Telemetry
 
@@ -335,6 +335,44 @@ The image is the upstream `otel/opentelemetry-collector-contrib`, which holds no
 collector binary, plus a static busybox `wget` (`deploy/otel-collector/Dockerfile`) so the compose
 healthcheck can call the health endpoint. Both are pinned by version and digest and updated by
 Dependabot.
+
+### Browser telemetry
+
+The app in the browser (`frontend/src/telemetry/`) sends traces of its API calls and of the page
+load, Web Vitals and uncaught JS errors to `/otlp/` on its own origin, so the CSP's
+`connect-src 'self'` covers it and no third party is involved:
+
+```
+browser ──OTLP/HTTP──► nginx /otlp/v1/{traces,metrics,logs} ──► otel-collector:4319 (otlp/browser)
+```
+
+- **Joined traces.** Each fetch to `/api` carries a `traceparent`, so the browser's span is the
+  root of the backend's request span and its SQL spans: one trace per call in Tempo
+  (`{resource.service.name="training-frontend"}`).
+- **Web Vitals** are histograms in seconds (CLS without a unit): `browser_web_vitals_lcp_seconds`,
+  `…_fcp_seconds`, `…_ttfb_seconds`, `…_inp_seconds` and `browser_web_vitals_cls`, with
+  `job="training-frontend"`. p75 of LCP over a day:
+  `histogram_quantile(0.75, sum by (le) (increase(browser_web_vitals_lcp_seconds_bucket[1d])))`.
+  The PWA has one route (its views aren't URLs), so there is no route label.
+- **JS errors** are logs in Loki, `{service_name="training-frontend"}`, with `exception.type` and
+  the stack frames, never the message (it can quote what the user typed).
+- **Privacy.** Paths only as templates (`url.template`, span names like
+  `PUT /api/planned-sessions/{id}` and `GET /api/calendar/{token}.ics`), never a raw URL, query
+  string, the `#invite=` token, the user agent, a user id or an email. The browser keeps an
+  allow-list of span attributes, and the collector applies its own to everything from `/otlp/`.
+- **Abuse.** The route is public. nginx accepts only `POST` to the three OTLP paths (anything else
+  under `/otlp/` is 404, other methods 403), bodies up to 256 KB (413 above) and 30 uploads a
+  minute per `CF-Connecting-IP` with a burst of 20 (429 above). The collector's `otlp/browser`
+  receiver is separate from the backend's: its pipelines drop anything that isn't
+  `service.name=training-frontend`, any metric other than the five Web Vitals histograms, and
+  attributes outside an allow-list, so nobody can write as the backend or add Prometheus series.
+  The browsers send delta histograms, which `deltatocumulative` adds up into one series per Web
+  Vital.
+- **Fail open.** The SDK is a separate chunk loaded after the first render, and it drops a batch
+  when the device is offline or the upload fails. The service worker doesn't touch `/otlp/`: it
+  only answers navigations and precached files.
+- **Off switch:** `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env` builds the app without any of it
+  on the next deploy.
 
 ## Step 7 — Automatic deploys
 
