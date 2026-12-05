@@ -1,5 +1,7 @@
 package com.training.tracking.security;
 
+import com.training.tracking.observability.LabeledCounter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,9 +28,13 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     public record Limit(String name, int maxAttempts, Duration window) {
     }
 
+    static final String METRIC = "auth.rate_limited";
+    static final String LIMIT_LABEL = "limit";
+
     private final AuthRateLimiter limiter;
     private final Map<String, Limit> limitsByPath;
     private final String clientIpHeader;
+    private final LabeledCounter rejections;
 
     /**
      * @param clientIpHeader header carrying the real client address, or blank to use the socket's.
@@ -36,10 +42,14 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
      *                       there it has to be {@code CF-Connecting-IP}. Only set it where a proxy
      *                       always overwrites the header — otherwise a client picks its own key.
      */
-    public AuthRateLimitFilter(AuthRateLimiter limiter, Map<String, Limit> limitsByPath, String clientIpHeader) {
+    public AuthRateLimitFilter(AuthRateLimiter limiter, Map<String, Limit> limitsByPath, String clientIpHeader,
+                               MeterRegistry meterRegistry) {
         this.limiter = limiter;
         this.limitsByPath = limitsByPath;
         this.clientIpHeader = clientIpHeader;
+        this.rejections = new LabeledCounter(meterRegistry, METRIC,
+                "Requests to the anonymous auth endpoints refused with 429, by limit", "{request}",
+                LIMIT_LABEL, limitsByPath.values().stream().map(Limit::name).distinct().toList());
     }
 
     @Override
@@ -51,6 +61,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             Optional<Duration> retryAfter = limiter.tryAcquire(
                     limit.name() + "|" + clientIp(request), limit.maxAttempts(), limit.window());
             if (retryAfter.isPresent()) {
+                rejections.increment(limit.name());
                 tooManyRequests(response, retryAfter.get());
                 return;
             }
