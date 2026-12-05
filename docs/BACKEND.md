@@ -216,8 +216,8 @@ as after a password change, an access token already issued stays valid until it 
 Each refresh swaps the token for a new one of the same family — the chain one login rotates
 through. A rotated token that comes back means a copy exists, so the refresh is refused and the
 whole family revoked (RFC 9700 §4.14.2): that one session ends, on whichever side holds the newer
-token, and the account's other devices stay signed in. The backend logs a warning with the user
-and family id. A logged-out token coming back is only refused. Rotation claims the token with a
+token, and the account's other devices stay signed in. The backend logs a warning with the user's
+external id and the family id. A logged-out token coming back is only refused. Rotation claims the token with a
 single conditional `UPDATE`, so of two refreshes racing with one token only one succeeds — and the
 other then counts as reuse. Tabs of one browser therefore take turns (`navigator.locks` in
 `authClient.refresh`), so each refreshes with the cookie the one before it received.
@@ -283,8 +283,9 @@ The calendars fetch the feed from their own servers and can't log in, so the lin
 credential: a 32-byte random token, stored only as a SHA-256 hash in `calendar_feed` (one row per
 account), never the JWT. The URL is therefore shown once, right after it's made; after that the app
 can only offer a new one. Unlike an invitation link the token sits in the path, since the calendar's
-server has to send it, so it does show up in the nginx and Cloudflare logs — acceptable for a link
-that only reads and is replaced in one tap.
+server has to send it, so it does show up in Cloudflare's logs — acceptable for a link that only
+reads and is replaced in one tap. The Pi's nginx logs it as `/api/calendar/{token}.ics`, and the
+telemetry collector masks it in any other log line, so it never reaches Loki.
 
 The feed covers 30 days back to 180 days ahead and leaves out skipped sessions. Reading it
 materializes series occurrences like any calendar read. Times are stored without a zone; the feed
