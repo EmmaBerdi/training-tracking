@@ -4,6 +4,7 @@ import com.training.tracking.domain.ExerciseImage;
 import com.training.tracking.repository.ExerciseImageRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.unit.DataSize;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -47,23 +49,28 @@ public class ExerciseImageService {
     private static final Duration UPLOAD_GRACE = Duration.ofHours(1);
 
     private final ExerciseImageRepository repository;
+    private final ImageUploadMetrics uploadMetrics;
     private final int maxCount;
     private final DataSize maxTotalSize;
 
     public ExerciseImageService(ExerciseImageRepository repository,
+                                ImageUploadMetrics uploadMetrics,
                                 @Value("${app.images.max-count}") int maxCount,
                                 @Value("${app.images.max-total-size}") DataSize maxTotalSize) {
         this.repository = repository;
+        this.uploadMetrics = uploadMetrics;
         this.maxCount = maxCount;
         this.maxTotalSize = maxTotalSize;
     }
 
     @Transactional
     public ExerciseImage store(Long userId, MultipartFile file) {
-        byte[] bytes = readChecked(file);
-        Format format = probe(bytes);
-        requireQuota(userId, bytes.length);
-        return save(userId, format, bytes);
+        return counted(() -> {
+            byte[] bytes = readChecked(file);
+            Format format = probe(bytes);
+            requireQuota(userId, bytes.length);
+            return save(userId, format, bytes);
+        });
     }
 
     /**
@@ -73,8 +80,25 @@ public class ExerciseImageService {
      */
     @Transactional
     public ExerciseImage storeLibraryPhoto(MultipartFile file) {
-        byte[] bytes = readChecked(file);
-        return save(null, probe(bytes), bytes);
+        return counted(() -> {
+            byte[] bytes = readChecked(file);
+            return save(null, probe(bytes), bytes);
+        });
+    }
+
+    /** Every refusal on the way to a stored upload is a ResponseStatusException; its status says which. */
+    private ExerciseImage counted(Supplier<ExerciseImage> upload) {
+        try {
+            ExerciseImage image = upload.get();
+            uploadMetrics.record(ImageUploadMetrics.OK);
+            return image;
+        } catch (ResponseStatusException ex) {
+            HttpStatusCode status = ex.getStatusCode();
+            uploadMetrics.record(status.isSameCodeAs(HttpStatus.CONTENT_TOO_LARGE) ? ImageUploadMetrics.TOO_LARGE
+                    : status.isSameCodeAs(HttpStatus.CONFLICT) ? ImageUploadMetrics.QUOTA
+                    : ImageUploadMetrics.INVALID);
+            throw ex;
+        }
     }
 
     private ExerciseImage save(Long userId, Format format, byte[] bytes) {
@@ -203,7 +227,9 @@ public class ExerciseImageService {
             throw badRequest("no image uploaded");
         }
         if (file.getSize() > ExerciseImage.MAX_BYTES) {
-            throw badRequest("image must be at most " + (ExerciseImage.MAX_BYTES / 1024) + " KB");
+            // 413 like a body over the multipart limit (UploadLimitHandler), so too large is one status.
+            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,
+                    "image must be at most " + (ExerciseImage.MAX_BYTES / 1024) + " KB");
         }
         try {
             return file.getBytes();
