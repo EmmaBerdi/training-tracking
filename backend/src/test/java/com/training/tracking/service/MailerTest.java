@@ -33,6 +33,7 @@ class MailerTest {
     private static final MailContent CONTENT = new MailContent(
             "Training: Test", "Überschrift", List.of("Hallo,", "<b>nicht fett</b> & {{code}}"),
             new MailContent.Code("123456"), "Gültig für 15 Minuten.", "Kleingedrucktes");
+    private static final Mailer.Kind KIND = Mailer.Kind.RESET;
 
     private final JavaMailSender sender = mock(JavaMailSender.class);
 
@@ -40,7 +41,7 @@ class MailerTest {
     void sendsHtmlWithPlainTextAlternativeFromTheNamedSender() throws Exception {
         when(sender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
 
-        assertTrue(mailer("smtp.example.com", "NOREPLY Berdi racing").send("user@example.com", CONTENT));
+        assertTrue(mailer("smtp.example.com", "NOREPLY Berdi racing").send("user@example.com", KIND, CONTENT));
 
         ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(captor.capture());
@@ -101,7 +102,7 @@ class MailerTest {
     void withoutANameTheBareAddressIsTheSender() throws Exception {
         when(sender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
 
-        mailer("smtp.example.com", "").send("user@example.com", CONTENT);
+        mailer("smtp.example.com", "").send("user@example.com", KIND, CONTENT);
 
         ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(captor.capture());
@@ -113,7 +114,7 @@ class MailerTest {
         Mailer mailer = mailer("", "");
 
         assertFalse(mailer.isConfigured());
-        assertFalse(mailer.send("user@example.com", CONTENT));
+        assertFalse(mailer.send("user@example.com", KIND, CONTENT));
         verify(sender, never()).send(any(MimeMessage.class));
     }
 
@@ -122,12 +123,14 @@ class MailerTest {
         when(sender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
         List<Observation.Context> observed = new ArrayList<>();
 
-        mailer("smtp.example.com", "", recordingRegistry(observed)).send("user@example.com", CONTENT);
+        mailer("smtp.example.com", "", recordingRegistry(observed)).send("user@example.com", KIND, CONTENT);
 
         assertEquals(1, observed.size());
         Observation.Context context = observed.get(0);
         assertEquals(Mailer.OBSERVATION, context.getName());
         assertNull(context.getError());
+        assertEquals("reset", context.getLowCardinalityKeyValue(Mailer.KIND).getValue());
+        assertEquals(Mailer.SENT, context.getLowCardinalityKeyValue(Mailer.OUTCOME).getValue());
         assertTrue(context.getAllKeyValues().stream()
                 .noneMatch(kv -> kv.getValue().contains("user@example.com") || kv.getValue().contains("Training")));
     }
@@ -138,10 +141,11 @@ class MailerTest {
         doThrow(new MailSendException("refused")).when(sender).send(any(MimeMessage.class));
         List<Observation.Context> observed = new ArrayList<>();
 
-        assertFalse(mailer("smtp.example.com", "", recordingRegistry(observed)).send("user@example.com", CONTENT));
+        assertFalse(mailer("smtp.example.com", "", recordingRegistry(observed)).send("user@example.com", KIND, CONTENT));
 
         assertEquals(1, observed.size());
         assertTrue(observed.get(0).getError() instanceof MailSendException);
+        assertEquals(Mailer.FAILED, observed.get(0).getLowCardinalityKeyValue(Mailer.OUTCOME).getValue());
     }
 
     private static ObservationRegistry recordingRegistry(List<Observation.Context> observed) {

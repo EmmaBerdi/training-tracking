@@ -44,7 +44,7 @@ public class PasswordResetMailer {
             return;
         }
 
-        mailer.send(email, new MailContent(
+        mailer.send(email, Mailer.Kind.RESET, new MailContent(
                 "Training: Passwort zurücksetzen",
                 "Passwort zurücksetzen",
                 List.of("Hallo,", "dein Code zum Zurücksetzen des Passworts lautet:"),
