@@ -151,3 +151,28 @@ so set them in `deploy/.env` first.
   PR #141.
 - [ ] #141 — With the first later release that changes the dashboard: the change shows in Grafana
   within a minute of the deploy, without restarting `grafana-server`.
+- [ ] #142 — Set up the alerts as in `docs/DEPLOY-PI.md` "Grafana alerts", in this order: in the
+  ntfy app, subscribe to a new `ntfy.sh` topic with a long random name
+  (`echo "training-$(openssl rand -hex 16)"`); on healthchecks.io create a check (period 5 min,
+  grace 10 min) with the ntfy integration on the same topic plus mail; on the Pi add
+  `NTFY_URL=https://ntfy.sh/<topic>` and `HEALTHCHECK_URL=<the check's ping URL>` to
+  `/etc/default/grafana-server` (`sudoedit`, then `sudo chmod 600`) — before the next step, or
+  Grafana won't start; set `root_url` in `/etc/grafana/grafana.ini` to the address you open Grafana
+  with, if it isn't already; then, from the release checkout,
+  `sudo install -d -m 755 /etc/grafana/provisioning/alerting`,
+  `sudo install -m 644 -o root -g grafana deploy/observability/grafana/provisioning/alerting/*.yaml /etc/grafana/provisioning/alerting/`
+  and `sudo systemctl restart grafana-server`.
+- [ ] #142 — Grafana, Alerting → Alert rules: folder *Training Tracking* lists 12 rules, all
+  Normal except Watchdog (Firing). Alerting → Contact points → ntfy-critical → Test: a push with
+  priority high arrives on the phone, ntfy-warning → Test one at default priority. The healthchecks.io
+  check turns "up" and shows a ping every 5 minutes.
+- [ ] #142 — `sudo systemctl stop grafana-server`: about 15 minutes later healthchecks.io's ntfy
+  push and mail say the check is down. `sudo systemctl start grafana-server`: it reports "up" again.
+- [ ] #142 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env stop backend`:
+  about 6 minutes later a "FIRING: Backend down, critical" push arrives whose link opens the
+  "Backend reporting" panel; `start backend` and the RESOLVED push follows within about 5 minutes.
+  No other alert fires meanwhile.
+- [ ] #142 — `node_filesystem_readonly{job="node", mountpoint="/"}` in Explore → Prometheus returns
+  one series with `fstype="ext4"` at 0 (the read-only alert needs the SD card's root among the
+  filesystems it watches; the Mac's VM has no `/` to check this on). After a week, tune any rule
+  that fired without a reason in `rules.yaml`.
