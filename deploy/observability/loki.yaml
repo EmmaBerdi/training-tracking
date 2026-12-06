@@ -29,12 +29,20 @@ schema_config:
         prefix: index_
         period: 24h
 
+ingester:
+  wal:
+    # The 4 GB default would let a WAL replay after a crash run the 200 MB container out of memory
+    # on every restart; the docs suggest about 75 % of the memory available.
+    # https://grafana.com/docs/loki/latest/operations/storage/wal/
+    replay_memory_ceiling: 128MB
+
 compactor:
   working_directory: /loki/compactor
   retention_enabled: true
   delete_request_store: filesystem
 
-# Loki has no size-based retention; these caps bound what a runaway client can write per day.
+# A brake on a runaway client, not a disk bound: Loki has no size-based retention, and 2 MB/s is
+# ~170 GB a day. What protects the disk is Loki refusing writes above 90 % usage, and the disk alert.
 limits_config:
   retention_period: 336h
   ingestion_rate_mb: 2
