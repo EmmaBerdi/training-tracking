@@ -20,11 +20,14 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
-  # Soft limit 90 MiB, hard 120 MiB, under the 150 MB mem_limit in docker-compose.pi.yml.
+  # Soft limit 80 MiB, hard 100 MiB. limit_mib counts heap only and the process needs about 50 MiB
+  # more, which is what fits under the 150m mem_limit in docker-compose.pi.yml; spike at 20 % of
+  # the limit as the README recommends.
+  # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
   memory_limiter:
     check_interval: 1s
-    limit_mib: 120
-    spike_limit_mib: 30
+    limit_mib: 100
+    spike_limit_mib: 20
 
   # Requests nobody needs to see: health probes and the browser's own OTLP uploads through nginx.
   # Runs before scrubbing, which removes the paths it matches on. Spans these requests start
@@ -68,14 +71,15 @@ processors:
       - delete_matching_keys(log.attributes, "^http\\.(request|response)\\.header\\.")
       - merge_maps(log.attributes, log.cache["headers"], "insert")
 
-  batch: {}
-
 exporters:
+  # Batching lives in the exporters' queues: the batch processor is deprecated in favour of it.
+  # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md
   otlp_http/prometheus:
     endpoint: http://prometheus:9090/api/v1/otlp
     sending_queue: &queue
       enabled: true
       queue_size: 1000
+      batch: {}
     retry_on_failure: &retry
       enabled: true
       max_elapsed_time: 5m
@@ -97,15 +101,15 @@ service:
   pipelines:
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, resource, batch]
+      processors: [memory_limiter, resource]
       exporters: [otlp_http/prometheus]
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, filter/noise, resource, transform/scrub, batch]
+      processors: [memory_limiter, filter/noise, resource, transform/scrub]
       exporters: [otlp_grpc/tempo]
     logs:
       receivers: [otlp]
-      processors: [memory_limiter, resource, transform/scrub, batch]
+      processors: [memory_limiter, resource, transform/scrub]
       exporters: [otlp_http/loki]
   # The collector's own metrics (accepted, refused and dropped items, queue sizes) go to the same
   # Prometheus, so a full queue or memory_limiter refusing data can be graphed and alerted on.
