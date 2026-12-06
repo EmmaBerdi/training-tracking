@@ -630,7 +630,7 @@ through [ntfy](https://ntfy.sh) when one fires, and again when it resolves. The 
 | SD card read-only | critical | a data filesystem (root, or a later USB data mount) is mounted read-only |
 | Refresh token reuse | critical | any `reuse_detected` refresh in the last 5 minutes |
 | High 5xx rate | warning | more than 5 % of at least 20 requests answered 5xx over 10 minutes |
-| Slow API | warning | p95 above 1 s over 15 minutes (at least 20 requests), for 5 minutes |
+| Slow API | warning | p95 above 1 s over 15 minutes (at least 20 requests), for 5 minutes, so after about 20 minutes of slowness |
 | Mail failing | warning | 3 or more failed mails in 30 minutes |
 | DB connections exhausted | warning | requests waiting for a pooled connection for 5 minutes |
 | Collector not reporting | warning | no metrics from the collector itself for 5 minutes, or Prometheus doesn't answer |
@@ -852,7 +852,7 @@ verification failed` means `ssh training-pi` was never run by hand, or the Pi wa
 `Permission denied (publickey)` a missing or mistyped line in the Pi's `authorized_keys`;
 `rrsync error` a wrong directory in that line.
 
-**Loki answers `Ingester is shutting down` or logs `disk usage exceeded threshold`**
+**Loki answers `Ingester is shutting down` or logs `disk usage exceeded threshold, throttling writes`**
 The disk holding `/srv/observability/data` is more than 90 % full, and Loki stops accepting logs
 rather than fill it. `df -h /srv/observability/data`, then free space (old dumps, `docker image
 prune`) or move the data to USB storage.

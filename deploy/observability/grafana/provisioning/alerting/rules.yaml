@@ -273,9 +273,10 @@ groups:
         annotations:
           __dashboardUid__: training-tracking
           __panelId__: '12'
-          summary: The API's p95 latency has been above 1 s for 15 minutes.
+          summary: The API's p95 latency has been above 1 s for about 20 minutes.
           description: >-
-            95th percentile of backend request duration over 15 minutes is above 1 s. Click an
+            95th percentile of backend request duration over 15 minutes has stayed above 1 s for
+            5 minutes, so the API has been slow for about 20 minutes. Click an
             exemplar on the panel for a slow trace; database time per statement, GC and the Pi's CPU
             are on the same dashboard.
         notification_settings:
