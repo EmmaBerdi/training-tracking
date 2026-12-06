@@ -6,11 +6,16 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
+import org.eclipse.angus.mail.smtp.SMTPSenderFailedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.mail.MailException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -18,6 +23,10 @@ import org.springframework.util.StringUtils;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
 
 /** Sends the app's mails in {@link MailLayout}, as HTML with a plain-text alternative. */
 @Component
@@ -86,7 +95,7 @@ public class Mailer {
      */
     public boolean send(String to, Kind kind, MailContent content) {
         if (!isConfigured()) {
-            log.warn("No mail host configured; mail \"{}\" to {} was not delivered", content.subject(), to);
+            log.warn("No mail host configured; mail \"{}\" was not delivered", content.subject());
             return false;
         }
         // Neither recipient nor subject goes on it: the one is personal data, and the trace already
@@ -128,9 +137,40 @@ public class Mailer {
             return true;
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             observation.error(e);
-            log.error("Could not send mail \"{}\" to {}", content.subject(), to, e);
+            // Neither the address nor the exception itself: SMTP replies tend to repeat the
+            // recipient, and the message of every exception in the chain would end up in the log.
+            log.error("Could not send mail \"{}\": {} caused by {}, SMTP reply code {}", content.subject(),
+                    e.getClass().getName(), NestedExceptionUtils.getMostSpecificCause(e).getClass().getName(),
+                    smtpReplyCode(e));
             return false;
         }
+    }
+
+    /** The first reply code the server sent with the failure, or "none" if it never answered. */
+    static String smtpReplyCode(Exception e) {
+        Deque<Throwable> pending = new ArrayDeque<>(List.of(e));
+        while (!pending.isEmpty()) {
+            Throwable next = pending.pop();
+            switch (next) {
+                case SMTPSendFailedException smtp -> {
+                    return String.valueOf(smtp.getReturnCode());
+                }
+                case SMTPAddressFailedException smtp -> {
+                    return String.valueOf(smtp.getReturnCode());
+                }
+                case SMTPSenderFailedException smtp -> {
+                    return String.valueOf(smtp.getReturnCode());
+                }
+                // A rejected message isn't the cause but sits among the failed messages.
+                case MailSendException send -> pending.addAll(Arrays.asList(send.getMessageExceptions()));
+                default -> {
+                }
+            }
+            if (next.getCause() != null) {
+                pending.add(next.getCause());
+            }
+        }
+        return "none";
     }
 
     private static MimeBodyPart part(String body, String subtype) throws MessagingException {

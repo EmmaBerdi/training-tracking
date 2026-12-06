@@ -73,7 +73,7 @@ public class PasswordService {
             token.setCreatedAt(now);
             resetTokenRepository.save(token);
 
-            events.publishEvent(new PasswordResetRequested(user.getEmail(), code, CODE_TTL));
+            events.publishEvent(new PasswordResetRequested(user.getExternalId(), user.getEmail(), code, CODE_TTL));
         });
     }
 
