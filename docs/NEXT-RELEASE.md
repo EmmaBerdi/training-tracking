@@ -109,7 +109,7 @@ so set them in `deploy/.env` first.
 - [ ] #137 — A backend log line has a Tempo link to its trace, and that trace's "Logs for this
   span" finds the line again.
 - [ ] #137 — A week later: `docker stats --no-stream training-log-agent-1` stays well under its
-  128 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
+  150 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
 - [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
   release, and add both pairs to PR #138 (on the Mac it was about +0.65 s and +75 MiB).
 - [ ] #138 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps` shows the

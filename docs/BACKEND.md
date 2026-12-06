@@ -496,7 +496,7 @@ Prometheus names them:
 
 | Metric | What |
 |---|---|
-| `http_server_request_duration_seconds_{bucket,count,sum}` | Requests by `http_route`, `http_request_method`, `http_response_status_code`; 11 explicit buckets from 5 ms to 10 s, with exemplars linking to the trace |
+| `http_server_request_duration_seconds_{bucket,count,sum}` | Requests by `http_route`, `http_request_method`, `http_response_status_code`; 14 explicit buckets from 5 ms to 10 s (the semantic conventions' advice), with exemplars linking to the trace |
 | `jdbc_query_seconds_{count,sum}`, `jdbc_query_max_seconds` | Statements by `db_collection_name` and `db_operation_name` |
 | `hikaricp_connections*` | Connection pool |
 | `jvm_*`, `process_*`, `system_*`, `logback_events_total` | Memory, GC, threads, CPU, log events by level |
