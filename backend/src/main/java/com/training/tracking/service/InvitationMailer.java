@@ -37,7 +37,7 @@ public class InvitationMailer {
             log.warn("No mail host configured; invitation link for {}: {}", email, link);
             return true;
         }
-        return mailer.send(email, new MailContent(
+        return mailer.send(email, Mailer.Kind.INVITATION, new MailContent(
                 "Training: Einladung",
                 "Du bist eingeladen",
                 List.of("Hallo,", "du wurdest zu Training eingeladen. Setz dein Passwort, dann bist du "
