@@ -151,10 +151,11 @@ services:
       - ./log-agent.yaml:/etc/otelcol-contrib/config.yaml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - log-agent-data:/var/lib/otelcol/file_storage
-    # Matched to memory_limiter in log-agent.yaml (hard limit 100 MiB).
-    mem_limit: 128m
+    # Sized like otel-collector: memory_limiter in log-agent.yaml (hard limit 100 MiB of heap) plus
+    # about 50 MiB for the process, GOMEMLIMIT at 80 % of the hard limit.
+    mem_limit: 150m
     environment:
-      GOMEMLIMIT: 90MiB
+      GOMEMLIMIT: 80MiB
     healthcheck:
       test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
       interval: 30s

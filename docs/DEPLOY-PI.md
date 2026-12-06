@@ -344,6 +344,8 @@ container by the compose service name that the json-file `labels` option writes 
 and drops lines without it, so other containers on the Pi, the observability project's included,
 are never shipped. It remembers its read position in the `log-agent-data` volume, so a restart
 neither loses nor repeats lines; when it first starts it begins at the end of the existing files.
+When the collector refuses lines, the agent pauses and retries them for up to 5 minutes rather
+than skipping ahead.
 
 **Its own metrics** (accepted, refused and dropped items, exporter queue size) go to the same
 Prometheus every 60 s as `otelcol_*`, so a backend being down shows up as a growing

@@ -98,4 +98,4 @@ so set them in `deploy/.env` first.
 - [ ] #137 — Once the backend traces (#121): a backend log line has a Tempo link to its trace, and
   that trace's "Logs for this span" finds the line again.
 - [ ] #137 — A week later: `docker stats --no-stream training-log-agent-1` stays well under its
-  128 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
+  150 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
