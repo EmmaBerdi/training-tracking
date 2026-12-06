@@ -3831,7 +3831,7 @@
           "sort": "desc"
         }
       },
-      "description": "A queue filling up means its backend is down or slow; at 100 % new data is dropped. Memory is against the container's 150 MiB limit (memory_limiter refuses at 120 MiB)."
+      "description": "A queue filling up means its backend is down or slow; at 100 % new data is dropped. Memory is against the container's 150 MiB limit (memory_limiter refuses at 100 MiB of heap)."
     },
     {
       "id": 48,
