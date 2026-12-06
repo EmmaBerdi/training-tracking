@@ -61,8 +61,8 @@ processors:
       - keep_matching_keys(span.attributes, "^(http\\.request\\.(method|method_original|body\\.size)|http\\.response\\.status_code|error\\.type|server\\.(address|port)|url\\.template)$")
       - set(span.name, Substring(span.name, 0, 128)) where Len(span.name) > 128
       - truncate_all(span.attributes, 256)
-    # Every page load must feed the same stream per Web Vital, or deltatocumulative would sum each
-    # release, SDK version or made-up scope separately and write them all into one Prometheus
+    # Every page load must feed the same stream per Web Vital, or delta_to_cumulative would sum
+    # each release, SDK version or made-up scope separately and write them all into one Prometheus
     # series. So nothing but service.name identifies a stream.
     metric_statements:
       - keep_matching_keys(resource.attributes, "^service\\.name$")
@@ -70,7 +70,7 @@ processors:
       - set(scope.version, "")
       - delete_matching_keys(scope.attributes, ".*")
       - delete_matching_keys(datapoint.attributes, ".*")
-      # Each page load is a writer of its own with its own clock. deltatocumulative drops a point
+      # Each page load is a writer of its own with its own clock. delta_to_cumulative drops a point
       # older than the last one it summed, so the points are stamped on arrival instead.
       - set(datapoint.time_unix_nano, UnixNano(Now()))
       - set(datapoint.start_time_unix_nano, datapoint.time_unix_nano)
@@ -83,7 +83,7 @@ processors:
   # Adds up the browsers' delta histograms into one cumulative series per metric, which is what
   # Prometheus stores. One stream per Web Vital, kept a week so quiet days don't restart the
   # counters; the cap is a backstop in case a stream identity ever slips through.
-  deltatocumulative:
+  delta_to_cumulative:
     max_stale: 168h
     max_streams: 20
 
@@ -195,7 +195,7 @@ service:
       exporters: [otlp_http/loki]
     metrics/browser:
       receivers: [otlp/browser]
-      processors: [memory_limiter, filter/browser, transform/browser, deltatocumulative, resource]
+      processors: [memory_limiter, filter/browser, transform/browser, delta_to_cumulative, resource]
       exporters: [otlp_http/prometheus]
     traces/browser:
       receivers: [otlp/browser]

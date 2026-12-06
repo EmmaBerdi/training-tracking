@@ -127,7 +127,7 @@ export function startTelemetry(endpoint: string): void {
       readers: [
         new PeriodicExportingMetricReader({
           // Delta: every page load is a short-lived writer, and the collector adds them up into
-          // one cumulative series (deltatocumulative in deploy/otel-collector.yaml).
+          // one cumulative series (delta_to_cumulative in deploy/otel-collector.yaml).
           exporter: new MetricExporter({
             url: url('metrics'),
             temporalityPreference: AggregationTemporalityPreference.DELTA,

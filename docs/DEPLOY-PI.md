@@ -397,7 +397,7 @@ browser ──OTLP/HTTP──► nginx /otlp/v1/{traces,metrics,logs} ──► 
   receiver is separate from the backend's: its pipelines drop anything that isn't
   `service.name=training-frontend`, any metric other than the five Web Vitals histograms, and
   attributes outside an allow-list, so nobody can write as the backend or add Prometheus series.
-  The browsers send delta histograms, which `deltatocumulative` adds up into one series per Web
+  The browsers send delta histograms, which `delta_to_cumulative` adds up into one series per Web
   Vital.
 - **Fail open.** The SDK is a separate chunk loaded after the first render, and it drops a batch
   when the device is offline or the upload fails. The service worker doesn't touch `/otlp/`: it
