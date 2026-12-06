@@ -120,11 +120,13 @@ services:
     restart: unless-stopped
     volumes:
       - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
-    # Matched to memory_limiter in otel-collector.yaml (hard limit 120 MiB), so the collector
-    # refuses data before the kernel kills it. GOMEMLIMIT makes the Go GC work harder near it.
+    # Matched to memory_limiter in otel-collector.yaml (hard limit 100 MiB of heap, about 50 MiB
+    # more for the process), so the collector refuses data before the kernel kills it. GOMEMLIMIT
+    # makes the Go GC work harder near it; the memory_limiter README recommends 80 % of the hard
+    # limit.
     mem_limit: 150m
     environment:
-      GOMEMLIMIT: 110MiB
+      GOMEMLIMIT: 80MiB
     healthcheck:
       test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
       interval: 30s

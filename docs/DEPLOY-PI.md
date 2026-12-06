@@ -308,7 +308,7 @@ bounded queue, then drops it.
 
 **Failing open.** Nothing in the app stack `depends_on` the collector, and the SDKs drop telemetry
 rather than wait for it, so the app runs the same with the collector stopped or broken. The
-collector refuses new data (`memory_limiter`, hard limit 120 MiB) before it reaches its 150 MB
+collector refuses new data (`memory_limiter`, hard limit 100 MiB of heap) before it reaches its 150 MB
 `mem_limit`; it uses around 50 MB when idle.
 
 **What it removes.** Concrete URLs and paths (`url.full`, `url.path`, `url.query`, `http.url`,
