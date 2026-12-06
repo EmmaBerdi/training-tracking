@@ -38,10 +38,12 @@ storage:
 
 overrides:
   defaults:
-    # Tempo has no size-based retention; these caps bound what a runaway client can write per day.
+    # A brake on a runaway client, not a disk bound: Tempo has no size-based retention, and even
+    # 250 kB/s is ~21 GB a day. The disk alert is the safety net. Normal traffic is far below.
+    # https://grafana.com/docs/tempo/latest/configuration/
     ingestion:
-      rate_limit_bytes: 5000000
-      burst_size_bytes: 10000000
+      rate_limit_bytes: 250000
+      burst_size_bytes: 5000000
       max_traces_per_user: 5000
     global:
       max_bytes_per_trace: 2000000

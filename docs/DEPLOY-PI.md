@@ -376,9 +376,11 @@ The app's collector reaches the backends over the external docker network `telem
 compose projects join.
 
 Retention is 30 days for metrics (and at most 2 GB, whichever comes first), 7 days for traces and
-14 days for logs. Tempo and Loki have no size cap of their own; their ingestion rate limits bound
-how much a misbehaving client can write per day. Metrics are exported and scraped every 60 s
-rather than every 15 s to keep writes to the SD card low. Expect about 0.5–1 GB of disk once
+14 days for logs. Tempo and Loki have no size cap of their own; their ingestion rate limits slow a
+misbehaving client down but don't bound the disk (even Tempo's 250 kB/s is ~21 GB a day). Loki
+stops taking writes at 90 % disk usage, Tempo doesn't; the disk alert is the safety net. Metrics
+are exported and scraped every 60 s rather than the 15 s many examples use, to keep writes to the
+SD card low. Expect about 0.5–1 GB of disk once
 retention is full, flat after that.
 
 Memory: the Pi has 4 GB. Each container has a `mem_limit` (Prometheus 300 MB, Tempo and Loki 200 MB
@@ -388,7 +390,8 @@ being killed; typical use is well under half of that. Every container also rotat
 
 All containers run unprivileged. node-exporter shares the host's process namespace (`pid: host`)
 and sees the root filesystem read-only at `/host`: that's how it reads host metrics, and it needs
-no root for it. Its network counters are the container's own, since it isn't on the host network.
+no root for it. Its network collector is switched off: off the host network it would only report
+the container's own interface.
 
 ### Setting it up
 

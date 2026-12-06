@@ -2,7 +2,8 @@
 # target. See docs/DEPLOY-PI.md.
 
 global:
-  # 60 s rather than the usual 15 s keeps writes to the Pi's SD card low.
+  # Prometheus' own default, set explicitly because the collector and Tempo push at the same
+  # 60 s: the usual 15 s from the example config would mean four times the SD card writes.
   scrape_interval: 60s
   evaluation_interval: 60s
 
