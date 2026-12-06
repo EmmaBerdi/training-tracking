@@ -22,6 +22,11 @@ receivers:
     start_at: end
     storage: file_storage
     include_file_name: false
+    # Off by default, which drops lines the pipeline refuses (memory_limiter, a full queue) while
+    # the read offset moves on; with it the receiver pauses and retries for up to 5 minutes.
+    # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/filelogreceiver/README.md
+    retry_on_failure:
+      enabled: true
     operators:
       - type: container
         format: docker
@@ -109,27 +114,30 @@ receivers:
         type: noop
 
 processors:
-  # Soft limit 75 MiB, hard 100 MiB, under the 128 MB mem_limit in docker-compose.pi.yml. The
-  # contrib binary alone takes ~45 MiB, and a burst of startup lines briefly crossed a 48 MiB limit.
+  # Soft limit 80 MiB, hard 100 MiB, as for the collector: limit_mib counts heap only and the
+  # process needs about 50 MiB more, which fits the 150m mem_limit in docker-compose.pi.yml. A burst
+  # of startup lines briefly crossed a 48 MiB limit.
+  # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
   memory_limiter:
     check_interval: 1s
     limit_mib: 100
-    spike_limit_mib: 25
+    spike_limit_mib: 20
   # Docker keeps each line's trailing newline.
   transform/trim:
     error_mode: ignore
     log_statements:
       - replace_pattern(log.body, "\\r?\\n$", "") where IsString(log.body)
-  batch: {}
 
 exporters:
   otlp_grpc:
     endpoint: otel-collector:4317
     tls:
       insecure: true
+    # Batches here rather than in the deprecated batch processor.
     sending_queue:
       enabled: true
       queue_size: 1000
+      batch: {}
     retry_on_failure:
       enabled: true
       max_elapsed_time: 5m
@@ -139,5 +147,5 @@ service:
   pipelines:
     logs:
       receivers: [file_log]
-      processors: [memory_limiter, transform/trim, batch]
+      processors: [memory_limiter, transform/trim]
       exporters: [otlp_grpc]
