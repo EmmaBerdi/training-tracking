@@ -101,10 +101,11 @@ management:
         base-time-unit: seconds
   metrics:
     distribution:
-      # Explicit buckets, the OpenTelemetry default boundaries up to 10 s, for p95/p99 via
-      # histogram_quantile. Few, to keep the series count small on the Pi.
+      # Explicit buckets, the ones the HTTP semantic conventions advise for this metric, for
+      # p95/p99 via histogram_quantile. Few, to keep the series count small on the Pi.
+      # https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserverrequestduration
       slo:
-        http.server.request.duration: 5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s,10s
+        http.server.request.duration: 5ms,10ms,25ms,50ms,75ms,100ms,250ms,500ms,750ms,1s,2500ms,5s,7500ms,10s
 
 # JDBC spans (datasource-micrometer): statements only, with literals replaced by "?". Bind values
 # are never recorded, result sets get no spans of their own.
