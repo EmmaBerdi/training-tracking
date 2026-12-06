@@ -118,6 +118,7 @@ Only the variables `docker-compose.pi.yml` lists reach the backend; anything els
 keeps its default unless you add it there.
 
 ```bash
+docker network create telemetry   # once; see Telemetry below
 docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
 ```
 
@@ -272,6 +273,99 @@ so it's reachable from the Pi itself only — the tunnel doesn't need it, and on
 would serve the app over plain HTTP to the LAN and, through Docker's own firewall rules, to the
 Pi's public IPv6 address. Change it in `deploy/.env` if 8090 is taken too.
 
+The OpenTelemetry Collector's OTLP ports (4317, 4318) and its health check (13133) aren't
+published either: the backend reaches the collector over the compose network, and the health check
+answers on the container's own loopback only. The log agent listens on nothing but that loopback
+health check.
+
+## Telemetry
+
+The app sends its metrics, traces and logs over OTLP to one place: the `otel-collector` service in
+`docker-compose.pi.yml`, configured by `deploy/otel-collector.yaml`. The collector batches them,
+strips what must never be stored and forwards metrics to Prometheus, traces to Tempo and logs to
+Loki. Those three run in their own compose project, `deploy/observability/`, so an app redeploy
+never restarts them; the native Grafana reads from them.
+
+```
+backend ──OTLP──────► otel-collector ──┬─► prometheus:9090/api/v1/otlp   metrics
+log-agent ──OTLP────►  (app stack)     ├─► tempo:4317                    traces
+ (container logs)                      └─► loki:3100/otlp                logs
+                         ▲ `telemetry` network (shared with the observability project)
+```
+
+**The `telemetry` network.** The collector reaches the backends over a Docker network both
+projects join as `external`, so neither project owns it and `down` on one never pulls it out from
+under the other. Create it once, before the first `up` of either stack:
+
+```bash
+docker network create telemetry
+```
+
+Without it `docker compose up` refuses to start the app stack at all (`network telemetry declared
+as external, but could not be found`). With it, the app starts whether or not the observability
+project is running: the collector stays healthy, retries each export for up to 5 minutes from a
+bounded queue, then drops it.
+
+**Failing open.** Nothing in the app stack `depends_on` the collector, and the SDKs drop telemetry
+rather than wait for it, so the app runs the same with the collector stopped or broken. The
+collector refuses new data (`memory_limiter`, hard limit 100 MiB of heap) before it reaches its 150 MB
+`mem_limit`; it uses around 50 MB when idle.
+
+**What it removes.** Concrete URLs and paths (`url.full`, `url.path`, `url.query`, `http.url`,
+`http.target`) are deleted from spans and logs, since they carry UUIDs, the calendar-feed token
+and query strings; the route templates (`http.route`, `url.template`) stay. Captured HTTP headers
+are deleted except `content-type` and `content-length`. Spans for `/actuator/…` and for the
+browser's own `/otlp/` uploads are dropped. In log lines it masks email addresses, bearer tokens,
+JWTs and calendar-feed paths (`/api/calendar/{token}.ics`). This is a safety net: each SDK and
+log line still must not record personal data or secrets in the first place.
+
+**Logs.** Every app container logs to stdout as before, so `docker compose logs` works as it always
+did. Docker writes those lines to its json-file logs, rotated at 3 × 10 MB per container, and the
+`log-agent` service (`deploy/log-agent.yaml`) reads them and sends them to the collector, which
+forwards them to Loki:
+
+- The backend logs JSON (Spring Boot's ECS format, switched on by `LOGGING_STRUCTURED_FORMAT_CONSOLE`
+  in the compose file; a local `spring-boot:run` keeps plain text). Once the backend traces (#121),
+  each line carries the `trace_id` and `span_id` of the request it belongs to, and Grafana links it
+  to that trace in Tempo.
+- nginx logs each request as JSON with method, status, size and duration, and the path with the
+  calendar-feed token and UUIDs masked (`/api/calendar/{token}.ics`, `/api/planned-sessions/{id}`).
+  No client address, query string, referrer or user agent.
+- Postgres, cloudflared and the collector are shipped as plain text.
+
+In Loki, `service_name` is `training-backend`, `training-nginx`, `training-postgres`,
+`training-tunnel` or `training-otel-collector`. It and `deployment_environment_name` are the only
+labels; the level, `trace_id` and everything else are structured metadata, filtered after a `|`.
+
+The agent is the one container that runs as root: Docker's log files under
+`/var/lib/docker/containers` are readable only by root. It mounts them read-only, has a read-only
+filesystem, no capabilities except `DAC_READ_SEARCH`, no ports and no Docker socket. It knows a
+container by the compose service name that the json-file `labels` option writes into each line,
+and drops lines without it, so other containers on the Pi, the observability project's included,
+are never shipped. It remembers its read position in the `log-agent-data` volume, so a restart
+neither loses nor repeats lines; when it first starts it begins at the end of the existing files.
+When the collector refuses lines, the agent pauses and retries them for up to 5 minutes rather
+than skipping ahead.
+
+**Its own metrics** (accepted, refused and dropped items, exporter queue size) go to the same
+Prometheus every 60 s as `otelcol_*`, so a backend being down shows up as a growing
+`otelcol_exporter_queue_size` and then `otelcol_exporter_send_failed_*`.
+
+Check it:
+
+```bash
+COMPOSE="docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env"
+$COMPOSE ps otel-collector            # "(healthy)"
+$COMPOSE logs --tail 50 otel-collector # "Everything is ready"; "Exporting failed" means a backend is unreachable
+docker inspect --format '{{.Config.User}}' training-otel-collector-1   # 10001:10001, not root
+$COMPOSE ps log-agent                 # "(healthy)"
+```
+
+The image is the upstream `otel/opentelemetry-collector-contrib`, which holds nothing but the
+collector binary, plus a static busybox `wget` (`deploy/otel-collector/Dockerfile`) so the compose
+healthcheck can call the health endpoint. Both are pinned by version and digest and updated by
+Dependabot.
+
 ## Step 7 — Automatic deploys
 
 Every published release goes live on its own; merges to `main` alone don't. Work happens on
@@ -334,7 +428,7 @@ images dangling.
 ### Image and dependency updates
 
 `up --build` never pulls a newer image by itself, so every image (Postgres, cloudflared and the
-base images in both Dockerfiles) is pinned by version and digest, and the actions in
+base images in the backend, frontend and collector Dockerfiles) is pinned by version and digest, and the actions in
 `ci.yml` by commit SHA. Updates come as weekly Dependabot PRs (`.github/dependabot.yml`), one per
 ecosystem, for npm, Maven, the images and the actions. Merge them like any other PR; they reach the
 Pi with the next release. New majors of Postgres, Java and Node are left out: a Postgres major
@@ -558,6 +652,20 @@ record.
 
 ## When something doesn't work
 
+`docker compose ... logs <service>` shows what a container logged since it was created, up to its
+30 MB of rotated files. For anything older, or across a redeploy, query Loki in Grafana (Explore →
+Loki), where logs stay 14 days:
+
+```
+{service_name="training-backend"} | detected_level="error"
+{service_name="training-nginx"} | http_response_status_code >= 500
+{service_name="training-backend"} | trace_id="<id from a trace in Tempo>"
+{service_name=~"training-.+"} |= "Could not send mail"
+```
+
+The backend's lines have the message as their text and the rest as fields (`log_logger`,
+`error_type`, `error_stack_trace`). A backend line with a trace id has a Tempo link next to it.
+
 **`training.example.com` gives a Cloudflare error 1033 or 530**
 The tunnel isn't connected. `docker compose ... logs tunnel` — usually a wrong or rotated
 `TUNNEL_TOKEN`.
@@ -577,9 +685,11 @@ mismatch against an existing volume, or Liquibase refusing to start over a chang
 **No reset mail arrives**
 The reset endpoint answers the same whether or not the mail went out, so look in the backend log.
 `No mail host configured` means `MAIL_HOST` didn't reach the container — run the `env | grep`
-check from [Outgoing mail](#outgoing-mail). `Could not send mail` comes with the
-SMTP error: `AuthenticationFailedException` is a wrong `MAIL_USERNAME` or token, a sender error is
-a `MAIL_FROM` that doesn't match the token's address. Also check the spam folder.
+check from [Outgoing mail](#outgoing-mail). `Could not send mail` names the exception, its cause
+and the SMTP reply code, but not the recipient or the server's message, which tends to repeat the
+address: `AuthenticationFailedException` is a wrong `MAIL_USERNAME` or token, a reply code 553 or
+`SMTPSenderFailedException` a `MAIL_FROM` that doesn't match the token's address,
+`ConnectException`/`UnknownHostException` a wrong `MAIL_HOST` or port. Also check the spam folder.
 
 **`backup.log` shows `restore check: … does not restore`, or a deploy stops at the backup**
 The new dump was thrown away; the older ones are untouched. The lines above it say why — usually

@@ -53,6 +53,15 @@ limits_config:
   max_line_size: 256KB
   reject_old_samples: true
   reject_old_samples_max_age: 168h
+  # Only these resource attributes become labels, each with a handful of values. Everything else,
+  # trace_id and severity included, stays structured metadata: still filterable (`| trace_id="…"`,
+  # `| detected_level="error"`) without a stream per value.
+  otlp_config:
+    resource_attributes:
+      ignore_defaults: true
+      attributes_config:
+        - action: index_label
+          attributes: [service.name, deployment.environment.name]
 
 query_range:
   results_cache:

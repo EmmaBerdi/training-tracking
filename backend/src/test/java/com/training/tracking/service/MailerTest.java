@@ -1,14 +1,21 @@
 package com.training.tracking.service;
 
+import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import java.net.ConnectException;
 import java.util.List;
 import java.util.Map;
 
@@ -16,11 +23,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@ExtendWith(OutputCaptureExtension.class)
 class MailerTest {
 
     private static final MailContent CONTENT = new MailContent(
@@ -102,12 +111,38 @@ class MailerTest {
     }
 
     @Test
-    void withoutAHostNothingIsSent() {
+    void withoutAHostNothingIsSent(CapturedOutput output) {
         Mailer mailer = mailer("", "");
 
         assertFalse(mailer.isConfigured());
         assertFalse(mailer.send("user@example.com", CONTENT));
         verify(sender, never()).send(any(MimeMessage.class));
+        assertTrue(output.getAll().contains("mail \"Training: Test\" was not delivered"));
+        assertFalse(output.getAll().contains("user@example.com"));
+    }
+
+    @Test
+    void aRejectedMailIsLoggedWithTheReplyCodeButNotTheAddress(CapturedOutput output) throws Exception {
+        MimeMessage message = new MimeMessage((Session) null);
+        when(sender.createMimeMessage()).thenReturn(message);
+        var rejected = new SMTPAddressFailedException(new InternetAddress("user@example.com"),
+                "RCPT TO:<user@example.com>", 550, "550 5.1.1 <user@example.com>: Recipient address rejected");
+        doThrow(new MailSendException(Map.<Object, Exception>of(message, rejected)))
+                .when(sender).send(any(MimeMessage.class));
+
+        assertFalse(mailer("smtp.example.com", "").send("user@example.com", CONTENT));
+
+        assertTrue(output.getAll().contains("Could not send mail \"Training: Test\""));
+        assertTrue(output.getAll().contains("SMTP reply code 550"));
+        assertFalse(output.getAll().contains("user@example.com"));
+    }
+
+    @Test
+    void anUnreachableServerHasNoReplyCode() {
+        var failure = new MailSendException("Mail server connection failed",
+                new MessagingException("Could not connect", new ConnectException("refused")));
+
+        assertEquals("none", Mailer.smtpReplyCode(failure));
     }
 
     private Mailer mailer(String host, String fromName) {

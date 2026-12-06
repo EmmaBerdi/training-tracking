@@ -1,0 +1,151 @@
+# Log agent: reads the app containers' stdout/stderr from Docker's json-file logs and hands them to
+# the otel-collector over OTLP, which redacts them and forwards them to Loki. See docs/DEPLOY-PI.md.
+#
+# Docker's log files are readable only by root, so this is the one collector that runs as root,
+# with the logs mounted read-only, a read-only filesystem, no ports and no receiver but file_log.
+# It doesn't need the Docker socket: a container opts in through its json-file `labels` option
+# (docker-compose.pi.yml), which writes the compose service name into every line it logs. Lines
+# without it, such as the observability project's or anything else running on the Pi, are dropped.
+
+extensions:
+  # Remembers how far each file was read, so a restart neither loses nor repeats lines.
+  file_storage:
+    directory: /var/lib/otelcol/file_storage
+  health_check:
+    endpoint: 127.0.0.1:13133
+
+receivers:
+  file_log:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    # Only for the files found on the very first start; a container created later is read from
+    # its first line, and the rest resume from file_storage.
+    start_at: end
+    storage: file_storage
+    include_file_name: false
+    # Off by default, which drops lines the pipeline refuses (memory_limiter, a full queue) while
+    # the read offset moves on; with it the receiver pauses and retries for up to 5 minutes.
+    # https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/filelogreceiver/README.md
+    retry_on_failure:
+      enabled: true
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      - type: filter
+        expr: 'attributes.attrs?.["com.docker.compose.service"] == nil'
+      # Named after the compose service; nginx isn't "training-frontend", which is the browser's.
+      - type: add
+        field: resource["service.name"]
+        value: 'EXPR(attributes.attrs["com.docker.compose.service"] == "frontend" ? "training-nginx" : "training-" + attributes.attrs["com.docker.compose.service"])'
+      - type: remove
+        field: attributes.attrs
+      - type: router
+        routes:
+          - expr: 'resource["service.name"] == "training-backend" and body matches "^\\{"'
+            output: backend_json
+          - expr: 'resource["service.name"] == "training-nginx" and body matches "^\\{"'
+            output: nginx_json
+        default: end
+
+      # Spring Boot's ECS format (LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs). traceId and spanId are
+      # Micrometer Tracing's MDC keys; they become the record's trace context, which Loki keeps as
+      # the trace_id structured metadata Grafana links to Tempo with.
+      - id: backend_json
+        type: json_parser
+        parse_to: attributes
+        on_error: send_quiet
+        timestamp:
+          parse_from: attributes["@timestamp"]
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05.999999999Z07:00'
+        severity:
+          parse_from: attributes["log"]["level"]
+        trace:
+          trace_id:
+            parse_from: attributes.traceId
+          span_id:
+            parse_from: attributes.spanId
+      - type: move
+        from: attributes.message
+        to: body
+      # Now in the record's own fields; service.name comes from the resource, ecs.version is noise.
+      - type: remove
+        field: attributes["@timestamp"]
+      - type: remove
+        field: attributes["log"]["level"]
+      - type: remove
+        field: attributes.traceId
+        if: 'attributes.traceId != nil'
+      - type: remove
+        field: attributes.spanId
+        if: 'attributes.spanId != nil'
+      - type: remove
+        field: attributes.service
+        if: 'attributes.service != nil'
+      - type: remove
+        field: attributes.ecs
+        if: 'attributes.ecs != nil'
+        output: end
+
+      # The access log format in nginx.pi.conf: the path is already masked there.
+      - id: nginx_json
+        type: json_parser
+        parse_to: attributes
+        on_error: send_quiet
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05Z07:00'
+        severity:
+          parse_from: attributes["http.response.status_code"]
+          overwrite_text: true
+          mapping:
+            info: [2xx, 3xx]
+            warn: 4xx
+            error: 5xx
+      - type: remove
+        field: attributes.time
+      # A line to read in Grafana; the fields stay as attributes.
+      - type: add
+        field: body
+        value: 'EXPR(attributes["http.request.method"] + " " + attributes["url.template"] + " " + string(attributes["http.response.status_code"]))'
+
+      - id: end
+        type: noop
+
+processors:
+  # Soft limit 80 MiB, hard 100 MiB, as for the collector: limit_mib counts heap only and the
+  # process needs about 50 MiB more, which fits the 150m mem_limit in docker-compose.pi.yml. A burst
+  # of startup lines briefly crossed a 48 MiB limit.
+  # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 100
+    spike_limit_mib: 20
+  # Docker keeps each line's trailing newline.
+  transform/trim:
+    error_mode: ignore
+    log_statements:
+      - replace_pattern(log.body, "\\r?\\n$", "") where IsString(log.body)
+
+exporters:
+  otlp_grpc:
+    endpoint: otel-collector:4317
+    tls:
+      insecure: true
+    # Batches here rather than in the deprecated batch processor.
+    sending_queue:
+      enabled: true
+      queue_size: 1000
+      batch: {}
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 5m
+
+service:
+  extensions: [file_storage, health_check]
+  pipelines:
+    logs:
+      receivers: [file_log]
+      processors: [memory_limiter, transform/trim]
+      exporters: [otlp_grpc]
