@@ -1,0 +1,66 @@
+# Log store, single-binary mode. The collector pushes logs to /otlp; Grafana queries on 3100.
+# See docs/DEPLOY-PI.md.
+
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: info
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2026-12-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+ingester:
+  wal:
+    # The 4 GB default would let a WAL replay after a crash run the 200 MB container out of memory
+    # on every restart; the docs suggest about 75 % of the memory available.
+    # https://grafana.com/docs/loki/latest/operations/storage/wal/
+    replay_memory_ceiling: 128MB
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+# A brake on a runaway client, not a disk bound: Loki has no size-based retention, and 2 MB/s is
+# ~170 GB a day. What protects the disk is Loki refusing writes above 90 % usage, and the disk alert.
+limits_config:
+  retention_period: 336h
+  ingestion_rate_mb: 2
+  ingestion_burst_size_mb: 4
+  per_stream_rate_limit: 1MB
+  per_stream_rate_limit_burst: 2MB
+  max_global_streams_per_user: 1000
+  max_line_size: 256KB
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+
+query_range:
+  results_cache:
+    cache:
+      embedded_cache:
+        enabled: true
+        # Sized for the container's 200 MB limit; the default is 100.
+        max_size_mb: 16
+
+analytics:
+  reporting_enabled: false
