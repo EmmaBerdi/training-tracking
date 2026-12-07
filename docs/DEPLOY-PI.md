@@ -17,6 +17,7 @@ The pieces, all in `deploy/`:
 | `deploy/mac/` | Script and launchd job that copy new dumps to your Mac every hour |
 | `deploy/auto-deploy.sh` | Checks out the newest release tag and rebuilds when there is a new one |
 | `deploy/training-deploy.service`, `.timer` | systemd units that run `auto-deploy.sh` every 2 minutes |
+| `deploy/observability/` | Telemetry backends (Prometheus, Tempo, Loki, node-exporter) as their own compose project, and the Grafana datasources; see [Step 8](#step-8--observability-backends) |
 
 Everything is on one origin, so there is no CORS to configure and no mixed content to worry about:
 the browser loads `https://training.example.com` and calls `https://training.example.com/api/...`.
@@ -419,6 +420,146 @@ echo v1.5.0 > deploy/.deployed-version
 APP_VERSION=1.5.0 docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
 ```
 
+## Step 8 — Observability backends
+
+Prometheus stores metrics, Tempo traces, Loki logs, and node-exporter reads the Pi's own CPU, RAM,
+disk and temperature. They run as their own compose project, `observability`
+(`deploy/observability/docker-compose.yml`), so `auto-deploy.sh` never restarts them and they
+outlive app releases. The Grafana that already runs natively on the Pi (`grafana-server`, port
+3000) gets datasources for all three.
+
+| Service | Port | Reached by |
+|---|---|---|
+| `prometheus` | `127.0.0.1:9090` | Grafana; the app's collector over the `telemetry` network (OTLP push); Tempo (remote write) |
+| `tempo` | `127.0.0.1:3200`, OTLP gRPC 4317 on the network only | Grafana; the collector; Prometheus (a few of Tempo's own metrics) |
+| `loki` | `127.0.0.1:3100` | Grafana; the collector (`/otlp`); Prometheus (a few of Loki's own metrics) |
+| `node-exporter` | 9100, network only | Prometheus, every 60 s |
+
+Nothing binds beyond `127.0.0.1`, so none of it is reachable from the LAN or through the tunnel.
+The app's collector reaches the backends over the external docker network `telemetry`, which both
+compose projects join.
+
+Retention is 30 days for metrics (and at most 2 GB, whichever comes first), 7 days for traces and
+14 days for logs. Tempo and Loki have no size cap of their own; their ingestion rate limits slow a
+misbehaving client down but don't bound the disk (even Tempo's 250 kB/s is ~21 GB a day). So all
+telemetry data lives on a 5 GB filesystem of its own, an image file on the SD card mounted at
+`/srv/observability/data`: whatever goes wrong there, it can't fill the card Postgres lives on.
+Loki stops taking writes at 90 % of that filesystem, Tempo doesn't; the disk alert warns first.
+Metrics are exported and scraped every 60 s rather than the 15 s many examples use, to keep writes
+to the SD card low. Expect about 0.5–1 GB of disk once retention is full, flat after that.
+
+Memory: the Pi has 4 GB. Each container has a `mem_limit` (Prometheus 300 MB, Tempo and Loki 200 MB
+each, node-exporter 40 MB) and a Go memory limit just below it, so it collects garbage rather than
+being killed; typical use is well under half of that. Every container also rotates its log at
+3 × 10 MB.
+
+All containers run unprivileged. node-exporter shares the host's process namespace (`pid: host`)
+and sees the root filesystem read-only at `/host`: that's how it reads host metrics, and it needs
+no root for it. Its network collector is switched off: off the host network it would only report
+the container's own interface.
+
+### Setting it up
+
+Once, on the Pi:
+
+```bash
+cd ~/training-tracking
+# The telemetry network already exists from Step 4.
+
+# The 5 GB filesystem for all telemetry data, mounted at every boot. No blocks reserved for root:
+# nothing on it runs as root.
+sudo mkdir -p /srv/observability/data
+sudo fallocate -l 5G /srv/observability/data.img
+sudo mkfs.ext4 -q -m 0 /srv/observability/data.img
+echo '/srv/observability/data.img /srv/observability/data ext4 loop,noatime 0 2' | sudo tee -a /etc/fstab
+sudo mount /srv/observability/data
+df -h /srv/observability/data                                 # about 4.9G, mounted from /dev/loop…
+
+# The data directories, owned by the user each image runs as: Prometheus runs as nobody (65534),
+# Tempo and Loki as 10001.
+sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus
+sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki
+
+docker compose -f deploy/observability/docker-compose.yml up -d
+docker compose -f deploy/observability/docker-compose.yml ps
+```
+
+Check them, on the Pi:
+
+```bash
+curl -s http://127.0.0.1:9090/-/ready                         # Prometheus Server is Ready.
+curl -s http://127.0.0.1:3200/ready                           # ready
+curl -s http://127.0.0.1:3100/ready                           # ready (about 15 s after start)
+curl -s http://127.0.0.1:9090/api/v1/status/runtimeinfo | grep -o '"storageRetention":"[^"]*"'
+                                                              # "30d or 2GiB"
+```
+
+Tempo and Loki have no healthcheck in `ps`: their images are distroless, with no shell or `wget`
+to run one, so `/ready` above is the check. Prometheus and node-exporter show `(healthy)`.
+
+To use another directory than `/srv/observability/data`, set `OBSERVABILITY_DATA_DIR` in the
+shell (or in `deploy/observability/.env`) before `up`.
+
+### Grafana datasources
+
+The native Grafana reads its provisioning from `/etc/grafana/provisioning/`, not from the repo:
+the `grafana` user can't read the home directory, and Grafana would serve whatever happens to be
+checked out there. So the datasource file is copied, owned by root and readable by Grafana:
+
+```bash
+sudo install -m 644 -o root -g grafana \
+  deploy/observability/grafana/provisioning/datasources/observability.yaml \
+  /etc/grafana/provisioning/datasources/
+sudo systemctl restart grafana-server
+```
+
+That adds **Prometheus**, **Tempo** and **Loki** with the fixed uids `prometheus`, `tempo` and
+`loki`, which dashboards and alert rules refer to. They are read-only in the UI; change the file
+in the repo instead. None of them is made the default datasource, and existing datasources and
+dashboards are left alone. They are wired together:
+
+- a span in Tempo links to its logs in Loki (by `trace_id`) and to request and error rates in
+  Prometheus; Tempo's service graph comes from the span metrics it writes to Prometheus
+- a log line with a `trace_id` in Loki links to that trace in Tempo
+- an exemplar on a Prometheus graph links to its trace in Tempo
+
+In Grafana, **Connections → Data sources**, each of the three should pass **Save & test** — or
+**Explore → Prometheus**, `node_load1`, for the Pi's own metrics.
+
+**After every change to the file in the repo, copy it again** the same way. `auto-deploy.sh`
+compares the copies in `/etc/grafana/provisioning/datasources/` and `…/alerting/` with the repo
+after each deploy and logs `warning: … is missing or differs from the repo` to
+`journalctl -u training-deploy` when they don't match.
+
+### Updating
+
+Dependabot PRs bump the images in `deploy/observability/docker-compose.yml`. After the release,
+on the Pi:
+
+```bash
+docker compose -f deploy/observability/docker-compose.yml up -d
+```
+
+`auto-deploy.sh` doesn't do this for you, by design: the backends restart only when you say so.
+A changed `prometheus.yml`, `tempo.yaml` or `loki.yaml` is mounted, not built in, so `up -d`
+doesn't notice it; `docker compose -f deploy/observability/docker-compose.yml restart <service>`
+applies it.
+
+### Growing the telemetry filesystem
+
+If the disk alert fires for `/srv/observability/data` and the data is expected (not a runaway
+client), give the filesystem more room. It has to be unmounted, so the backends stop meanwhile:
+
+```bash
+docker compose -f deploy/observability/docker-compose.yml stop
+sudo umount /srv/observability/data
+sudo truncate -s 8G /srv/observability/data.img
+sudo e2fsck -f -p /srv/observability/data.img
+sudo resize2fs /srv/observability/data.img
+sudo mount /srv/observability/data
+docker compose -f deploy/observability/docker-compose.yml start
+```
+
 ## Outgoing mail
 
 Reset codes, invitations and email-change codes go out through Proton Mail's SMTP submission, from `noreply@berdi-racing.com`. Proton
@@ -517,6 +658,15 @@ The new dump was thrown away; the older ones are untouched. The lines above it s
 verification failed` means `ssh training-pi` was never run by hand, or the Pi was reinstalled;
 `Permission denied (publickey)` a missing or mistyped line in the Pi's `authorized_keys`;
 `rrsync error` a wrong directory in that line.
+
+**Loki answers `Ingester is shutting down` or logs `disk usage exceeded threshold`**
+The telemetry filesystem at `/srv/observability/data` is more than 90 % full, and Loki stops
+accepting logs rather than fill it. `sudo du -sh /srv/observability/data/*` shows which backend
+grew; if that's expected, [grow the filesystem](#growing-the-telemetry-filesystem).
+
+**A backend keeps restarting with `permission denied` in its log**
+Its data directory is owned by the wrong user — usually because Docker created it as root when it
+didn't exist yet. Run the `install -d` lines from [Step 8](#setting-it-up) again.
 
 **Changes don't show up after a rebuild**
 Close the app fully on the phone and reopen. If it persists, check that Cloudflare isn't serving a

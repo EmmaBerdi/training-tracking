@@ -64,3 +64,26 @@ so set them in `deploy/.env` first.
   the app still loads, logs in and saves a workout through the tunnel. Then `start otel-collector`.
   Once the backend exports (#121), its log must show no errors or delays while the collector is
   stopped.
+- [ ] #135 — Start the observability backends once, from the checked-out release, as in
+  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134); the 5 GB
+  telemetry filesystem (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed
+  there, then `df -h /srv/observability/data` shows it on a `/dev/loop` device);
+  `sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus`;
+  `sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki`;
+  `docker compose -f deploy/observability/docker-compose.yml up -d`. `curl -s
+  http://127.0.0.1:9090/-/ready`, `…:3200/ready` and `…:3100/ready` all answer ready, and
+  `docker compose -f deploy/observability/docker-compose.yml ps` shows prometheus and node-exporter
+  `(healthy)` with no restarts.
+- [ ] #135 — Copy the datasources into Grafana and restart it:
+  `sudo install -m 644 -o root -g grafana deploy/observability/grafana/provisioning/datasources/observability.yaml /etc/grafana/provisioning/datasources/`,
+  then `sudo systemctl restart grafana-server`. In Grafana, Connections → Data sources:
+  Prometheus, Tempo and Loki each pass "Save & test", the previous default datasource is still the
+  default, and existing dashboards are unchanged.
+- [ ] #135 — In Grafana Explore → Prometheus, `node_load1` and `node_hwmon_temp_celsius` (or
+  `node_thermal_zone_temp`) show the Pi's own values. `ss -tln | grep -E ':(9090|3200|3100|9100)\b'`
+  lists only `127.0.0.1` addresses (9100 not at all).
+- [ ] #135 — After the next deploy, `journalctl -u training-deploy` shows no `warning: … differs
+  from the repo` line (if it does, the deploy user can't read `/etc/grafana/provisioning/datasources/`
+  or the copy is stale), and `docker ps` shows the observability containers' uptime unchanged.
+- [ ] #135 — A week later: `sudo du -sh /srv/observability/data/*` and `docker stats --no-stream`;
+  note the numbers on #128.

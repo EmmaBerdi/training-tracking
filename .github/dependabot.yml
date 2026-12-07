@@ -43,7 +43,7 @@ updates:
         update-types: [version-update:semver-major]
 
   - package-ecosystem: docker-compose
-    directories: [/, /deploy]
+    directories: [/, /deploy, /deploy/observability]
     schedule:
       interval: weekly
     cooldown:
