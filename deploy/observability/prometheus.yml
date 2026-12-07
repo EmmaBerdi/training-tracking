@@ -1,5 +1,5 @@
-# Metrics store. The collector pushes the app's metrics over OTLP; node-exporter is the only scrape
-# target. See docs/DEPLOY-PI.md.
+# Metrics store. The collector pushes the app's metrics over OTLP; node-exporter and the backends
+# themselves are scraped. See docs/DEPLOY-PI.md.
 
 global:
   # Prometheus' own default, set explicitly because the collector and Tempo push at the same
@@ -11,9 +11,10 @@ otlp:
   # Set explicitly although it is today's default: dashboard and alert queries rely on names like
   # auth_login_total, which a changed default in a later Prometheus would silently rename.
   translation_strategy: UnderscoreEscapingWithSuffixes
+  # Not service.version: as a label on every series it would start them all anew with each
+  # release. target_info carries it, for the one panel that shows the running release.
   promote_resource_attributes:
     - service.name
-    - service.version
     - deployment.environment.name
 
 storage:
@@ -29,3 +30,27 @@ scrape_configs:
   - job_name: node
     static_configs:
       - targets: ['node-exporter:9100']
+
+  # The backends' own health, cut down to what shows one dropping data or running full: in full,
+  # Loki and Tempo alone expose some 1,700 series.
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: prometheus_tsdb_(head_series|storage_blocks_bytes|wal_storage_size_bytes)
+        action: keep
+  - job_name: tempo
+    static_configs:
+      - targets: ['tempo:3200']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: tempo_(discarded_spans_total|distributor_spans_received_total|metrics_generator_registry_(active_series|max_active_series|series_limited_total))
+        action: keep
+  - job_name: loki
+    static_configs:
+      - targets: ['loki:3100']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: loki_(discarded_samples_total|discarded_bytes_total|distributor_bytes_received_total|ingester_wal_disk_usage_percent|ingester_wal_disk_full_failures_total)
+        action: keep

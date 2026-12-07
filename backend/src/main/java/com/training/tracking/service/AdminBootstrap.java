@@ -55,7 +55,7 @@ public class AdminBootstrap implements ApplicationRunner {
                 // Withdrawn, so the next start finds no open link and sends a fresh one.
                 invitationService.withdraw(issued);
                 log.warn("Invitation for admin {} could not be mailed; a new one is sent on the next start",
-                        userRepository.findByNormalizedEmail(email).map(User::getExternalId).orElse(null));
+                        issued.userExternalId());
             }
         }
     }
