@@ -101,6 +101,20 @@ describe('scrubSpan', () => {
     expect(scrubbed.attributes).toEqual({ 'url.template': '/' });
   });
 
+  it('keeps events and links without their attributes', () => {
+    const linked = { traceId: 'l', spanId: 'k', traceFlags: 1 };
+    const scrubbed = scrubSpan(
+      span({
+        attributes: {},
+        events: [{ name: 'fetchStart', time: [1, 2], attributes: { 'url.full': UUID } }],
+        links: [{ context: linked, attributes: { 'enduser.id': UUID } }],
+      }),
+    );
+
+    expect(scrubbed.events).toEqual([{ name: 'fetchStart', time: [1, 2] }]);
+    expect(scrubbed.links).toEqual([{ context: linked }]);
+  });
+
   it('drops attributes it does not know', () => {
     const scrubbed = scrubSpan(span({ attributes: { 'enduser.id': UUID, 'http.url': 'x' } }));
 
