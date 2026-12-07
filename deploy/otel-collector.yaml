@@ -18,6 +18,14 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
+  # The browser's telemetry, which nginx forwards from the public /otlp/ route. A receiver of its
+  # own, so its pipelines can hold whatever anyone on the internet posts to the browser's rules
+  # without touching what the backend sends.
+  otlp/browser:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+        max_request_body_size: 262144
 
 processors:
   # Soft limit 80 MiB, hard 100 MiB. limit_mib counts heap only and the process needs about 50 MiB
@@ -28,6 +36,72 @@ processors:
     check_interval: 1s
     limit_mib: 100
     spike_limit_mib: 20
+
+  # The browser pipelines take only what frontend/src/telemetry sends: its service name, the five
+  # Web Vitals histograms, and allow-listed attributes. Anything else posted to /otlp/ is dropped,
+  # so nobody can write as the backend, add label values to Prometheus or store arbitrary fields.
+  filter/browser:
+    error_mode: ignore
+    traces:
+      span:
+        - resource.attributes["service.name"] != "training-frontend"
+    metrics:
+      metric:
+        - resource.attributes["service.name"] != "training-frontend"
+        - not IsMatch(metric.name, "^browser\\.web_vitals\\.(lcp|fcp|ttfb|inp|cls)$")
+        - metric.type != METRIC_DATA_TYPE_HISTOGRAM
+      # As many buckets as the SDK's bounds make (frontend/src/telemetry/sdk.ts); transform/browser
+      # then sets the bounds themselves, so a crafted post can't add `le` series.
+      datapoint:
+        - IsMatch(metric.name, "\\.(lcp|fcp|ttfb)$") and Len(datapoint.bucket_counts) != 12
+        - IsMatch(metric.name, "\\.(inp|cls)$") and Len(datapoint.bucket_counts) != 8
+    logs:
+      log_record:
+        - resource.attributes["service.name"] != "training-frontend"
+
+  transform/browser:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - keep_matching_keys(resource.attributes, "^(service\\.(name|version)|telemetry\\.sdk\\.(name|language|version))$")
+          - keep_matching_keys(span.attributes, "^(http\\.request\\.(method|method_original|body\\.size)|http\\.response\\.status_code|error\\.type|server\\.(address|port)|url\\.template)$")
+          - set(span.name, Substring(span.name, 0, 128)) where Len(span.name) > 128
+          - truncate_all(span.attributes, 256)
+      # The SDK's events are the fetch timings, which say all by their name and time.
+      - context: spanevent
+        statements:
+          - delete_matching_keys(spanevent.attributes, ".*")
+          - set(spanevent.name, Substring(spanevent.name, 0, 64)) where Len(spanevent.name) > 64
+    # Every page load must feed the same stream per Web Vital, or delta_to_cumulative would sum
+    # each release, SDK version or made-up scope separately and write them all into one Prometheus
+    # series. So nothing but service.name identifies a stream.
+    metric_statements:
+      - keep_matching_keys(resource.attributes, "^service\\.name$")
+      - set(scope.name, "training-frontend")
+      - set(scope.version, "")
+      - delete_matching_keys(scope.attributes, ".*")
+      - delete_matching_keys(datapoint.attributes, ".*")
+      # Each page load is a writer of its own with its own clock. delta_to_cumulative drops a point
+      # older than the last one it summed, so the points are stamped on arrival instead.
+      - set(datapoint.time_unix_nano, UnixNano(Now()))
+      - set(datapoint.start_time_unix_nano, datapoint.time_unix_nano)
+      # The SDK's bucket bounds; filter/browser has checked the bucket count.
+      - set(datapoint.explicit_bounds, [0.1, 0.25, 0.5, 0.8, 1.0, 1.8, 2.5, 3.0, 4.0, 6.0, 10.0]) where IsMatch(metric.name, "\\.(lcp|fcp|ttfb)$")
+      - set(datapoint.explicit_bounds, [0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0]) where metric.name == "browser.web_vitals.inp"
+      - set(datapoint.explicit_bounds, [0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1.0]) where metric.name == "browser.web_vitals.cls"
+    log_statements:
+      - keep_matching_keys(resource.attributes, "^(service\\.(name|version)|telemetry\\.sdk\\.(name|language|version))$")
+      - keep_matching_keys(log.attributes, "^exception\\.(type|stacktrace)$")
+      - truncate_all(log.attributes, 8192)
+      - set(log.body, Substring(log.body, 0, 128)) where IsString(log.body) and Len(log.body) > 128
+
+  # Adds up the browsers' delta histograms into one cumulative series per metric, which is what
+  # Prometheus stores. One stream per Web Vital, kept a week so quiet days don't restart the
+  # counters; the cap is a backstop in case a stream identity ever slips through.
+  delta_to_cumulative:
+    max_stale: 168h
+    max_streams: 20
 
   # Requests nobody needs to see: health probes and the browser's own OTLP uploads through nginx.
   # Runs before scrubbing, which removes the paths it matches on. Spans these requests start
@@ -131,6 +205,18 @@ service:
     logs:
       receivers: [otlp]
       processors: [memory_limiter, resource, transform/scrub]
+      exporters: [otlp_http/loki]
+    metrics/browser:
+      receivers: [otlp/browser]
+      processors: [memory_limiter, filter/browser, transform/browser, delta_to_cumulative, resource]
+      exporters: [otlp_http/prometheus]
+    traces/browser:
+      receivers: [otlp/browser]
+      processors: [memory_limiter, filter/browser, transform/browser, resource, transform/scrub]
+      exporters: [otlp_grpc/tempo]
+    logs/browser:
+      receivers: [otlp/browser]
+      processors: [memory_limiter, filter/browser, transform/browser, resource, transform/scrub]
       exporters: [otlp_http/loki]
   # The collector's own metrics (accepted, refused and dropped items, queue sizes) go to the same
   # Prometheus, so a full queue or memory_limiter refusing data can be graphed and alerted on.

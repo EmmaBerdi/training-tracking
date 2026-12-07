@@ -83,6 +83,14 @@ Ein Backend, das per `./mvnw spring-boot:run` direkt auf dem Rechner läuft, sen
 OTEL_SDK_DISABLED=false OTEL_METRICS_EXPORTER=otlp OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./mvnw spring-boot:run
 ```
 
+Die Browser-Telemetrie (Traces der API-Aufrufe, Web Vitals, JS-Fehler) ist nur im Build, wenn `VITE_OTLP_ENDPOINT` gesetzt ist; ohne die Variable fehlt das SDK ganz. Lokal startest du sie mit dem Vite-Dev-Server (in `frontend/`), während das Profil läuft:
+
+```bash
+VITE_API_BASE=/api VITE_OTLP_ENDPOINT=/otlp npm run dev
+```
+
+Der Dev-Server leitet dann `/api` an das Backend auf `localhost:8080` und `/otlp` an `otel-lgtm` auf `localhost:4318` weiter. App, API und Telemetrie kommen so wie auf dem Pi von einem Origin, und ein Trace reicht vom Browser (`training-frontend`) bis zur SQL-Abfrage. Was gesendet wird, steht in [`docs/DEPLOY-PI.md`](DEPLOY-PI.md#browser-telemetry).
+
 Die Daten liegen nur im Container und sind nach `docker compose down` weg. Auf dem Pi läuft dieses Profil nicht.
 
 ---

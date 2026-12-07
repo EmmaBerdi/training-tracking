@@ -121,6 +121,9 @@ services:
         VITE_API_BASE: /api
         # Set by deploy/auto-deploy.sh from the release tag; a build by hand shows "dev".
         VITE_APP_VERSION: ${APP_VERSION:-dev}
+        # Browser telemetry through nginx's /otlp/ to the collector. Set VITE_OTLP_ENDPOINT= (empty)
+        # in deploy/.env to build the app without it.
+        VITE_OTLP_ENDPOINT: ${VITE_OTLP_ENDPOINT-/otlp}
     restart: unless-stopped
     logging: *logging
     ports:
