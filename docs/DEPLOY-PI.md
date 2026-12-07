@@ -365,7 +365,8 @@ browser ──OTLP/HTTP──► nginx /otlp/v1/{traces,metrics,logs} ──► 
   under `/otlp/` is 404, other methods 403), bodies up to 256 KB (413 above) and 30 uploads a
   minute per `CF-Connecting-IP` with a burst of 20 (429 above). The collector's `otlp/browser`
   receiver is separate from the backend's: its pipelines drop anything that isn't
-  `service.name=training-frontend`, any metric other than the five Web Vitals histograms, and
+  `service.name=training-frontend`, any metric other than the five Web Vitals histograms (with
+  the bucket bounds the SDK uses, which the collector sets itself), span event attributes, and
   attributes outside an allow-list, so nobody can write as the backend or add Prometheus series.
   The browsers send delta histograms, which `delta_to_cumulative` adds up into one series per Web
   Vital.
