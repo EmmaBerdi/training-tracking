@@ -1,0 +1,72 @@
+# Where the alerts in rules.yaml go, for the native Grafana on the Pi. Copied by hand to
+# /etc/grafana/provisioning/alerting/ (docs/DEPLOY-PI.md); deploy/auto-deploy.sh warns when the copy
+# differs from this file.
+#
+# Both URLs are secrets and come from Grafana's environment, set in /etc/default/grafana-server:
+# anyone with the ntfy topic URL can read and send the pushes, anyone with the heartbeat URL can
+# keep the external check quiet. Grafana refuses to start when either is unset, so set them before
+# copying this file. Grafana expands environment variables in this file, so a literal $ would have
+# to be written $$; the templates below get by without one.
+#
+# The rules pick their contact point themselves (notification_settings), so this leaves any
+# notification policy already set up on the Pi alone.
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: training-ntfy
+    # Status, rule name, severity and a dashboard link, nothing else: an ntfy topic is readable by
+    # anyone who knows its name, so no label values, values or descriptions go out. The rules group
+    # by name, so one push is about one rule.
+    template: |
+      {{ define "training.ntfy" -}}
+      {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}, {{ .CommonLabels.severity }}{{ if gt (len .Alerts) 1 }}, {{ len .Alerts }} instances{{ end }}
+      {{ with index .Alerts 0 }}{{ if .PanelURL }}{{ .PanelURL }}{{ else }}{{ .DashboardURL }}{{ end }}{{ end }}
+      {{- end }}
+
+contactPoints:
+  # ntfy push, read with the ntfy app. One contact point per priority: ntfy takes the priority from
+  # a header, and a header can't depend on the alert. critical → high, warning → default.
+  - orgId: 1
+    name: ntfy-critical
+    receivers:
+      - uid: ntfy-critical
+        type: webhook
+        settings:
+          url: $__env{NTFY_URL}
+          httpMethod: POST
+          headers:
+            Title: Training Tracking
+            Priority: high
+            Tags: rotating_light
+          payload:
+            template: '{{ template "training.ntfy" . }}'
+  - orgId: 1
+    name: ntfy-warning
+    receivers:
+      - uid: ntfy-warning
+        type: webhook
+        settings:
+          url: $__env{NTFY_URL}
+          httpMethod: POST
+          headers:
+            Title: Training Tracking
+            Priority: default
+            Tags: warning
+          payload:
+            template: '{{ template "training.ntfy" . }}'
+
+  # The dead man's switch: the Watchdog rule fires all the time, and every few minutes this pings
+  # the healthchecks.io check, which alerts on its own (ntfy, mail) when the pings stop: the Pi is
+  # off or offline, or Grafana or its alerting is broken.
+  - orgId: 1
+    name: healthchecks-heartbeat
+    receivers:
+      - uid: healthchecks-heartbeat
+        type: webhook
+        disableResolveMessage: true
+        settings:
+          url: $__env{HEALTHCHECK_URL}
+          httpMethod: POST
+          payload:
+            template: 'Watchdog {{ .Status }}'

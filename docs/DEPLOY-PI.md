@@ -17,7 +17,7 @@ The pieces, all in `deploy/`:
 | `deploy/mac/` | Script and launchd job that copy new dumps to your Mac every hour |
 | `deploy/auto-deploy.sh` | Checks out the newest release tag and rebuilds when there is a new one |
 | `deploy/training-deploy.service`, `.timer` | systemd units that run `auto-deploy.sh` every 2 minutes |
-| `deploy/observability/` | Telemetry backends (Prometheus, Tempo, Loki, node-exporter) as their own compose project, and the Grafana datasources; see [Step 8](#step-8--observability-backends) |
+| `deploy/observability/` | Telemetry backends (Prometheus, Tempo, Loki, node-exporter) as their own compose project, and the Grafana datasources, dashboard and alerts; see [Step 8](#step-8--observability-backends) |
 
 Everything is on one origin, so there is no CORS to configure and no mixed content to worry about:
 the browser loads `https://training.example.com` and calls `https://training.example.com/api/...`.
@@ -624,6 +624,95 @@ changed version, **Export → Export as JSON** and commit it over the file in th
 the file again offers to overwrite the dashboard by its uid `training-tracking`, which replaces
 every change made in the UI since.
 
+### Grafana alerts
+
+Grafana evaluates a handful of alert rules every minute and pushes a notification to the phone
+through [ntfy](https://ntfy.sh) when one fires, and again when it resolves. The rules live in
+`deploy/observability/grafana/provisioning/alerting/rules.yaml`, the contact points in
+`notifications.yaml` next to it; both are read-only in Grafana.
+
+| Alert | Severity | Fires when |
+|---|---|---|
+| Backend down | critical | no metrics from the backend for 5 minutes while the collector is reporting |
+| Tunnel down | critical | cloudflared has logged errors for 5 minutes |
+| SD card read-only | critical | a data filesystem (root, or the telemetry filesystem) is mounted read-only |
+| Refresh token reuse | critical | any `reuse_detected` refresh in the last 5 minutes |
+| High 5xx rate | warning | more than 5 % of at least 20 requests answered 5xx over 10 minutes |
+| Slow API | warning | p95 above 1 s over 15 minutes (at least 20 requests), for 5 minutes, so after about 20 minutes of slowness |
+| Mail failing | warning | 3 or more failed mails in 30 minutes |
+| DB connections exhausted | warning | requests waiting for a pooled connection for 5 minutes |
+| Collector not reporting | warning | no metrics from the collector itself for 5 minutes, or Prometheus doesn't answer |
+| Log agent not reporting | warning | no metrics from the log agent for 5 minutes while the collector is reporting |
+| Collector dropping data | warning | the collector refused or dropped telemetry in the last 10 minutes |
+| Disk almost full | warning | a data filesystem more than 85 % full for 15 minutes |
+
+What they need to know is in [Alerts](#alerts) below.
+
+- **The push** says only whether it fires or resolved, the rule's name, its severity and a link to
+  its dashboard panel: an ntfy topic is readable by anyone who knows its name, so no values,
+  labels or descriptions go out. Critical alerts come at ntfy priority *high*, warnings at
+  *default*. The link points at the imported dashboard's uid `training-tracking` and a panel id
+  from the repo's JSON: editing a panel keeps its id, but a panel deleted and built anew gets
+  another one, and the rule's `__panelId__` in `rules.yaml` must follow.
+- **Knock-on alerts stay quiet.** A stopped backend is only "Backend down": the 5xx and latency
+  rules only judge a backend that reports. A stopped collector is only "Collector not reporting",
+  since Backend down and Log agent not reporting wait for the collector. A tunnel outage leaves the backend without requests,
+  which the error and latency rules need at least 20 of. (Grafana's own alerting can't inhibit
+  one alert by another from files, so this is built into the conditions.)
+- **Tunnel down** reads cloudflared's log in Loki, since its metrics aren't collected: it logs
+  errors every minute or two while it can't reach Cloudflare (or nginx), and restarts when it gives
+  up; a working tunnel logs one only now and then. A tunnel container that was stopped by hand
+  logs nothing and isn't caught.
+- **Watchdog** is a rule that always fires. Every 5 minutes it pings a
+  [healthchecks.io](https://healthchecks.io) check, which alerts on its own (through ntfy and by
+  mail) when the pings stop: the Pi is off, offline or frozen, the SD card is full, or Grafana or
+  its alerting is broken. Grafana can't report any of these itself.
+
+#### Setting them up
+
+Once:
+
+1. **ntfy:** in the ntfy app, subscribe to a new topic on `ntfy.sh` with a long random name
+   (`echo "training-$(openssl rand -hex 16)"`). Anyone who knows the name can read and send to it,
+   so treat it like a password. The topic URL, `https://ntfy.sh/<topic>`, is `NTFY_URL`.
+2. **healthchecks.io:** create a check (period 5 minutes, grace time 10 minutes) and add the ntfy
+   integration with the same topic, plus mail. Its ping URL, `https://hc-ping.com/<uuid>`, is
+   `HEALTHCHECK_URL`.
+3. **Grafana's environment**, on the Pi. Both URLs are secrets and live only here. Grafana refuses
+   to start when the alerting files are in place and either variable is missing, so this comes
+   before the copy:
+
+   ```bash
+   sudoedit /etc/default/grafana-server     # add NTFY_URL=… and HEALTHCHECK_URL=…
+   sudo chmod 600 /etc/default/grafana-server
+   ```
+
+   systemd reads the file as root before starting Grafana, so it needn't be readable by `grafana`.
+4. **Links:** the push links to `root_url` from `/etc/grafana/grafana.ini` (`[server]`). Set it to
+   the address you open Grafana with on the home network, e.g. `http://raspberrypi.local:3000/`,
+   or the links point at `localhost`.
+5. **Copy the files** and restart Grafana:
+
+   ```bash
+   cd ~/training-tracking
+   sudo install -d -m 755 /etc/grafana/provisioning/alerting
+   sudo install -m 644 -o root -g grafana deploy/observability/grafana/provisioning/alerting/*.yaml \
+     /etc/grafana/provisioning/alerting/
+   sudo systemctl restart grafana-server
+   ```
+
+   If Grafana doesn't come back, `journalctl -u grafana-server | grep -i provision`:
+   `required field 'url' is not specified` is a missing variable from step 3.
+
+Check it: **Alerting → Contact points → ntfy-critical → Test** sends a push. The healthchecks.io
+check shows a ping every 5 minutes. Then `sudo systemctl stop grafana-server`: about 15 minutes
+later healthchecks.io reports the check down. `sudo systemctl start grafana-server` again.
+
+The rules take their contact point themselves, so notification policies already set up in this
+Grafana are left alone. To mute an alert for a while, add a silence (**Alerting → Silences**).
+A change to the rules goes through the repo; copy the files again after the release, as for the
+datasources (the drift check covers them).
+
 ### Updating
 
 Dependabot PRs bump the images in `deploy/observability/docker-compose.yml`. After the release,
@@ -768,7 +857,7 @@ verification failed` means `ssh training-pi` was never run by hand, or the Pi wa
 `Permission denied (publickey)` a missing or mistyped line in the Pi's `authorized_keys`;
 `rrsync error` a wrong directory in that line.
 
-**Loki answers `Ingester is shutting down` or logs `disk usage exceeded threshold`**
+**Loki answers `Ingester is shutting down` or logs `disk usage exceeded threshold, throttling writes`**
 The telemetry filesystem at `/srv/observability/data` is more than 90 % full, and Loki stops
 accepting logs rather than fill it. `sudo du -sh /srv/observability/data/*` shows which backend
 grew; if that's expected, [grow the filesystem](#growing-the-telemetry-filesystem).
@@ -781,3 +870,43 @@ didn't exist yet. Run the `install -d` lines from [Step 8](#setting-it-up) again
 Close the app fully on the phone and reopen. If it persists, check that Cloudflare isn't serving a
 cached `sw.js`: purge the cache in the dashboard, then confirm the no-cache headers with
 `curl -I https://training.example.com/sw.js`.
+
+### Alerts
+
+What to do when a push from [Grafana alerts](#grafana-alerts) arrives. The link opens the panel;
+`COMPOSE` is `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env`.
+
+- **Backend down:** `$COMPOSE ps backend` and `$COMPOSE logs --tail 100 backend`. Restarting over and
+  over is usually one of the causes under "The app loads but every API call fails" above;
+  stopped, `$COMPOSE up -d backend`.
+- **Tunnel down:** `$COMPOSE logs --tail 50 tunnel`. `Provided Tunnel token is not valid` is a wrong
+  `TUNNEL_TOKEN`; DNS or dial errors mean the Pi can't reach Cloudflare (`ping -c 3 1.1.1.1`, the
+  router); `Unable to reach the origin service` means nginx is down (`$COMPOSE ps frontend`).
+- **SD card read-only:** `findmnt -no OPTIONS /` starts with `ro`, `dmesg | grep -i -E 'mmc|ext4'`
+  shows I/O errors. Don't reboot first: check that last night's dump reached the Mac, then replace
+  the card and restore ([Restoring from a backup](#restoring-from-a-backup)).
+- **Refresh token reuse:** in Loki, `{service_name="training-backend"} |= "Rotated refresh token
+  reused"` names the account's id. The family is already revoked; if it wasn't a second device or
+  tab of that account's owner, reset the account's password.
+- **High 5xx rate:** the panel shows the route and status; `{service_name="training-backend"} |
+  detected_level="error"` and the failed traces in the "Logs and traces" row say why.
+- **Slow API:** an exemplar on the latency panel opens a slow trace. Also check the Pi's CPU and
+  temperature on the dashboard (`vcgencmd get_throttled` other than `0x0` means it throttles).
+- **Mail failing:** the backend's `Could not send mail` lines, as under "No reset mail arrives" above.
+- **DB connections exhausted:** `$COMPOSE ps postgres` and `logs postgres`; long-running statements
+  with `$COMPOSE exec postgres psql -U training -d training_tracking -c "SELECT pid, now() -
+  query_start, state, left(query, 60) FROM pg_stat_activity WHERE state <> 'idle'"`. A stuck
+  backend recovers with `$COMPOSE restart backend`.
+- **Collector not reporting:** `$COMPOSE ps otel-collector` and `logs otel-collector`; as
+  `DatasourceError`, Prometheus doesn't answer: `curl -s http://127.0.0.1:9090/-/ready`, then
+  `docker compose -f deploy/observability/docker-compose.yml ps`.
+- **Log agent not reporting:** `$COMPOSE ps log-agent` and `logs log-agent`; a `permission denied`
+  on `/var/lib/docker/containers` means Docker's data root moved (`docker info`).
+- **Collector dropping data:** `$COMPOSE logs otel-collector | grep -i "exporting failed"` names the
+  backend (Prometheus, Tempo or Loki); check its `/ready` URL from [Step 8](#setting-it-up) and
+  start it.
+- **Disk almost full:** `df -h`, then `sudo du -sh /srv/observability/data/* ~/training-backups` and
+  `docker system df`; `docker image prune` frees old images. For `/srv/observability/data` with
+  data that is expected, [grow the filesystem](#growing-the-telemetry-filesystem).
+- **healthchecks.io reports the check down:** the Pi is off or offline, or Grafana stopped
+  sending: `systemctl status grafana-server` and `journalctl -u grafana-server -n 50`.

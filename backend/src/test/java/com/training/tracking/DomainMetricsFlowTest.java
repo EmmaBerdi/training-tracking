@@ -159,7 +159,10 @@ class DomainMetricsFlowTest {
 
         assertThat(mails("reset", "success")).isEqualTo(success + 1);
         assertThat(mails("invitation", "error")).isEqualTo(error + 1);
+        // One series per kind and outcome, registered at zero on startup and reused by the
+        // observation rather than duplicated.
         assertThat(meterRegistry.find(Mailer.OBSERVATION).timers())
+                .hasSize(Mailer.Kind.values().length * 2)
                 .allSatisfy(timer -> assertThat(tagKeys(timer)).containsExactlyInAnyOrder("kind", "outcome"))
                 .extracting(timer -> timer.getId().getTag("kind"))
                 .containsOnly("reset", "invitation", "email_change", "email_change_notice");

@@ -45,6 +45,22 @@ class MailerTest {
     private static final Mailer.Kind KIND = Mailer.Kind.RESET;
 
     private final JavaMailSender sender = mock(JavaMailSender.class);
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+
+    @Test
+    void everyKindAndOutcomeIsTimedFromZero() {
+        mailer("smtp.example.com", "");
+
+        var timers = meterRegistry.find(Mailer.OBSERVATION).timers();
+        assertTrue(timers.stream().allMatch(timer -> timer.count() == 0));
+        List<String> series = timers.stream()
+                .map(timer -> timer.getId().getTag(Mailer.KIND) + "/" + timer.getId().getTag(Outcomes.LABEL))
+                .sorted()
+                .toList();
+        assertEquals(List.of("email_change/error", "email_change/success", "email_change_notice/error",
+                "email_change_notice/success", "invitation/error", "invitation/success", "reset/error",
+                "reset/success"), series);
+    }
 
     @Test
     void sendsHtmlWithPlainTextAlternativeFromTheNamedSender() throws Exception {
@@ -206,6 +222,6 @@ class MailerTest {
     private Mailer mailer(String host, String fromName, ObservationRegistry observationRegistry) {
         var beans = new StaticListableBeanFactory(Map.of("mailSender", sender));
         return new Mailer(beans.getBeanProvider(JavaMailSender.class), new MailLayout("hilfe@example.com"),
-                observationRegistry, new SimpleMeterRegistry(), host, "noreply@example.com", fromName);
+                observationRegistry, meterRegistry, host, "noreply@example.com", fromName);
     }
 }

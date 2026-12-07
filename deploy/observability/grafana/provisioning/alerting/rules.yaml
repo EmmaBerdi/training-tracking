@@ -1,0 +1,545 @@
+# Alert rules for the native Grafana on the Pi, sent through the contact points in
+# notifications.yaml. Copied by hand to /etc/grafana/provisioning/alerting/ (docs/DEPLOY-PI.md);
+# deploy/auto-deploy.sh warns when the copy differs from this file. Each rule links its dashboard
+# panel, and docs/DEPLOY-PI.md ("Alerts") says what to do about it.
+#
+# Grafana expands environment variables in this file, so a literal $ would have to be written $$:
+# conditions are threshold expressions (no $A) and annotations use .Labels, not $labels.
+#
+# Severity is critical (an ntfy push at high priority: act now) or warning (default priority).
+# Each rule's contact point matches its severity.
+#
+# Grafana-managed alerting has no inhibit rules in its file provisioning, so "Backend down mutes the
+# alerts it causes" is built into the conditions instead: the error and latency rules only judge a
+# backend that is reporting, and Backend down only fires while the collector is, so a stopped
+# collector is the pipeline alert alone. A tunnel outage can't set off the error or latency rules
+# at all: they count requests the backend answered, and with the tunnel down there are none, which
+# their minimum request count turns into no alert.
+#
+# Metrics arrive every 60 s, so windows are at least 3 minutes. Rules that query Prometheus keep
+# their last state when it can't be queried (execErrState: KeepLast); only "Collector not
+# reporting" turns that into an alert, so a stopped Prometheus is one push, not one per rule.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: Availability
+    folder: Training Tracking
+    interval: 1m
+    rules:
+      - uid: training-backend-down
+        title: Backend down
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # How many backends exported in the last 3 minutes, but only while the collector does:
+              # without it nothing arrives from the backend either, and "Collector not reporting"
+              # speaks for both.
+              expr: >-
+                (count(last_over_time(target_info{job="training-backend"}[3m])) or vector(0))
+                and on() count(last_over_time(target_info{job="otelcol-contrib"}[3m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: KeepLast
+        # Plus the 3-minute window: about 5 minutes without metrics.
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '2'
+          summary: The backend has sent no metrics for 5 minutes.
+          description: >-
+            No target_info from training-backend for 5 minutes while the collector is reporting:
+            the backend container is stopped, restarting or hung, and the app can't load or save.
+        notification_settings:
+          receiver: ntfy-critical
+
+      - uid: training-tunnel-down
+        title: Tunnel down
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              # cloudflared's metrics aren't collected (#124 wasn't built), but it logs every failed
+              # connection attempt at ERR, and when it gives up (or its token is wrong) it exits and
+              # Docker starts it again, so error lines that keep coming mean it can't reach
+              # Cloudflare. A working tunnel logs an error only now and then (a request cut short).
+              expr: >-
+                sum(count_over_time({service_name="training-tunnel"} |~ " (ERR|FTL) |Tunnel token is not valid" [3m]))
+                or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: KeepLast
+        # Errors in every 3-minute window for 5 minutes, so a single reconnect stays quiet.
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '51'
+          summary: The Cloudflare tunnel has been failing to connect for 5 minutes.
+          description: >-
+            cloudflared (service training-tunnel) has logged errors for 5 minutes: it can't reach
+            Cloudflare, its token is wrong, or it can't reach nginx. The app is unreachable from the
+            internet. A tunnel container that was stopped logs nothing and isn't caught here; a Pi
+            that is offline is caught by the heartbeat.
+        notification_settings:
+          receiver: ntfy-critical
+
+      - uid: training-collector-not-reporting
+        title: Collector not reporting
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: count(last_over_time(target_info{job="otelcol-contrib"}[3m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        # Prometheus itself being down is this alert too (as DatasourceError).
+        execErrState: Error
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '3'
+          summary: The telemetry pipeline has delivered no collector metrics for 5 minutes.
+          description: >-
+            The otel-collector has sent no metrics of its own for 5 minutes: it is stopped, or
+            Prometheus doesn't accept them. Every other alert is blind until it is back, the app
+            itself is unaffected.
+        notification_settings:
+          receiver: ntfy-warning
+
+      - uid: training-log-agent-not-reporting
+        title: Log agent not reporting
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Its metrics go through the collector, so it is judged only while the collector
+              # reports; otherwise "Collector not reporting" speaks for both.
+              expr: >-
+                (count(last_over_time(target_info{job="training-log-agent"}[3m])) or vector(0))
+                and on() count(last_over_time(target_info{job="otelcol-contrib"}[3m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '3'
+          summary: The log agent has sent no metrics for 5 minutes.
+          description: >-
+            The log-agent container has sent no metrics of its own for 5 minutes while the collector
+            is reporting: it is stopped or restarting, so no container logs reach Loki and the
+            Loki-based alerts (Tunnel down) can't fire. The app itself is unaffected.
+        notification_settings:
+          receiver: ntfy-warning
+
+      - uid: training-collector-dropping
+        title: Collector dropping data
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Items refused (memory_limiter), not queued (queue full) or given up on after 5
+              # minutes of retries. One term per metric: increase() drops the names, and one
+              # selector over all of them would leave series that differ only in their name. The
+              # failure series only exist once something failed, so the first failed batch after a
+              # collector restart is the baseline; a real outage keeps failing.
+              expr: >-
+                (sum(increase(otelcol_receiver_refused_spans_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_receiver_refused_metric_points_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_receiver_refused_log_records_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_exporter_enqueue_failed_spans_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_exporter_enqueue_failed_metric_points_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_exporter_enqueue_failed_log_records_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_exporter_send_failed_spans_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_exporter_send_failed_metric_points_total{job="otelcol-contrib"}[10m])) or vector(0))
+                + (sum(increase(otelcol_exporter_send_failed_log_records_total{job="otelcol-contrib"}[10m])) or vector(0))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '46'
+          summary: The collector is dropping telemetry.
+          description: >-
+            The otel-collector refused or dropped spans, metric points or log records in the last
+            10 minutes: Prometheus, Tempo or Loki is unreachable, or the collector is out of memory.
+            Telemetry from that time is lost, the app itself is unaffected.
+        notification_settings:
+          receiver: ntfy-warning
+
+  - orgId: 1
+    name: Errors and latency
+    folder: Training Tracking
+    interval: 1m
+    rules:
+      - uid: training-high-5xx-rate
+        title: High 5xx rate
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # The 5xx share over 10 minutes, judged only with at least 20 requests in them and
+              # only while the backend reports (otherwise Backend down speaks for it).
+              expr: >-
+                (sum(rate(http_server_request_duration_seconds_count{service_name="training-backend", http_response_status_code=~"5.."}[10m])) or vector(0))
+                / sum(rate(http_server_request_duration_seconds_count{service_name="training-backend"}[10m]))
+                and on() sum(increase(http_server_request_duration_seconds_count{service_name="training-backend"}[10m])) >= 20
+                and on() count(last_over_time(target_info{job="training-backend"}[3m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.05] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '13'
+          summary: More than 5 % of API requests failed with a 5xx in the last 10 minutes.
+          description: >-
+            Over 5 % of at least 20 backend requests in 10 minutes answered 5xx. The panel shows the
+            route and status; the backend's error log (Loki) and the failed traces (Tempo) say why.
+        notification_settings:
+          receiver: ntfy-warning
+
+      - uid: training-slow-api
+        title: Slow API
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 1200, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # p95 over 15 minutes from the explicit buckets (1 s is one of their bounds), with the
+              # same minimum request count and backend guard as the 5xx rule.
+              expr: >-
+                histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name="training-backend"}[15m])))
+                and on() sum(increase(http_server_request_duration_seconds_count{service_name="training-backend"}[15m])) >= 20
+                and on() count(last_over_time(target_info{job="training-backend"}[3m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [1] }
+        noDataState: OK
+        execErrState: KeepLast
+        # Keeps the slow first requests after a restart (cold JVM) from setting it off.
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '12'
+          summary: The API's p95 latency has been above 1 s for about 20 minutes.
+          description: >-
+            95th percentile of backend request duration over 15 minutes has stayed above 1 s for
+            5 minutes, so the API has been slow for about 20 minutes. Click an
+            exemplar on the panel for a slow trace; database time per statement, GC and the Pi's CPU
+            are on the same dashboard.
+        notification_settings:
+          receiver: ntfy-warning
+
+      - uid: training-mail-failing
+        title: Mail failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 2400, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(increase(mail_send_seconds_count{service_name="training-backend", outcome="error"}[30m]))
+                or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                # At least 3: increase() extrapolates a little, so 2 failures can read 2.1.
+                - evaluator: { type: gt, params: [2.5] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '22'
+          summary: At least 3 mails failed to send in the last 30 minutes.
+          description: >-
+            The SMTP server refused or couldn't be reached for 3 or more mails (reset codes,
+            invitations, email changes) in 30 minutes. Not sent by mail for that reason. The
+            backend's "Could not send mail" log line names the exception and SMTP reply code.
+        notification_settings:
+          receiver: ntfy-warning
+
+      - uid: training-db-connections
+        title: DB connections exhausted
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max(hikaricp_connections_pending{service_name="training-backend"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '38'
+          summary: Requests have been waiting for a database connection for 5 minutes.
+          description: >-
+            Hikari has had threads waiting for a pooled connection for 5 minutes: every connection
+            is busy (slow or stuck queries) or Postgres is slow to hand out new ones.
+        notification_settings:
+          receiver: ntfy-warning
+
+  - orgId: 1
+    name: Security
+    folder: Training Tracking
+    interval: 1m
+    rules:
+      - uid: training-refresh-token-reuse
+        title: Refresh token reuse
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(increase(auth_refresh_total{service_name="training-backend", outcome="reuse_detected"}[5m]))
+                or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '20'
+          summary: A rotated refresh token was presented again.
+          description: >-
+            A refresh token that had already been exchanged was used again, and the backend revoked
+            its whole sign-in family. Either a token was stolen or a client has a bug. The backend
+            log line "Rotated refresh token reused" names the account.
+        notification_settings:
+          receiver: ntfy-critical
+
+  - orgId: 1
+    name: Capacity
+    folder: Training Tracking
+    interval: 1m
+    rules:
+      - uid: training-disk-full
+        title: Disk almost full
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # The same filesystems as the dashboard: the SD card's root and the 5 GB telemetry
+              # filesystem at /srv/observability/data, not the boot partition or tmpfs.
+              expr: >-
+                max by (mountpoint) (1 - node_filesystem_avail_bytes{job="node", fstype=~"ext4|xfs|btrfs|f2fs", device_error=""}
+                / node_filesystem_size_bytes{job="node", fstype=~"ext4|xfs|btrfs|f2fs", device_error=""})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.85] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '42'
+          summary: 'Filesystem {{ .Labels.mountpoint }} is more than 85 % full.'
+          description: >-
+            More than 85 % of {{ .Labels.mountpoint }} has been in use for 15 minutes. On the root
+            filesystem a full disk stops Postgres; on /srv/observability/data, Loki stops taking
+            logs at 90 % and Tempo and Prometheus stop at 100 %, the app unaffected.
+        notification_settings:
+          receiver: ntfy-warning
+
+      - uid: training-filesystem-read-only
+        title: SD card read-only
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (mountpoint) (node_filesystem_readonly{job="node", fstype=~"ext4|xfs|btrfs|f2fs", device_error=""})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '9'
+          summary: 'Filesystem {{ .Labels.mountpoint }} is mounted read-only.'
+          description: >-
+            The kernel remounted {{ .Labels.mountpoint }} read-only, the usual sign of a failing SD
+            card. Postgres can't write any more. Check that the latest backup reached
+            the Mac before rebooting.
+        notification_settings:
+          receiver: ntfy-critical
+
+  - orgId: 1
+    name: Heartbeat
+    folder: Training Tracking
+    interval: 1m
+    rules:
+      # Always firing, so healthchecks.io gets a ping every 5 minutes for as long as Grafana
+      # evaluates rules and sends notifications. No severity: it is never meant for a person.
+      - uid: training-watchdog
+        title: Watchdog
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: __expr__
+            model:
+              refId: A
+              type: math
+              expression: '1'
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 0s
+        annotations:
+          summary: Always firing; pings the external heartbeat check.
+        notification_settings:
+          receiver: healthchecks-heartbeat
+          group_wait: 0s
+          group_interval: 1m
+          # A repeat goes out on the first group_interval tick after this, so 4m means every 5.
+          repeat_interval: 4m
