@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "management.opentelemetry.enabled=true",
         "management.tracing.export.otlp.enabled=false",
-        "management.tracing.sampling.probability=1.0",
+        "management.opentelemetry.tracing.sampler=always_on",
         "management.observations.enable.spring.security=false",
         // The test's own HTTP client would be observed too; the app makes no outgoing HTTP calls.
         "management.observations.enable.http.client.requests=false"})

@@ -479,8 +479,8 @@ registry isn't part of the OpenTelemetry SDK. The Pi turns both on and sends to 
 `spring.application.name`), `service.version` from `APP_VERSION`, and
 `deployment.environment.name` from `OTEL_RESOURCE_ATTRIBUTES`.
 
-**Traces.** Every trace is kept (parent-based sampling at 100 %), and a W3C `traceparent` header
-from the browser continues its trace. A request's span is named after its route template, e.g.
+**Traces.** Every trace is kept (`always_on`, so a caller's `traceparent` can't switch sampling
+off), and a W3C `traceparent` header from the browser continues its trace. A request's span is named after its route template, e.g.
 `GET /api/calendar/{token}.ics`, and carries `http.route` but no path: the raw path holds the
 calendar-feed token and the external ids (`RouteOnlyServerRequestObservationConvention`;
 `TelemetryFlowTest` checks it). Below it are the JDBC spans from datasource-micrometer, named
