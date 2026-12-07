@@ -5,6 +5,7 @@ import com.training.tracking.security.AuthRateLimitFilter.Limit;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -88,6 +89,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**", "/error").permitAll()
                         // The token in the path authenticates the feed; see CalendarFeedController.
                         .requestMatchers(HttpMethod.GET, "/api/calendar/*").permitAll()
+                        // For the container healthcheck. Matches on the management port only, which
+                        // nothing outside the compose network reaches.
+                        .requestMatchers(EndpointRequest.to("health")).permitAll()
                         .requestMatchers("/api/admin/**").access(adminAccess)
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(this::unauthorized))

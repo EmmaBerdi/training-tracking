@@ -40,16 +40,83 @@ spring:
       # hostname, a domain that doesn't match the sender and counts against the mail in spam filters.
       mail.from: ${MAIL_FROM:}
 
+  task:
+    execution:
+      # Async mails keep the trace of the request that sent them.
+      propagate-context: true
+
 server:
   port: ${SERVER_PORT:8080}
 
-# Logs go to stdout, and on the Pi the log agent ships them (docs/DEPLOY-PI.md). Without this, the
-# OTLP endpoint set for traces and metrics would also start a log exporter that nothing feeds.
+# Traces and metrics over OTLP, configured with the standard OTEL_* variables (docs/BACKEND.md).
+# Both exports are off here, and each needs its own switch: OTEL_SDK_DISABLED=false for traces,
+# OTEL_METRICS_EXPORTER=otlp for the Micrometer metrics registry, which isn't part of the SDK.
 management:
   logging:
     export:
       otlp:
+        # Logs go to stdout, and on the Pi the log agent ships them (docs/DEPLOY-PI.md). Without
+        # this, the OTLP endpoint would also start a log exporter that nothing feeds.
         enabled: false
+  server:
+    # Health only, on a port of its own that nginx doesn't proxy and no host port publishes.
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    mail:
+      # Would log in to the SMTP server on every health call; Mailer logs a failed send anyway.
+      enabled: false
+  opentelemetry:
+    enabled: false
+    resource-attributes:
+      # Not spring.application.name: dashboards and alerts look for this one.
+      service.name: training-backend
+      # Set from the release tag by deploy/auto-deploy.sh.
+      service.version: ${APP_VERSION:dev}
+    tracing:
+      # Every trace, whatever an incoming traceparent says. Boot's default keeps 10 % and follows
+      # the caller's sampled flag, so any client could keep its requests out of the traces.
+      sampler: always_on
+  observations:
+    conventions: open-telemetry
+    enable:
+      # A dozen filter-chain spans per request that say little; the request span and its JDBC
+      # spans already show the authentication's database lookup.
+      spring.security: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+        # Few writes to the Pi's SD card; OTEL_METRIC_EXPORT_INTERVAL overrides it locally.
+        step: 60s
+        # Semantic-convention durations are in seconds, the registry's default is milliseconds.
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      # Explicit buckets, the ones the HTTP semantic conventions advise for this metric, for
+      # p95/p99 via histogram_quantile. Few, to keep the series count small on the Pi.
+      # https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#metric-httpserverrequestduration
+      slo:
+        http.server.request.duration: 5ms,10ms,25ms,50ms,75ms,100ms,250ms,500ms,750ms,1s,2500ms,5s,7500ms,10s
+
+# JDBC spans (datasource-micrometer): statements only, with literals replaced by "?". Bind values
+# are never recorded, result sets get no spans of their own.
+jdbc:
+  includes: connection, query
+  datasource-proxy:
+    include-parameter-values: false
+  opentelemetry:
+    # db.client.operation.duration with nine buckets per table and operation; the jdbc.query timer
+    # covers database latency at a fraction of the series.
+    metrics:
+      enabled: false
 
 app:
   cors:

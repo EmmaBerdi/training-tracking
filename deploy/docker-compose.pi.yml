@@ -93,9 +93,25 @@ services:
       RATE_LIMIT_CLIENT_IP_HEADER: CF-Connecting-IP
       # A Pi shares its RAM with Postgres; left alone the JVM would size its heap off the whole box.
       JAVA_TOOL_OPTIONS: -Xmx512m
+      # Traces and metrics to the collector, metrics every 60 s (application.yml). Exporters drop
+      # data rather than block, so the app runs on with the collector stopped. Switched off with
+      # OTEL_SDK_DISABLED=true plus OTEL_METRICS_EXPORTER=none in deploy/.env.
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-otlp}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production
+      # service.version on every span and metric; set by deploy/auto-deploy.sh from the release tag.
+      APP_VERSION: ${APP_VERSION:-dev}
     depends_on:
       postgres:
         condition: service_healthy
+    # Readiness on the management port, which only this container and the compose network reach.
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/actuator/health/readiness']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 3m
 
   frontend:
     build:

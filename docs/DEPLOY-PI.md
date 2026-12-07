@@ -268,10 +268,12 @@ run back home fetches every dump it missed — the Pi keeps 14 days of them. If 
 
 Nothing binds 8080 or 8081. The backend listens on 8080 *inside its own container*, which is a
 separate network namespace and does not collide with anything on the Pi; nginx reaches it over the
-compose network. The only host port in use is `HOST_PORT` (8090 by default), bound to 127.0.0.1
-so it's reachable from the Pi itself only — the tunnel doesn't need it, and on all interfaces it
-would serve the app over plain HTTP to the LAN and, through Docker's own firewall rules, to the
-Pi's public IPv6 address. Change it in `deploy/.env` if 8090 is taken too.
+compose network. Its health endpoints are on 8081, likewise inside the container only, for the
+container's healthcheck (`docker compose … ps` shows the backend as `(healthy)`). The only host
+port in use is `HOST_PORT` (8090 by default), bound to 127.0.0.1 so it's reachable from the Pi
+itself only — the tunnel doesn't need it, and on all interfaces it would serve the app over plain
+HTTP to the LAN and, through Docker's own firewall rules, to the Pi's public IPv6 address. Change
+it in `deploy/.env` if 8090 is taken too.
 
 The OpenTelemetry Collector's OTLP ports (4317, 4318) and its health check (13133) aren't
 published either: the backend reaches the collector over the compose network, and the health check
@@ -497,7 +499,7 @@ Once, on the Pi:
 
 ```bash
 cd ~/training-tracking
-docker network create telemetry
+# The telemetry network already exists from Step 4.
 
 # The 5 GB filesystem for all telemetry data, mounted at every boot. No blocks reserved for root:
 # nothing on it runs as root.

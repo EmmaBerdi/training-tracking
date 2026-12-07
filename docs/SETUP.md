@@ -62,6 +62,29 @@ Die Release-Notes erscheinen in der App unter "Neuigkeiten" — beim nächsten �
 
 Ein manueller Cache-Versionsschritt wie früher entfällt — der Service Worker aktualisiert sich beim nächsten Start der App automatisch, sobald ein neuer Build online ist. Einmal die App schliessen (im App-Umschalter nach oben wischen) und neu öffnen reicht.
 
+### Telemetrie lokal ansehen
+
+Für die Entwicklung gibt es ein lokales Grafana mit Prometheus, Tempo und Loki hinter einem OTLP-Endpunkt (`grafana/otel-lgtm`). Es startet nur mit dem Compose-Profil `observability`. Ohne Profil läuft der lokale Stack wie bisher, und das Backend sendet nichts:
+
+```bash
+OTEL_SDK_DISABLED=false OTEL_METRICS_EXPORTER=otlp docker compose --profile observability up --build
+```
+
+Die beiden Variablen schalten die Telemetrie im Backend ein. Ohne sie bleibt sie aus, auch wenn das Profil läuft, denn ein Profil allein kann die Umgebung eines anderen Dienstes nicht ändern. Umgekehrt schreibt das Backend alle 10 Sekunden einen Exportfehler ins Log, wenn die Variablen ohne das Profil gesetzt sind.
+
+1. Grafana unter `http://localhost:3000` öffnen. Es ist nur von diesem Rechner aus erreichbar und braucht lokal keine Anmeldung
+2. **Drilldown** (oder **Explore**) öffnen und die Datenquelle wählen: Prometheus für Metriken, Tempo für Traces, Loki für Logs
+3. Das Backend heisst dort `training-backend` (`service.name`); lokale Daten tragen `deployment.environment.name=local`
+4. Ein Trace zeigt die Anfrage (`GET /api/state`) mit ihren SQL-Abfragen darunter; welche Metriken es gibt, steht in [`docs/BACKEND.md`](BACKEND.md#telemetry-and-health)
+
+Ein Backend, das per `./mvnw spring-boot:run` direkt auf dem Rechner läuft, sendet an `http://localhost:4318`. Das ist der einzige OTLP-Port, der auf den Rechner freigegeben ist:
+
+```bash
+OTEL_SDK_DISABLED=false OTEL_METRICS_EXPORTER=otlp OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 ./mvnw spring-boot:run
+```
+
+Die Daten liegen nur im Container und sind nach `docker compose down` weg. Auf dem Pi läuft dieses Profil nicht.
+
 ---
 
 ## Deine Daten sichern

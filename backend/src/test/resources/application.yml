@@ -16,6 +16,21 @@ spring:
   jackson:
     use-jackson2-defaults: true
 
+# No export from tests; nothing listens. Off in the main application.yml too, but that file isn't
+# read here.
+management:
+  # Same as the main application.yml; some tests replace the mail sender with a mock, which this
+  # health check can't work with.
+  health:
+    mail:
+      enabled: false
+  opentelemetry:
+    enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
 app:
   jwt:
     secret: test-secret-test-secret-test-secret-test-secret
