@@ -75,6 +75,8 @@ so set them in `deploy/.env` first.
   `docker stats --no-stream training-otel-collector-1` stays well under its 150 MiB limit.
 - [ ] #134 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env stop otel-collector`:
   the app still loads, logs in and saves a workout through the tunnel. Then `start otel-collector`.
+  Once the backend exports (#121), its log must show no errors or delays while the collector is
+  stopped.
 - [ ] #135 — Start the observability backends once, from the checked-out release, as in
   `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134); the 5 GB
   telemetry filesystem (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed
