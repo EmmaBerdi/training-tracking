@@ -22,5 +22,7 @@ Run on the Pi, from `~/training-tracking`. `COMPOSE` stands for
 
 - **Backend startup:** `$COMPOSE logs backend | grep "Started TrackingBackendApplication"`. Note
   both numbers: "in … seconds" (Spring's startup) and "process running for …" (the whole JVM).
-- **Container memory:** `docker stats --no-stream`; the `MEM USAGE` column of the container.
+- **Container memory:** `docker stats --no-stream`; the `MEM USAGE` column of the container. If it
+  shows `0B / 0B`, the kernel's memory cgroup is off; read the process instead:
+  `ps -o rss= -p "$(docker inspect -f '{{.State.Pid}}' <container>)"` (KiB).
 - **Telemetry disk use:** `sudo du -sh /srv/observability/data/*`.

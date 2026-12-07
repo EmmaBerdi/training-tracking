@@ -19,8 +19,15 @@ The Pi redeploys as soon as the release is published, so these come first.
   any directory. Without it the app stack refuses to start and the deploy fails.
 - [x] Note the running backend's startup time in `measurements/backend.md`:
   `$COMPOSE logs backend | grep "Started TrackingBackendApplication"`.
-- [ ] Note the running backend's memory in the same row: `docker stats --no-stream`, the
-  `MEM USAGE` of `training-backend-1`.
+- [ ] Note the running backend's memory in the same row. `docker stats` shows `0B` until the
+  memory cgroup is on (next item), so read the process instead:
+  `ps -o rss= -p "$(docker inspect -f '{{.State.Pid}}' training-backend-1)"` (KiB).
+- [ ] Turn on the kernel's memory cgroup, or Docker enforces none of the `mem_limit`s (the new
+  collector, log agent and observability containers) and `docker info` warns `No memory limit
+  support`: `sudoedit /boot/firmware/cmdline.txt` and append ` cgroup_enable=memory cgroup_memory=1`
+  to its one line, then `sudo reboot` (briefly stops everything on the Pi). Afterwards
+  `docker info | grep -i "memory limit"` prints nothing and `docker stats --no-stream` shows real
+  values.
 - [ ] Open the app online on every device, so no offline edit is pending: the new version drops the
   device copy kept under the old numeric account id.
 
