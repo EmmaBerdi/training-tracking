@@ -15,6 +15,12 @@ so set them in `deploy/.env` first.
 - [ ] #134 — On the Pi, once: `docker network create telemetry`. The app stack's new
   `otel-collector` joins this network, and without it `docker compose up` refuses to start the
   whole stack, so the deploy would fail. The observability project (#120) doesn't need to run yet.
+- [ ] #138 — Needs the collector from #134 and the backends from #120 on the Pi first; without
+  them the backend logs an export error every minute. If this release comes earlier, set
+  `OTEL_SDK_DISABLED=true` and `OTEL_METRICS_EXPORTER=none` in `deploy/.env`.
+- [ ] #138 — Note the running backend's startup line (`docker compose … logs backend | grep
+  "Started TrackingBackendApplication"`) and its memory (`docker stats --no-stream`), to compare
+  after the deploy.
 
 ## After the deploy
 
@@ -87,3 +93,16 @@ so set them in `deploy/.env` first.
   or the copy is stale), and `docker ps` shows the observability containers' uptime unchanged.
 - [ ] #135 — A week later: `sudo du -sh /srv/observability/data/*` and `docker stats --no-stream`;
   note the numbers on #128.
+- [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
+  release, and add both pairs to PR #138 (on the Mac it was about +0.65 s and +75 MiB).
+- [ ] #138 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps` shows the
+  backend `(healthy)`, and its log has no `Failed to export` or `Failed to publish metrics` line.
+- [ ] #138 — Open the app once, then in Grafana's Explore with Tempo search
+  `{resource.service.name="training-backend"}`: a `GET /api/state` trace has its `SELECT …` spans
+  below it. No span shows an email address, a UUID from the URL or the calendar-feed token, and
+  in Prometheus `target_info{job="training-backend"}` carries `service_version` with the release
+  number (the request metrics themselves don't, see #135).
+- [ ] #138 — Stop the collector (`docker compose … stop otel-collector`) and use the app for a
+  minute: it answers as fast as before. The backend logs about one export error per minute and per
+  span batch, nothing else. Start the collector again: new traces arrive without restarting the
+  backend.
