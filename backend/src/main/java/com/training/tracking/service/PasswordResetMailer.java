@@ -39,7 +39,8 @@ public class PasswordResetMailer {
             if (logCode) {
                 log.warn("No mail host configured; password reset code for {}: {}", email, request.code());
             } else {
-                log.warn("No mail host configured; password reset code for {} was not delivered", email);
+                log.warn("No mail host configured; password reset code for {} was not delivered",
+                        request.userExternalId());
             }
             return;
         }

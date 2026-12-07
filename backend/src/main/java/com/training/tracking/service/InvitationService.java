@@ -19,6 +19,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.UUID;
 
 /**
  * One-time links that let an admin-created account set its first password. A link works once, only
@@ -29,8 +30,8 @@ public class InvitationService {
 
     static final Duration VALID_FOR = Duration.ofDays(7);
 
-    /** A link that is stored but not mailed yet. */
-    record Issued(Long invitationId, String email, String link, Instant expiresAt) {
+    /** A link that is stored but not mailed yet. {@code userExternalId} is what a log line names. */
+    record Issued(Long invitationId, UUID userExternalId, String email, String link, Instant expiresAt) {
     }
 
     private final InvitationRepository invitationRepository;
@@ -79,7 +80,7 @@ public class InvitationService {
         // A fragment rather than a query parameter: the browser never sends it, so the token stays
         // out of the access logs of nginx and Cloudflare.
         String link = publicUrl + "/#invite=" + token;
-        return new Issued(invitation.getId(), user.getEmail(), link, invitation.getExpiresAt());
+        return new Issued(invitation.getId(), user.getExternalId(), user.getEmail(), link, invitation.getExpiresAt());
     }
 
     /** @return false when the admin has to pass the link on by hand */

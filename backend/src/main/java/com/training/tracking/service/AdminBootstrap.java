@@ -54,7 +54,8 @@ public class AdminBootstrap implements ApplicationRunner {
             if (issued != null && !invitationService.mail(issued)) {
                 // Withdrawn, so the next start finds no open link and sends a fresh one.
                 invitationService.withdraw(issued);
-                log.warn("Invitation for admin {} could not be mailed; a new one is sent on the next start", email);
+                log.warn("Invitation for admin {} could not be mailed; a new one is sent on the next start",
+                        issued.userExternalId());
             }
         }
     }
@@ -68,7 +69,7 @@ public class AdminBootstrap implements ApplicationRunner {
         if (!user.isAdmin()) {
             user.setAdmin(true);
             userRepository.save(user);
-            log.info("Granted admin to {}", email);
+            log.info("Granted admin to {}", user.getExternalId());
         }
         if (!User.STATUS_INVITED.equals(user.getStatus()) || invitationService.hasOpenInvitation(user.getId())) {
             return null;
