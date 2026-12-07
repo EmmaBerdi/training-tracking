@@ -18,12 +18,12 @@ so set them in `deploy/.env` first.
 - [ ] #138 — Needs the collector from #134 and the backends from #120 on the Pi first; without
   them the backend logs an export error every minute. If this release comes earlier, set
   `OTEL_SDK_DISABLED=true` and `OTEL_METRICS_EXPORTER=none` in `deploy/.env`.
-- [ ] #140 — Nothing to set: the Pi build turns browser telemetry on. It needs the collector from
-  #134 with this PR's `otlp/browser` receiver; to ship the release without it, set
-  `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env`.
 - [ ] #138 — Note the running backend's startup line (`docker compose … logs backend | grep
   "Started TrackingBackendApplication"`) and its memory (`docker stats --no-stream`), to compare
   after the deploy.
+- [ ] #140 — Nothing to set: the Pi build turns browser telemetry on. It needs the collector from
+  #134 with this PR's `otlp/browser` receiver; to ship the release without it, set
+  `VITE_OTLP_ENDPOINT=` (empty) in `deploy/.env`.
 
 ## After the deploy
 
@@ -106,8 +106,8 @@ so set them in `deploy/.env` first.
 - [ ] #137 — Let a calendar app fetch the feed (or open the feed link once):
   `{service_name="training-nginx"} |= "calendar"` shows `GET /api/calendar/{token}.ics 200`,
   never the token. `{service_name=~"training-.+"} |= "@"` shows no email address.
-- [ ] #137 — Once the backend traces (#121): a backend log line has a Tempo link to its trace, and
-  that trace's "Logs for this span" finds the line again.
+- [ ] #137 — A backend log line has a Tempo link to its trace, and that trace's "Logs for this
+  span" finds the line again.
 - [ ] #137 — A week later: `docker stats --no-stream training-log-agent-1` stays well under its
   150 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
 - [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
@@ -141,3 +141,10 @@ so set them in `deploy/.env` first.
   (`connect-src 'self'`).
 - [ ] #140 — `docker compose … stop otel-collector`: the app loads and logs in as before, and
   `/otlp/` uploads answer `204`. Then `start otel-collector`.
+- [ ] #141 — Import `deploy/observability/grafana/dashboards/training-tracking.json` in Grafana
+  (Dashboards → New → Import, folder *Training Tracking*), as in `docs/DEPLOY-PI.md`.
+- [ ] #141 — In Grafana, Dashboards → Training Tracking: every panel shows data after using the app
+  once (Web Vitals need two app opens), the temperature line and the `/` bar under "Disk used"
+  appear, and "Disk read-only" says `writable`. Click an exemplar dot on the latency panel: the
+  trace opens in Tempo, and its "Logs for this span" finds the backend line. Add a screenshot to
+  PR #141.

@@ -298,11 +298,8 @@ log-agent ──OTLP────►  (app stack)     ├─► tempo:4317       
 
 **The `telemetry` network.** The collector reaches the backends over a Docker network both
 projects join as `external`, so neither project owns it and `down` on one never pulls it out from
-under the other. Create it once, before the first `up` of either stack:
-
-```bash
-docker network create telemetry
-```
+under the other. [Step 4](#step-4--configure-and-start) creates it once
+(`docker network create telemetry`), before the first `up` of either stack.
 
 Without it `docker compose up` refuses to start the app stack at all (`network telemetry declared
 as external, but could not be found`). With it, the app starts whether or not the observability
@@ -319,7 +316,9 @@ collector refuses new data (`memory_limiter`, hard limit 100 MiB of heap) before
 and query strings; the route templates (`http.route`, `url.template`) stay. Captured HTTP headers
 are deleted except `content-type` and `content-length`. Spans for `/actuator/…` and for the
 browser's own `/otlp/` uploads are dropped. In log lines it masks email addresses, bearer tokens,
-JWTs and calendar-feed paths (`/api/calendar/{token}.ics`). This is a safety net: each SDK and
+JWTs and calendar-feed paths (`/api/calendar/{token}.ics`); in spans it masks email addresses,
+including the status message and exception of a failed mail, whose SMTP reply can name the
+recipient. This is a safety net: each SDK and
 log line still must not record personal data or secrets in the first place.
 
 **Logs.** Every app container logs to stdout as before, so `docker compose logs` works as it always
@@ -328,12 +327,12 @@ did. Docker writes those lines to its json-file logs, rotated at 3 × 10 MB per 
 forwards them to Loki:
 
 - The backend logs JSON (Spring Boot's ECS format, switched on by `LOGGING_STRUCTURED_FORMAT_CONSOLE`
-  in the compose file; a local `spring-boot:run` keeps plain text). Once the backend traces (#121),
-  each line carries the `trace_id` and `span_id` of the request it belongs to, and Grafana links it
-  to that trace in Tempo.
+  in the compose file; a local `spring-boot:run` keeps plain text). Each line written during a
+  request carries its `trace_id` and `span_id`, and Grafana links it to that trace in Tempo.
 - nginx logs each request as JSON with method, status, size and duration, and the path with the
   calendar-feed token and UUIDs masked (`/api/calendar/{token}.ics`, `/api/planned-sessions/{id}`).
-  No client address, query string, referrer or user agent.
+  No client address, query string, referrer or user agent. Of the browser's `/otlp/` uploads only
+  the refused ones (403, 413, 429) are logged, not the accepted ones every few seconds.
 - Postgres, cloudflared and the collector are shipped as plain text.
 
 In Loki, `service_name` is `training-backend`, `training-nginx`, `training-postgres`,
@@ -538,7 +537,7 @@ Once, on the Pi:
 
 ```bash
 cd ~/training-tracking
-# The telemetry network already exists from Step 4.
+# The `telemetry` network already exists from Step 4.
 
 # The 5 GB filesystem for all telemetry data, mounted at every boot. No blocks reserved for root:
 # nothing on it runs as root.
@@ -604,6 +603,26 @@ In Grafana, **Connections → Data sources**, each of the three should pass **Sa
 compares the copies in `/etc/grafana/provisioning/datasources/` and `…/alerting/` with the repo
 after each deploy and logs `warning: … is missing or differs from the repo` to
 `journalctl -u training-deploy` when they don't match.
+
+### Grafana dashboard
+
+The **Training Tracking** dashboard (folder *Training Tracking*) answers: is it up, is it fast, is
+it failing, and why. Rows: overview (backend, collector and log agent reporting, request rate, 5xx
+and 4xx share, p95, deployed version, disk read-only), backend HTTP (per route, with exemplars that
+open the trace), domain metrics, frontend (Web Vitals p75 against web.dev's thresholds, JS errors,
+the latest failing API calls from Tempo), JVM and Hikari, the Pi (CPU, RAM, disk use, SD-card writes, temperature), the
+collector, and logs and traces. The *Environment* and *Log service* pickers at the top filter it.
+
+The repo's `deploy/observability/grafana/dashboards/training-tracking.json` is a starting point,
+not provisioned: import it once and from then on the dashboard belongs to Grafana, edited and saved
+in the UI like any other. In Grafana, **Dashboards → New → Import**, upload the file, pick the
+folder *Training Tracking* (create it first) and import. Its panels find the datasources above by
+their fixed uids.
+
+Grafana keeps the dashboard in its own database, which the backup doesn't cover; to keep a
+changed version, **Export → Export as JSON** and commit it over the file in the repo. Importing
+the file again offers to overwrite the dashboard by its uid `training-tracking`, which replaces
+every change made in the UI since.
 
 ### Updating
 

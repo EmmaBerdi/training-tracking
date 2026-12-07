@@ -90,6 +90,13 @@ management:
       # A dozen filter-chain spans per request that say little; the request span and its JDBC
       # spans already show the authentication's database lookup.
       spring.security: false
+  logging:
+    export:
+      otlp:
+        # Logs go to stdout, and on the Pi the log agent ships them (docs/DEPLOY-PI.md). Without
+        # this, the OTLP endpoint set for traces and metrics would also start a log exporter that
+        # nothing feeds.
+        enabled: false
   otlp:
     metrics:
       export:
