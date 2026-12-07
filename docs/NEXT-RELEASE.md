@@ -93,6 +93,20 @@ so set them in `deploy/.env` first.
   or the copy is stale), and `docker ps` shows the observability containers' uptime unchanged.
 - [ ] #135 — A week later: `sudo du -sh /srv/observability/data/*` and `docker stats --no-stream`;
   note the numbers on #128.
+- [ ] #137 — `docker info --format '{{.DockerRootDir}} {{.LoggingDriver}}'` prints
+  `/var/lib/docker json-file` (the log agent mounts that directory), and
+  `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps log-agent` shows
+  `(healthy)`. `docker compose … logs backend` now shows JSON lines.
+- [ ] #137 — In Grafana Explore → Loki, the `service_name` label lists `training-backend`,
+  `training-nginx`, `training-postgres`, `training-tunnel` and `training-otel-collector`, and the
+  only labels are `service_name` and `deployment_environment_name`.
+- [ ] #137 — Let a calendar app fetch the feed (or open the feed link once):
+  `{service_name="training-nginx"} |= "calendar"` shows `GET /api/calendar/{token}.ics 200`,
+  never the token. `{service_name=~"training-.+"} |= "@"` shows no email address.
+- [ ] #137 — Once the backend traces (#121): a backend log line has a Tempo link to its trace, and
+  that trace's "Logs for this span" finds the line again.
+- [ ] #137 — A week later: `docker stats --no-stream training-log-agent-1` stays well under its
+  150 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
 - [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
   release, and add both pairs to PR #138 (on the Mac it was about +0.65 s and +75 MiB).
 - [ ] #138 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps` shows the
