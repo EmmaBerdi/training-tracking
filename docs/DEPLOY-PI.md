@@ -279,7 +279,8 @@ answers on the container's own loopback only.
 ## Telemetry
 
 The app sends its metrics, traces and logs over OTLP to one place: the `otel-collector` service in
-`docker-compose.pi.yml`, configured by `deploy/otel-collector.yaml`. The collector batches them,
+`docker-compose.pi.yml`, configured by `deploy/otel-collector.yaml`. That file is built into the
+collector's image, so a change to it takes effect with the next deploy. The collector batches the signals,
 strips what must never be stored and forwards metrics to Prometheus, traces to Tempo and logs to
 Loki. Those three run in their own compose project, `deploy/observability/`, so an app redeploy
 never restarts them; the native Grafana reads from them.
@@ -302,7 +303,7 @@ docker network create telemetry
 Without it `docker compose up` refuses to start the app stack at all (`network telemetry declared
 as external, but could not be found`). With it, the app starts whether or not the observability
 project is running: the collector stays healthy, retries each export for up to 5 minutes from a
-bounded queue, then drops it.
+queue of at most 10 MiB per backend, then drops it.
 
 **Failing open.** Nothing in the app stack `depends_on` the collector, and the SDKs drop telemetry
 rather than wait for it, so the app runs the same with the collector stopped or broken. The
