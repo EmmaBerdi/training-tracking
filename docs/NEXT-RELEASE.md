@@ -19,7 +19,7 @@ The Pi redeploys as soon as the release is published, so these come first.
   any directory. Without it the app stack refuses to start and the deploy fails.
 - [x] Note the running backend's startup time in `measurements/backend.md`:
   `$COMPOSE logs backend | grep "Started TrackingBackendApplication"`.
-- [ ] Note the running backend's memory in the same row. `docker stats` shows `0B` until the
+- [x] Note the running backend's memory in the same row. `docker stats` shows `0B` until the
   memory cgroup is on (next item), so read the process instead:
   `ps -o rss= -p "$(docker inspect -f '{{.State.Pid}}' training-backend-1)"` (KiB).
 - [ ] Turn on the kernel's memory cgroup, or Docker enforces none of the `mem_limit`s (the new
