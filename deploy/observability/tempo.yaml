@@ -15,6 +15,16 @@ distributor:
 # Turns spans into the service graph and request-rate metrics Grafana links traces to, written to
 # Prometheus by remote write.
 metrics_generator:
+  processor:
+    span_metrics:
+      # Span metrics have a series per span name, and anyone can post spans to /otlp/. Only the
+      # backend's names (route templates) are a closed set, so only its spans become metrics.
+      filter_policies:
+        - include:
+            match_type: strict
+            attributes:
+              - key: resource.service.name
+                value: training-backend
   registry:
     # Matches the 60 s metric interval everywhere else, to keep SD card writes low.
     collection_interval: 60s
@@ -39,7 +49,8 @@ storage:
 overrides:
   defaults:
     # A brake on a runaway client, not a disk bound: Tempo has no size-based retention, and even
-    # 250 kB/s is ~21 GB a day. The disk alert is the safety net. Normal traffic is far below.
+    # 250 kB/s is ~21 GB a day. The 5 GB filesystem the data lives on is the bound, and the disk
+    # alert warns before it's full. Normal traffic is far below.
     # https://grafana.com/docs/tempo/latest/configuration/
     ingestion:
       rate_limit_bytes: 250000
