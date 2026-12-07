@@ -75,6 +75,8 @@ processors:
       # (nginx's error log quotes the request line). The sources must still not log any of them.
       # Flattened first, so the patterns also reach nested values such as error.stack_trace.
       - flatten(log.attributes)
+      # Every pattern twice, once for the body and once for the attributes: OTTL has no variables,
+      # and the redaction processor reaches neither the body nor a span's status. Change both.
       - replace_pattern(log.body, "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}", "<email>") where IsString(log.body)
       - replace_all_patterns(log.attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}", "<email>")
       - replace_pattern(log.body, "(?i)bearer\\s+[A-Za-z0-9._~+/=-]+", "Bearer <token>") where IsString(log.body)
