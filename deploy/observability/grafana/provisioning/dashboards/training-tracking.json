@@ -262,7 +262,19 @@
             "uid": "${prometheus}"
           },
           "expr": "count(last_over_time(target_info{job=\"otelcol-contrib\"}[3m])) or vector(0)",
-          "legendFormat": "__auto",
+          "legendFormat": "Collector",
+          "range": false,
+          "instant": true,
+          "exemplar": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "count(last_over_time(target_info{job=\"training-log-agent\"}[3m])) or vector(0)",
+          "legendFormat": "Log agent",
           "range": false,
           "instant": true,
           "exemplar": false
@@ -315,12 +327,12 @@
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "center",
-        "textMode": "value",
+        "textMode": "value_and_name",
         "orientation": "auto",
         "wideLayout": true,
         "showPercentChange": false
       },
-      "description": "Whether the app stack's OpenTelemetry Collector has sent its own metrics within the last 3 minutes. When it's down, every other panel goes quiet with it."
+      "description": "Whether the app stack's OpenTelemetry Collector and the log agent have sent their own metrics within the last 3 minutes. When the collector is down, every other panel goes quiet with it (the log agent's metrics go through it too); when only the log agent is, the Loki panels do."
     },
     {
       "id": 4,
@@ -1497,7 +1509,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "invalid"
+              "options": "invalid_token"
             },
             "properties": [
               {
@@ -1756,7 +1768,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".*failed"
+              "options": ".*error"
             },
             "properties": [
               {
@@ -1782,7 +1794,7 @@
           "sort": "desc"
         }
       },
-      "description": "SMTP round trips. A failed one is logged with the SMTP reply code (no address); its mail.send span carries the exception. Unlike the counters, these timer series only appear with their first mail, so the first mail of each kind and outcome after a backend restart is the baseline and doesn't show here."
+      "description": "SMTP round trips. A failed one is logged with the SMTP reply code (no address); its mail.send span carries the exception. Every kind and outcome starts at 0, so the first mail after a backend restart shows too."
     },
     {
       "id": 23,
@@ -1844,7 +1856,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "ok"
+              "options": "success"
             },
             "properties": [
               {
@@ -1859,7 +1871,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "conflict_409"
+              "options": "conflict"
             },
             "properties": [
               {
@@ -1915,7 +1927,7 @@
           "sort": "desc"
         }
       },
-      "description": "PUT /api/state. conflict_409 is an offline edit meeting a newer save from another device (the client merges); invalid a body the API refused; error a 5xx."
+      "description": "PUT /api/state. conflict is an offline edit meeting a newer save from another device (the client merges); invalid a body the API refused; error a 5xx."
     },
     {
       "id": 24,
@@ -1977,7 +1989,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "ok"
+              "options": "success"
             },
             "properties": [
               {
@@ -2571,11 +2583,11 @@
     },
     {
       "id": 33,
-      "type": "timeseries",
+      "type": "table",
       "title": "Browser API calls failing",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${prometheus}"
+        "type": "tempo",
+        "uid": "${tempo}"
       },
       "gridPos": {
         "x": 12,
@@ -2587,19 +2599,17 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "${prometheus}"
+            "type": "tempo",
+            "uid": "${tempo}"
           },
-          "expr": "sum by (span_name) (rate(traces_spanmetrics_calls_total{service=\"training-frontend\", span_kind=\"SPAN_KIND_CLIENT\", status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) / sum by (span_name) (rate(traces_spanmetrics_calls_total{service=\"training-frontend\", span_kind=\"SPAN_KIND_CLIENT\"}[$__rate_interval]))",
-          "legendFormat": "{{span_name}}",
-          "range": true,
-          "instant": false,
-          "exemplar": false
+          "queryType": "traceql",
+          "limit": 20,
+          "tableType": "traces",
+          "query": "{resource.service.name=\"training-frontend\" && kind = client && status = error}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -2608,39 +2618,12 @@
                 "value": null
               }
             ]
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMin": 0
-          },
-          "max": 1,
-          "color": {
-            "mode": "palette-classic"
           }
         },
         "overrides": []
       },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "description": "Share of the browser's /api fetches that failed (network error or a 4xx/5xx), per route template, from Tempo's span metrics. A share here without matching backend errors means the request never reached the backend (offline, tunnel)."
+      "options": {},
+      "description": "The browser's /api fetches that failed (network error or a 4xx/5xx), newest first, searched in Tempo. A trace here without a backend span means the request never reached the backend (offline, tunnel). Not a rate from span metrics: anyone can post browser spans, so their names don't become metric series."
     },
     {
       "id": 34,

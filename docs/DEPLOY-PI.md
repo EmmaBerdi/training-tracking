@@ -608,10 +608,10 @@ after each deploy and logs `warning: … is missing or differs from the repo` to
 ### Grafana dashboard
 
 The **Training Tracking** dashboard (folder *Training Tracking*) answers: is it up, is it fast, is
-it failing, and why. Rows: overview (backend and collector reporting, request rate, 5xx and 4xx
-share, p95, deployed version, disk read-only), backend HTTP (per route, with exemplars that open
-the trace), domain metrics, frontend (Web Vitals p75 against web.dev's thresholds, JS errors,
-failing API calls), JVM and Hikari, the Pi (CPU, RAM, disk use, SD-card writes, temperature), the
+it failing, and why. Rows: overview (backend, collector and log agent reporting, request rate, 5xx
+and 4xx share, p95, deployed version, disk read-only), backend HTTP (per route, with exemplars that
+open the trace), domain metrics, frontend (Web Vitals p75 against web.dev's thresholds, JS errors,
+the latest failing API calls from Tempo), JVM and Hikari, the Pi (CPU, RAM, disk use, SD-card writes, temperature), the
 collector, and logs and traces. The *Environment* and *Log service* pickers at the top filter it.
 
 The JSON lives in the repo
