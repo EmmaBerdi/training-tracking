@@ -1,8 +1,10 @@
 package com.training.tracking.service;
 
+import com.training.tracking.observability.LabeledCounter;
 import com.training.tracking.repository.EmailChangeRequestRepository;
 import com.training.tracking.repository.PasswordResetTokenRepository;
 import com.training.tracking.repository.RefreshTokenRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Deletes tokens nothing will ever accept again, so the tables don't grow forever. Invitations are
@@ -26,18 +29,29 @@ public class TokenCleanup {
      */
     static final Duration CODE_RETENTION = Duration.ofDays(1);
 
+    static final String METRIC = "token_cleanup.deleted";
+    static final String KIND = "kind";
+    static final String REFRESH_TOKEN = "refresh_token";
+    static final String RESET_CODE = "reset_code";
+    static final String EMAIL_CHANGE = "email_change";
+
     private static final Logger log = LoggerFactory.getLogger(TokenCleanup.class);
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository resetTokenRepository;
     private final EmailChangeRequestRepository emailChangeRequestRepository;
+    private final LabeledCounter deleted;
 
     public TokenCleanup(RefreshTokenRepository refreshTokenRepository,
                         PasswordResetTokenRepository resetTokenRepository,
-                        EmailChangeRequestRepository emailChangeRequestRepository) {
+                        EmailChangeRequestRepository emailChangeRequestRepository,
+                        MeterRegistry meterRegistry) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.resetTokenRepository = resetTokenRepository;
         this.emailChangeRequestRepository = emailChangeRequestRepository;
+        this.deleted = new LabeledCounter(meterRegistry, METRIC,
+                "Rows the nightly token cleanup deleted, by kind", "{row}",
+                KIND, List.of(REFRESH_TOKEN, RESET_CODE, EMAIL_CHANGE));
     }
 
     /**
@@ -53,6 +67,9 @@ public class TokenCleanup {
         int refreshTokens = refreshTokenRepository.deleteAllExpiredBefore(now);
         int resetCodes = resetTokenRepository.deleteAllCreatedBefore(codeCutoff);
         int emailChanges = emailChangeRequestRepository.deleteAllCreatedBefore(codeCutoff);
+        deleted.increment(REFRESH_TOKEN, refreshTokens);
+        deleted.increment(RESET_CODE, resetCodes);
+        deleted.increment(EMAIL_CHANGE, emailChanges);
         if (refreshTokens > 0 || resetCodes > 0 || emailChanges > 0) {
             log.info("Token cleanup removed {} refresh tokens, {} reset codes, {} email-change requests",
                     refreshTokens, resetCodes, emailChanges);

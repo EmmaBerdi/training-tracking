@@ -108,7 +108,8 @@ class ExerciseImageServiceTest {
         MockMultipartFile tooBig = upload(new byte[ExerciseImage.MAX_BYTES + 1], "image/jpeg");
 
         assertThatThrownBy(() -> exerciseImageService.store(userId, tooBig))
-                .isInstanceOf(ResponseStatusException.class)
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode())
+                        .isEqualTo(HttpStatus.CONTENT_TOO_LARGE))
                 .hasMessageContaining("at most");
     }
 

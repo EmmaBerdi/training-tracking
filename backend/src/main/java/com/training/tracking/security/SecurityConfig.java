@@ -2,6 +2,7 @@ package com.training.tracking.security;
 
 import com.training.tracking.repository.UserRepository;
 import com.training.tracking.security.AuthRateLimitFilter.Limit;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +31,11 @@ import java.util.Map;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    // The limits' names, which are also the values of auth.rate_limited's "limit" label.
+    private static final String LOGIN_LIMIT = "login";
+    private static final String PASSWORD_RESET_LIMIT = "password-reset";
+    private static final String INVITATION_LIMIT = "invitation";
 
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
@@ -80,7 +86,8 @@ public class SecurityConfig {
                                                    JwtService jwtService,
                                                    AuthRateLimiter rateLimiter,
                                                    AdminAccess adminAccess,
-                                                   UserRepository userRepository) throws Exception {
+                                                   UserRepository userRepository,
+                                                   MeterRegistry meterRegistry) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
@@ -95,7 +102,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").access(adminAccess)
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(this::unauthorized))
-                .addFilterBefore(authRateLimitFilter(rateLimiter), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(authRateLimitFilter(rateLimiter, meterRegistry), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, userRepository), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
@@ -104,16 +111,16 @@ public class SecurityConfig {
      * Both reset steps share one limit, so asking for fresh codes doesn't buy more guesses; the two
      * invitation steps likewise.
      */
-    private AuthRateLimitFilter authRateLimitFilter(AuthRateLimiter rateLimiter) {
-        Limit passwordReset = new Limit("password-reset", passwordResetMaxAttempts, passwordResetWindow);
-        Limit invitation = new Limit("invitation", invitationMaxAttempts, invitationWindow);
+    private AuthRateLimitFilter authRateLimitFilter(AuthRateLimiter rateLimiter, MeterRegistry meterRegistry) {
+        Limit passwordReset = new Limit(PASSWORD_RESET_LIMIT, passwordResetMaxAttempts, passwordResetWindow);
+        Limit invitation = new Limit(INVITATION_LIMIT, invitationMaxAttempts, invitationWindow);
         Map<String, Limit> limitsByPath = Map.of(
-                "/api/auth/login", new Limit("login", loginMaxAttempts, loginWindow),
+                "/api/auth/login", new Limit(LOGIN_LIMIT, loginMaxAttempts, loginWindow),
                 "/api/auth/password-reset/request", passwordReset,
                 "/api/auth/password-reset/confirm", passwordReset,
                 "/api/auth/invitation/lookup", invitation,
                 "/api/auth/invitation/accept", invitation);
-        return new AuthRateLimitFilter(rateLimiter, limitsByPath, clientIpHeader);
+        return new AuthRateLimitFilter(rateLimiter, limitsByPath, clientIpHeader, meterRegistry);
     }
 
     private void unauthorized(HttpServletRequest request,

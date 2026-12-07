@@ -71,6 +71,45 @@ so set them in `deploy/.env` first.
   `docker stats --no-stream training-otel-collector-1` stays well under its 150 MiB limit.
 - [ ] #134 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env stop otel-collector`:
   the app still loads, logs in and saves a workout through the tunnel. Then `start otel-collector`.
+  Once the backend exports (#121), its log must show no errors or delays while the collector is
+  stopped.
+- [ ] #135 — Start the observability backends once, from the checked-out release, as in
+  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134); the 5 GB
+  telemetry filesystem (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed
+  there, then `df -h /srv/observability/data` shows it on a `/dev/loop` device);
+  `sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus`;
+  `sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki`;
+  `docker compose -f deploy/observability/docker-compose.yml up -d`. `curl -s
+  http://127.0.0.1:9090/-/ready`, `…:3200/ready` and `…:3100/ready` all answer ready, and
+  `docker compose -f deploy/observability/docker-compose.yml ps` shows prometheus and node-exporter
+  `(healthy)` with no restarts.
+- [ ] #135 — Copy the datasources into Grafana and restart it:
+  `sudo install -m 644 -o root -g grafana deploy/observability/grafana/provisioning/datasources/observability.yaml /etc/grafana/provisioning/datasources/`,
+  then `sudo systemctl restart grafana-server`. In Grafana, Connections → Data sources:
+  Prometheus, Tempo and Loki each pass "Save & test", the previous default datasource is still the
+  default, and existing dashboards are unchanged.
+- [ ] #135 — In Grafana Explore → Prometheus, `node_load1` and `node_hwmon_temp_celsius` (or
+  `node_thermal_zone_temp`) show the Pi's own values. `ss -tln | grep -E ':(9090|3200|3100|9100)\b'`
+  lists only `127.0.0.1` addresses (9100 not at all).
+- [ ] #135 — After the next deploy, `journalctl -u training-deploy` shows no `warning: … differs
+  from the repo` line (if it does, the deploy user can't read `/etc/grafana/provisioning/datasources/`
+  or the copy is stale), and `docker ps` shows the observability containers' uptime unchanged.
+- [ ] #135 — A week later: `sudo du -sh /srv/observability/data/*` and `docker stats --no-stream`;
+  note the numbers on #128.
+- [ ] #137 — `docker info --format '{{.DockerRootDir}} {{.LoggingDriver}}'` prints
+  `/var/lib/docker json-file` (the log agent mounts that directory), and
+  `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps log-agent` shows
+  `(healthy)`. `docker compose … logs backend` now shows JSON lines.
+- [ ] #137 — In Grafana Explore → Loki, the `service_name` label lists `training-backend`,
+  `training-nginx`, `training-postgres`, `training-tunnel` and `training-otel-collector`, and the
+  only labels are `service_name` and `deployment_environment_name`.
+- [ ] #137 — Let a calendar app fetch the feed (or open the feed link once):
+  `{service_name="training-nginx"} |= "calendar"` shows `GET /api/calendar/{token}.ics 200`,
+  never the token. `{service_name=~"training-.+"} |= "@"` shows no email address.
+- [ ] #137 — Once the backend traces (#121): a backend log line has a Tempo link to its trace, and
+  that trace's "Logs for this span" finds the line again.
+- [ ] #137 — A week later: `docker stats --no-stream training-log-agent-1` stays well under its
+  150 MiB limit, and `docker compose … logs log-agent` shows no `Refusing data`.
 - [ ] #138 — Compare the backend's startup line and memory with the ones noted before the
   release, and add both pairs to PR #138 (on the Mac it was about +0.65 s and +75 MiB).
 - [ ] #138 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps` shows the
@@ -84,6 +123,12 @@ so set them in `deploy/.env` first.
   minute: it answers as fast as before. The backend logs about one export error per minute and per
   span batch, nothing else. Start the collector again: new traces arrive without restarting the
   backend.
+- [ ] #139 — Log in once with a wrong password, then correctly, and save a plan edit. A minute
+  later Grafana's Explore with Prometheus shows `auth_login_total` with `outcome`
+  `invalid_credentials` and `success` increased, `state_save_seconds_count{outcome="success"}`, and
+  `auth_refresh_total`, `auth_rate_limited_total`, `images_upload_total` and
+  `token_cleanup_deleted_total` with a series per value (at 0 where nothing happened). None of
+  them has a label other than those listed in `docs/BACKEND.md` plus the resource labels.
 - [ ] #140 — Open the app on the iPhone, then in Grafana's Explore with Tempo search
   `{resource.service.name="training-frontend" && name="GET /api/state"}`: the trace goes on into
   `training-backend` and its `SELECT …` spans. No span shows a UUID, the calendar-feed token, a

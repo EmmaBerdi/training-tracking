@@ -1,6 +1,6 @@
 # Production stack for the Raspberry Pi: Postgres, the backend, nginx (static frontend + /api
-# reverse proxy), the Cloudflare tunnel that publishes it and the OpenTelemetry Collector. See
-# docs/DEPLOY-PI.md.
+# reverse proxy), the Cloudflare tunnel that publishes it, the OpenTelemetry Collector and the log
+# agent that ships the containers' logs to it. See docs/DEPLOY-PI.md.
 #
 #   docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env up -d --build
 #
@@ -14,10 +14,37 @@
 
 name: training
 
+# Rotated, so container logs can't fill the SD card. The `labels` option writes the compose service
+# name into every line, which is how the log agent picks the containers it ships to Loki and names
+# them (log-agent.yaml), without access to the Docker socket.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+    labels: com.docker.compose.service
+
+# What otel-collector and log-agent share: one image with a build target each, and the same
+# memory sizing. 150m matches memory_limiter in both configs (hard limit 100 MiB of heap, about
+# 50 MiB more for the process), so each refuses data before the kernel kills it. GOMEMLIMIT makes
+# the Go GC work harder near it; the memory_limiter README recommends 80 % of the hard limit.
+x-otelcol: &otelcol
+  restart: unless-stopped
+  mem_limit: 150m
+  environment:
+    GOMEMLIMIT: 80MiB
+  healthcheck:
+    test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+
 services:
   postgres:
     image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${DB_NAME:-training_tracking}
       POSTGRES_USER: ${DB_USER:-training}
@@ -34,7 +61,10 @@ services:
     build:
       context: ../backend
     restart: unless-stopped
+    logging: *logging
     environment:
+      # JSON lines on stdout for the log agent; a local `spring-boot:run` keeps the readable text.
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-training_tracking}
@@ -95,6 +125,7 @@ services:
         # in deploy/.env to build the app without it.
         VITE_OTLP_ENDPOINT: ${VITE_OTLP_ENDPOINT-/otlp}
     restart: unless-stopped
+    logging: *logging
     ports:
       - '127.0.0.1:${HOST_PORT:-8090}:80'
     volumes:
@@ -107,6 +138,7 @@ services:
   tunnel:
     image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     restart: unless-stopped
+    logging: *logging
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
     depends_on:
       - frontend
@@ -115,32 +147,42 @@ services:
   # the external `telemetry` network to reach Prometheus, Tempo and Loki in the observability
   # project. Nothing depends_on it: the app runs the same with it stopped.
   otel-collector:
+    <<: *otelcol
     build:
-      # deploy/ for otel-collector.yaml; the Dockerfile's .dockerignore keeps .env out of the context.
+      # deploy/ for the configs; the Dockerfile's .dockerignore keeps .env out of the context.
       context: .
       dockerfile: otel-collector/Dockerfile
-    restart: unless-stopped
-    # Matched to memory_limiter in otel-collector.yaml (hard limit 100 MiB of heap, about 50 MiB
-    # more for the process), so the collector refuses data before the kernel kills it. GOMEMLIMIT
-    # makes the Go GC work harder near it; the memory_limiter README recommends 80 % of the hard
-    # limit.
-    mem_limit: 150m
-    environment:
-      GOMEMLIMIT: 80MiB
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+      target: collector
+    # Labelled, so its own lines reach Loki through itself. When Loki is down those lines are its
+    # export errors, which then queue up too; the bounded queue caps that, so it's accepted.
+    logging: *logging
+    networks:
+      - default
+      - telemetry
+
+  # Ships the logs of the services above to otel-collector (log-agent.yaml). Root on purpose, as
+  # the only container that may read Docker's log files; everything else about it is locked down:
+  # read-only, no capabilities but reading past file permissions, no ports, no Docker socket.
+  log-agent:
+    <<: *otelcol
+    build:
+      context: .
+      dockerfile: otel-collector/Dockerfile
+      target: log-agent
+    user: '0:0'
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ['no-new-privileges:true']
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - log-agent-data:/var/lib/otelcol/file_storage
+    # Rotated like the rest, but without the label: its own lines would loop back through it.
     logging:
       driver: json-file
       options:
         max-size: 10m
         max-file: '3'
-    networks:
-      - default
-      - telemetry
 
 networks:
   # Created once by hand (`docker network create telemetry`), shared with the observability project.
@@ -149,3 +191,4 @@ networks:
 
 volumes:
   postgres-data:
+  log-agent-data:

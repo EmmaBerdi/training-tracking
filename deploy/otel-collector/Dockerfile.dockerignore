@@ -1,2 +1,3 @@
 *
 !otel-collector.yaml
+!log-agent.yaml
