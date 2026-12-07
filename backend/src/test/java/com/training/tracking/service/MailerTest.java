@@ -1,5 +1,6 @@
 package com.training.tracking.service;
 
+import com.training.tracking.observability.Outcomes;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -53,12 +54,12 @@ class MailerTest {
         var timers = meterRegistry.find(Mailer.OBSERVATION).timers();
         assertTrue(timers.stream().allMatch(timer -> timer.count() == 0));
         List<String> series = timers.stream()
-                .map(timer -> timer.getId().getTag(Mailer.KIND) + "/" + timer.getId().getTag(Mailer.OUTCOME))
+                .map(timer -> timer.getId().getTag(Mailer.KIND) + "/" + timer.getId().getTag(Outcomes.LABEL))
                 .sorted()
                 .toList();
-        assertEquals(List.of("email_change/failed", "email_change/sent", "email_change_notice/failed",
-                "email_change_notice/sent", "invitation/failed", "invitation/sent", "reset/failed", "reset/sent"),
-                series);
+        assertEquals(List.of("email_change/error", "email_change/success", "email_change_notice/error",
+                "email_change_notice/success", "invitation/error", "invitation/success", "reset/error",
+                "reset/success"), series);
     }
 
     @Test
@@ -180,7 +181,7 @@ class MailerTest {
         assertEquals(Mailer.OBSERVATION, context.getName());
         assertNull(context.getError());
         assertEquals("reset", context.getLowCardinalityKeyValue(Mailer.KIND).getValue());
-        assertEquals(Mailer.SENT, context.getLowCardinalityKeyValue(Mailer.OUTCOME).getValue());
+        assertEquals(Outcomes.SUCCESS, context.getLowCardinalityKeyValue(Outcomes.LABEL).getValue());
         assertTrue(context.getAllKeyValues().stream()
                 .noneMatch(kv -> kv.getValue().contains("user@example.com") || kv.getValue().contains("Training")));
     }
@@ -195,7 +196,7 @@ class MailerTest {
 
         assertEquals(1, observed.size());
         assertTrue(observed.get(0).getError() instanceof MailSendException);
-        assertEquals(Mailer.FAILED, observed.get(0).getLowCardinalityKeyValue(Mailer.OUTCOME).getValue());
+        assertEquals(Outcomes.ERROR, observed.get(0).getLowCardinalityKeyValue(Outcomes.LABEL).getValue());
     }
 
     private static ObservationRegistry recordingRegistry(List<Observation.Context> observed) {

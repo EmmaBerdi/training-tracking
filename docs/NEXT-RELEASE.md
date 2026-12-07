@@ -76,7 +76,9 @@ so set them in `deploy/.env` first.
 - [ ] #134 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env stop otel-collector`:
   the app still loads, logs in and saves a workout through the tunnel. Then `start otel-collector`.
 - [ ] #135 — Start the observability backends once, from the checked-out release, as in
-  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134);
+  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134); the 5 GB
+  telemetry filesystem (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed
+  there, then `df -h /srv/observability/data` shows it on a `/dev/loop` device);
   `sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus`;
   `sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki`;
   `docker compose -f deploy/observability/docker-compose.yml up -d`. `curl -s
@@ -117,15 +119,15 @@ so set them in `deploy/.env` first.
 - [ ] #138 — Open the app once, then in Grafana's Explore with Tempo search
   `{resource.service.name="training-backend"}`: a `GET /api/state` trace has its `SELECT …` spans
   below it. No span shows an email address, a UUID from the URL or the calendar-feed token, and
-  the Prometheus metric `http_server_request_duration_seconds_bucket` carries `service_version`
-  with the release number.
+  in Prometheus `target_info{job="training-backend"}` carries `service_version` with the release
+  number (the request metrics themselves don't, see #135).
 - [ ] #138 — Stop the collector (`docker compose … stop otel-collector`) and use the app for a
   minute: it answers as fast as before. The backend logs about one export error per minute and per
   span batch, nothing else. Start the collector again: new traces arrive without restarting the
   backend.
 - [ ] #139 — Log in once with a wrong password, then correctly, and save a plan edit. A minute
   later Grafana's Explore with Prometheus shows `auth_login_total` with `outcome`
-  `invalid_credentials` and `success` increased, `state_save_seconds_count{outcome="ok"}`, and
+  `invalid_credentials` and `success` increased, `state_save_seconds_count{outcome="success"}`, and
   `auth_refresh_total`, `auth_rate_limited_total`, `images_upload_total` and
   `token_cleanup_deleted_total` with a series per value (at 0 where nothing happened). None of
   them has a label other than those listed in `docs/BACKEND.md` plus the resource labels.

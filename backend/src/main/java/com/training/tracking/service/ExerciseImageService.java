@@ -1,10 +1,10 @@
 package com.training.tracking.service;
 
 import com.training.tracking.domain.ExerciseImage;
+import com.training.tracking.observability.Outcomes;
 import com.training.tracking.repository.ExerciseImageRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.unit.DataSize;
@@ -86,17 +86,17 @@ public class ExerciseImageService {
         });
     }
 
-    /** Every refusal on the way to a stored upload is a ResponseStatusException; its status says which. */
+    /** Counts each upload once: by the outcome its refusal names, or as an error if something broke. */
     private ExerciseImage counted(Supplier<ExerciseImage> upload) {
         try {
             ExerciseImage image = upload.get();
-            uploadMetrics.record(ImageUploadMetrics.OK);
+            uploadMetrics.record(Outcomes.SUCCESS);
             return image;
-        } catch (ResponseStatusException ex) {
-            HttpStatusCode status = ex.getStatusCode();
-            uploadMetrics.record(status.isSameCodeAs(HttpStatus.CONTENT_TOO_LARGE) ? ImageUploadMetrics.TOO_LARGE
-                    : status.isSameCodeAs(HttpStatus.CONFLICT) ? ImageUploadMetrics.QUOTA
-                    : ImageUploadMetrics.INVALID);
+        } catch (RefusedUpload ex) {
+            uploadMetrics.record(ex.outcome);
+            throw ex;
+        } catch (RuntimeException ex) {
+            uploadMetrics.record(Outcomes.ERROR);
             throw ex;
         }
     }
@@ -204,7 +204,7 @@ public class ExerciseImageService {
         }
         collectOrphans(userId);
         if (!fitsQuota(userId, incomingBytes)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "image quota reached: at most "
+            throw new RefusedUpload(HttpStatus.CONFLICT, ImageUploadMetrics.QUOTA, "image quota reached: at most "
                     + maxCount + " images and " + maxTotalSize.toMegabytes() + " MB per user");
         }
     }
@@ -224,17 +224,17 @@ public class ExerciseImageService {
 
     private static byte[] readChecked(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw badRequest("no image uploaded");
+            throw invalidUpload("no image uploaded");
         }
         if (file.getSize() > ExerciseImage.MAX_BYTES) {
             // 413 like a body over the multipart limit (UploadLimitHandler), so too large is one status.
-            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,
+            throw new RefusedUpload(HttpStatus.CONTENT_TOO_LARGE, ImageUploadMetrics.TOO_LARGE,
                     "image must be at most " + (ExerciseImage.MAX_BYTES / 1024) + " KB");
         }
         try {
             return file.getBytes();
         } catch (IOException ex) {
-            throw badRequest("could not read the uploaded image");
+            throw invalidUpload("could not read the uploaded image");
         }
     }
 
@@ -248,7 +248,7 @@ public class ExerciseImageService {
         try (ImageInputStream stream = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
             if (!readers.hasNext()) {
-                throw badRequest("unsupported image format — use JPEG or PNG");
+                throw invalidUpload("unsupported image format — use JPEG or PNG");
             }
             ImageReader reader = readers.next();
             try {
@@ -256,19 +256,19 @@ public class ExerciseImageService {
                 String contentType = CONTENT_TYPE_BY_FORMAT
                         .get(reader.getFormatName().toLowerCase(Locale.ROOT));
                 if (contentType == null) {
-                    throw badRequest("unsupported image format — use JPEG or PNG");
+                    throw invalidUpload("unsupported image format — use JPEG or PNG");
                 }
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 if ((long) width * height > MAX_PIXELS) {
-                    throw badRequest("image is too large: " + width + "x" + height);
+                    throw invalidUpload("image is too large: " + width + "x" + height);
                 }
                 return new Format(contentType, width, height);
             } finally {
                 reader.dispose();
             }
         } catch (IOException ex) {
-            throw badRequest("could not read the uploaded image");
+            throw invalidUpload("could not read the uploaded image");
         }
     }
 
@@ -277,5 +277,20 @@ public class ExerciseImageService {
 
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static RefusedUpload invalidUpload(String message) {
+        return new RefusedUpload(HttpStatus.BAD_REQUEST, ImageUploadMetrics.INVALID, message);
+    }
+
+    /** An upload turned down, with the {@code images.upload} outcome it counts as. */
+    private static final class RefusedUpload extends ResponseStatusException {
+
+        private final String outcome;
+
+        RefusedUpload(HttpStatus status, String outcome, String reason) {
+            super(status, reason);
+            this.outcome = outcome;
+        }
     }
 }

@@ -90,8 +90,11 @@ class DomainMetricsFlowTest {
 
     @Test
     void planSavesAreTimedByOutcome() {
-        long ok = saves("ok");
-        long conflict = saves("conflict_409");
+        assertThat(meterRegistry.find("state.save").timers())
+                .extracting(timer -> timer.getId().getTag("outcome"))
+                .containsExactlyInAnyOrder("success", "conflict", "invalid", "error");
+        long success = saves("success");
+        long conflict = saves("conflict");
         long invalid = saves("invalid");
 
         assertThat(putState(state(0L)).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -104,8 +107,8 @@ class DomainMetricsFlowTest {
         // Reading the state is no save.
         restTemplate.exchange("/api/state", HttpMethod.GET, new HttpEntity<>(bearer()), String.class);
 
-        assertThat(saves("ok")).isEqualTo(ok + 1);
-        assertThat(saves("conflict_409")).isEqualTo(conflict + 1);
+        assertThat(saves("success")).isEqualTo(success + 1);
+        assertThat(saves("conflict")).isEqualTo(conflict + 1);
         assertThat(saves("invalid")).isEqualTo(invalid + 2);
         assertThat(meterRegistry.find("state.save").timers())
                 .allSatisfy(timer -> assertThat(tagKeys(timer)).containsExactly("outcome"));
@@ -115,8 +118,8 @@ class DomainMetricsFlowTest {
     void uploadsAreCountedByOutcome() throws IOException, InterruptedException {
         assertThat(meterRegistry.find("images.upload").counters())
                 .extracting(counter -> counter.getId().getTag("outcome"))
-                .containsExactlyInAnyOrder("ok", "too_large", "invalid", "quota");
-        long ok = uploads("ok");
+                .containsExactlyInAnyOrder("success", "too_large", "invalid", "quota", "error");
+        long success = uploads("success");
         long tooLarge = uploads("too_large");
         long invalid = uploads("invalid");
         long quota = uploads("quota");
@@ -132,7 +135,7 @@ class DomainMetricsFlowTest {
         // Over the 3 MB multipart limit: refused before any controller runs.
         assertThat(uploadOverTheMultipartLimit()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE.value());
 
-        assertThat(uploads("ok")).isEqualTo(ok + 1);
+        assertThat(uploads("success")).isEqualTo(success + 1);
         assertThat(uploads("quota")).isEqualTo(quota + 1);
         assertThat(uploads("invalid")).isEqualTo(invalid + 1);
         assertThat(uploads("too_large")).isEqualTo(tooLarge + 2);
@@ -144,8 +147,8 @@ class DomainMetricsFlowTest {
         MailContent content = new MailContent("Training: Test", "Test", List.of("Hallo,"),
                 new MailContent.Code("123456"), "Gültig für 15 Minuten.", "Kleingedrucktes");
 
-        long sent = mails("reset", "sent");
-        long failed = mails("invitation", "failed");
+        long success = mails("reset", "success");
+        long error = mails("invitation", "error");
 
         doNothing().when(mailSender).send(any(MimeMessage.class));
         for (Mailer.Kind kind : Mailer.Kind.values()) {
@@ -154,8 +157,8 @@ class DomainMetricsFlowTest {
         doThrow(new MailSendException("down")).when(mailSender).send(any(MimeMessage.class));
         assertThat(mailer.send("user@example.com", Mailer.Kind.INVITATION, content)).isFalse();
 
-        assertThat(mails("reset", "sent")).isEqualTo(sent + 1);
-        assertThat(mails("invitation", "failed")).isEqualTo(failed + 1);
+        assertThat(mails("reset", "success")).isEqualTo(success + 1);
+        assertThat(mails("invitation", "error")).isEqualTo(error + 1);
         // One series per kind and outcome, registered at zero on startup and reused by the
         // observation rather than duplicated.
         assertThat(meterRegistry.find(Mailer.OBSERVATION).timers())

@@ -480,8 +480,8 @@ registry isn't part of the OpenTelemetry SDK. The Pi turns both on and sends to 
 `spring.application.name`), `service.version` from `APP_VERSION`, and
 `deployment.environment.name` from `OTEL_RESOURCE_ATTRIBUTES`.
 
-**Traces.** Every trace is kept (parent-based sampling at 100 %), and a W3C `traceparent` header
-from the browser continues its trace. A request's span is named after its route template, e.g.
+**Traces.** Every trace is kept (`always_on`, so a caller's `traceparent` can't switch sampling
+off), and a W3C `traceparent` header from the browser continues its trace. A request's span is named after its route template, e.g.
 `GET /api/calendar/{token}.ics`, and carries `http.route` but no path: the raw path holds the
 calendar-feed token and the external ids (`RouteOnlyServerRequestObservationConvention`;
 `TelemetryFlowTest` checks it). Below it are the JDBC spans from datasource-micrometer, named
@@ -502,21 +502,23 @@ Prometheus names them:
 | `jvm_*`, `process_*`, `system_*`, `logback_events_total` | Memory, GC, threads, CPU, log events by level |
 
 **Domain metrics** say whether the features work. Each label takes only the values listed, named
-constants next to the code that records them. The counters and the `mail_send_seconds` timer start
-at 0 for every value, so the first event shows up in `increase()` and in alerts.
+constants next to the code that records them. `outcome` reads the same on every metric: `success`,
+`error` when something broke on our side, or a reason of its own why the request was refused
+(`Outcomes`). The counters and timers start at 0 for every value, so the first event shows up in
+`increase()` and in alerts.
 
 | Metric | Labels | What |
 |---|---|---|
 | `auth_login_total` | `outcome`: `success`, `invalid_credentials`, `inactive_account` | Logins that reached the password check. `inactive_account` is a correct password for an invited or deactivated account; the caller still gets the same `401`, after the same single bcrypt check, as for a wrong password or an unknown address. A throttled login isn't counted here. |
-| `auth_refresh_total` | `outcome`: `success`, `invalid`, `reuse_detected`, `inactive_account` | Refresh-token exchanges. `invalid` covers a missing, unknown, revoked or expired token alike (one conditional `UPDATE` can't tell them apart). `reuse_detected` is a rotated token presented again, which revokes its family: a stolen token, or a client bug. |
+| `auth_refresh_total` | `outcome`: `success`, `invalid_token`, `reuse_detected`, `inactive_account` | Refresh-token exchanges. `invalid_token` covers a missing, unknown, revoked or expired token alike (one conditional `UPDATE` can't tell them apart). `reuse_detected` is a rotated token presented again, which revokes its family: a stolen token, or a client bug. |
 | `auth_rate_limited_total` | `limit`: `login`, `password-reset`, `invitation` | Requests refused with `429` by [the rate limits](#rate-limits) |
-| `mail_send_seconds_{count,sum}`, `mail_send_max_seconds` | `kind`: `reset`, `invitation`, `email_change`, `email_change_notice`; `outcome`: `sent`, `failed` | SMTP round trips. Without a mail host nothing is sent and nothing is counted. |
-| `state_save_seconds_{count,sum}`, `state_save_max_seconds` | `outcome`: `ok`, `conflict_409`, `invalid`, `error` | `PUT /api/state`. `invalid` is any other `4xx`, including a body refused by `@Valid` before the controller runs; `error` is a `5xx`. A span of the same name holds the save's JDBC spans. |
-| `images_upload_total` | `outcome`: `ok`, `too_large`, `invalid`, `quota` | Photo uploads, own and library ones. `too_large` is `413`, from the service's 2 MB check or from the 3 MB multipart limit. |
+| `mail_send_seconds_{count,sum}`, `mail_send_max_seconds` | `kind`: `reset`, `invitation`, `email_change`, `email_change_notice`; `outcome`: `success`, `error` | SMTP round trips. Without a mail host nothing is sent and nothing is counted. |
+| `state_save_seconds_{count,sum}`, `state_save_max_seconds` | `outcome`: `success`, `conflict`, `invalid`, `error` | `PUT /api/state`. `conflict` is the `409` of a save another device beat; `invalid` is any other `4xx`, including a body refused by `@Valid` before the controller runs; `error` is a `5xx`. A span of the same name holds the save's JDBC spans. |
+| `images_upload_total` | `outcome`: `success`, `too_large`, `invalid`, `quota`, `error` | Photo uploads, own and library ones. `too_large` is `413`, from the service's 2 MB check or from the 3 MB multipart limit. |
 | `token_cleanup_deleted_total` | `kind`: `refresh_token`, `reset_code`, `email_change` | Rows the nightly `TokenCleanup` deleted |
 
-Micrometer's `error` label is dropped from `mail.send` and `state.save`, whose `outcome` already
-says it; their spans keep the exception.
+Micrometer's `error` label is dropped from every timer with an `outcome`, which already says it;
+the spans keep the exception.
 
 No metric label or span attribute holds an email address, user id (internal or external), token
 or request body.
