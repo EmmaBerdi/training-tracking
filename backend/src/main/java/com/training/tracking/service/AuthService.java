@@ -5,6 +5,7 @@ import com.training.tracking.domain.User;
 import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.observability.LabeledCounter;
+import com.training.tracking.observability.Outcomes;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
 import com.training.tracking.security.JwtService;
@@ -29,11 +30,10 @@ public class AuthService {
 
     static final String LOGIN_METRIC = "auth.login";
     static final String REFRESH_METRIC = "auth.refresh";
-    static final String OUTCOME = "outcome";
-    static final String SUCCESS = "success";
     static final String INVALID_CREDENTIALS = "invalid_credentials";
     static final String INACTIVE_ACCOUNT = "inactive_account";
-    static final String INVALID = "invalid";
+    /** Unknown, expired, revoked or missing. */
+    static final String INVALID_TOKEN = "invalid_token";
     static final String REUSE_DETECTED = "reuse_detected";
 
     private final UserRepository userRepository;
@@ -57,10 +57,10 @@ public class AuthService {
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
         this.logins = new LabeledCounter(meterRegistry, LOGIN_METRIC,
                 "Login attempts that reached the password check, by outcome", "{attempt}",
-                OUTCOME, List.of(SUCCESS, INVALID_CREDENTIALS, INACTIVE_ACCOUNT));
+                Outcomes.LABEL, List.of(Outcomes.SUCCESS, INVALID_CREDENTIALS, INACTIVE_ACCOUNT));
         this.refreshes = new LabeledCounter(meterRegistry, REFRESH_METRIC,
                 "Refresh-token exchanges, by outcome", "{attempt}",
-                OUTCOME, List.of(SUCCESS, INVALID, REUSE_DETECTED, INACTIVE_ACCOUNT));
+                Outcomes.LABEL, List.of(Outcomes.SUCCESS, INVALID_TOKEN, REUSE_DETECTED, INACTIVE_ACCOUNT));
     }
 
     @Transactional
@@ -82,7 +82,7 @@ public class AuthService {
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
         AuthSession session = issueTokens(user);
-        logins.increment(SUCCESS);
+        logins.increment(Outcomes.SUCCESS);
         return session;
     }
 
@@ -95,22 +95,22 @@ public class AuthService {
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public AuthSession refresh(String rawRefreshToken) {
         if (rawRefreshToken == null) {
-            throw rejectedRefresh(INVALID);
+            throw rejectedRefresh(INVALID_TOKEN);
         }
         String hash = jwtService.hashToken(rawRefreshToken);
         if (refreshTokenRepository.rotate(hash, Instant.now()) == 0) {
             Optional<RefreshToken> reused = refreshTokenRepository.findByTokenHash(hash)
                     .filter(stored -> stored.getRotatedAt() != null);
             reused.ifPresent(this::revokeReusedFamily);
-            throw rejectedRefresh(reused.isPresent() ? REUSE_DETECTED : INVALID);
+            throw rejectedRefresh(reused.isPresent() ? REUSE_DETECTED : INVALID_TOKEN);
         }
         RefreshToken stored = refreshTokenRepository.findByTokenHash(hash)
-                .orElseThrow(() -> rejectedRefresh(INVALID));
+                .orElseThrow(() -> rejectedRefresh(INVALID_TOKEN));
         if (!stored.getUser().isActive()) {
             throw rejectedRefresh(INACTIVE_ACCOUNT);
         }
         AuthSession session = issueTokens(stored.getUser(), stored.getFamilyId(), stored.getFamilyStartedAt());
-        refreshes.increment(SUCCESS);
+        refreshes.increment(Outcomes.SUCCESS);
         return session;
     }
 

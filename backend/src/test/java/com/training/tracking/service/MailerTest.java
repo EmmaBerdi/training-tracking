@@ -1,5 +1,7 @@
 package com.training.tracking.service;
 
+import com.training.tracking.observability.Outcomes;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
@@ -163,7 +165,7 @@ class MailerTest {
         assertEquals(Mailer.OBSERVATION, context.getName());
         assertNull(context.getError());
         assertEquals("reset", context.getLowCardinalityKeyValue(Mailer.KIND).getValue());
-        assertEquals(Mailer.SENT, context.getLowCardinalityKeyValue(Mailer.OUTCOME).getValue());
+        assertEquals(Outcomes.SUCCESS, context.getLowCardinalityKeyValue(Outcomes.LABEL).getValue());
         assertTrue(context.getAllKeyValues().stream()
                 .noneMatch(kv -> kv.getValue().contains("user@example.com") || kv.getValue().contains("Training")));
     }
@@ -178,7 +180,7 @@ class MailerTest {
 
         assertEquals(1, observed.size());
         assertTrue(observed.get(0).getError() instanceof MailSendException);
-        assertEquals(Mailer.FAILED, observed.get(0).getLowCardinalityKeyValue(Mailer.OUTCOME).getValue());
+        assertEquals(Outcomes.ERROR, observed.get(0).getLowCardinalityKeyValue(Outcomes.LABEL).getValue());
     }
 
     private static ObservationRegistry recordingRegistry(List<Observation.Context> observed) {
@@ -204,6 +206,6 @@ class MailerTest {
     private Mailer mailer(String host, String fromName, ObservationRegistry observationRegistry) {
         var beans = new StaticListableBeanFactory(Map.of("mailSender", sender));
         return new Mailer(beans.getBeanProvider(JavaMailSender.class), new MailLayout("hilfe@example.com"),
-                observationRegistry, host, "noreply@example.com", fromName);
+                observationRegistry, new SimpleMeterRegistry(), host, "noreply@example.com", fromName);
     }
 }

@@ -74,10 +74,10 @@ management:
       service.name: training-backend
       # Set from the release tag by deploy/auto-deploy.sh.
       service.version: ${APP_VERSION:dev}
-  tracing:
-    sampling:
-      # Boot keeps 10 % by default; traffic is tiny, so keep every trace (parent-based).
-      probability: 1.0
+    tracing:
+      # Every trace, whatever an incoming traceparent says. Boot's default keeps 10 % and follows
+      # the caller's sampled flag, so any client could keep its requests out of the traces.
+      sampler: always_on
   observations:
     conventions: open-telemetry
     enable:
