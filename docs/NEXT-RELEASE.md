@@ -58,7 +58,9 @@ so set them in `deploy/.env` first.
   exercise "Pause nach jedem Satz" of 60 s, log its first set on the iPhone: the rest bar counts
   down and beeps; after its last set it does not start.
 - [ ] #135 — Start the observability backends once, from the checked-out release, as in
-  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134);
+  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134); the 5 GB
+  telemetry filesystem (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed
+  there, then `df -h /srv/observability/data` shows it on a `/dev/loop` device);
   `sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus`;
   `sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki`;
   `docker compose -f deploy/observability/docker-compose.yml up -d`. `curl -s

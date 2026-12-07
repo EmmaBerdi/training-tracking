@@ -42,7 +42,8 @@ compactor:
   delete_request_store: filesystem
 
 # A brake on a runaway client, not a disk bound: Loki has no size-based retention, and 2 MB/s is
-# ~170 GB a day. What protects the disk is Loki refusing writes above 90 % usage, and the disk alert.
+# ~170 GB a day. What protects the disk is the 5 GB filesystem the data lives on, Loki refusing
+# writes above 90 % of it (ingester.wal-disk-full-threshold), and the disk alert.
 limits_config:
   retention_period: 336h
   ingestion_rate_mb: 2
