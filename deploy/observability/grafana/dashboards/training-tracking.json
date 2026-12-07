@@ -1,7 +1,7 @@
 {
   "uid": "training-tracking",
   "title": "Training Tracking",
-  "description": "Is it up, is it fast, is it failing, and why. Provisioned from deploy/observability/grafana/provisioning/dashboards/ in the repo; change it there, not in the UI.",
+  "description": "Is it up, is it fast, is it failing, and why. Imported from deploy/observability/grafana/dashboards/ in the repo as a starting point; edited in Grafana since.",
   "tags": [
     "training-tracking",
     "provisioned"

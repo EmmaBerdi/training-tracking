@@ -600,8 +600,7 @@ In Grafana, **Connections → Data sources**, each of the three should pass **Sa
 **Explore → Prometheus**, `node_load1`, for the Pi's own metrics.
 
 **After every change to the file in the repo, copy it again** the same way. `auto-deploy.sh`
-compares the copies in `/etc/grafana/provisioning/datasources/`, `…/alerting/` and the dashboard
-provider in `…/dashboards/` with the repo
+compares the copies in `/etc/grafana/provisioning/datasources/` and `…/alerting/` with the repo
 after each deploy and logs `warning: … is missing or differs from the repo` to
 `journalctl -u training-deploy` when they don't match.
 
@@ -614,26 +613,16 @@ open the trace), domain metrics, frontend (Web Vitals p75 against web.dev's thre
 the latest failing API calls from Tempo), JVM and Hikari, the Pi (CPU, RAM, disk use, SD-card writes, temperature), the
 collector, and logs and traces. The *Environment* and *Log service* pickers at the top filter it.
 
-The JSON lives in the repo
-(`deploy/observability/grafana/provisioning/dashboards/training-tracking.json`) and is read-only in
-Grafana: a change goes through a PR. Unlike the datasources it needs no copy by hand:
-`auto-deploy.sh` copies it to `/srv/observability/dashboards` after every deploy, as the deploy
-user, and Grafana re-reads that directory every minute, so a released dashboard change shows up
-without a restart. Only the provider file that points Grafana there is copied once:
+The repo's `deploy/observability/grafana/dashboards/training-tracking.json` is a starting point,
+not provisioned: import it once and from then on the dashboard belongs to Grafana, edited and saved
+in the UI like any other. In Grafana, **Dashboards → New → Import**, upload the file, pick the
+folder *Training Tracking* (create it first) and import. Its panels find the datasources above by
+their fixed uids.
 
-```bash
-sudo install -d -o berdi-websites -g berdi-websites -m 755 /srv/observability/dashboards
-sudo install -m 644 -o root -g grafana \
-  deploy/observability/grafana/provisioning/dashboards/training-tracking.yaml \
-  /etc/grafana/provisioning/dashboards/
-sudo systemctl restart grafana-server
-```
-
-The dashboard appears with the next deploy (or copy the JSON into the directory once by hand).
-The drift check covers the provider file too; a missing or unwritable dashboards directory logs
-`warning: /srv/observability/dashboards is missing or not writable` instead. To try a dashboard
-change before a release, edit it in a copy (Grafana's *Save as*), export the JSON into the repo,
-and open a PR.
+Grafana keeps the dashboard in its own database, which the backup doesn't cover; to keep a
+changed version, **Export → Export as JSON** and commit it over the file in the repo. Importing
+the file again offers to overwrite the dashboard by its uid `training-tracking`, which replaces
+every change made in the UI since.
 
 ### Updating
 
