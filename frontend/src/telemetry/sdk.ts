@@ -1,9 +1,5 @@
 import { SeverityNumber, context, propagation, trace } from '@opentelemetry/api';
-import {
-  ExportResultCode,
-  W3CTraceContextPropagator,
-  type ExportResult,
-} from '@opentelemetry/core';
+import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import {
   AggregationTemporalityPreference,
@@ -14,24 +10,12 @@ import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { DocumentLoadInstrumentation } from '@opentelemetry/instrumentation-document-load';
 import { FetchInstrumentation } from '@opentelemetry/instrumentation-fetch';
 import { defaultResource, resourceFromAttributes } from '@opentelemetry/resources';
-import {
-  BatchLogRecordProcessor,
-  LoggerProvider,
-  type ReadableLogRecord,
-} from '@opentelemetry/sdk-logs';
-import {
-  MeterProvider,
-  PeriodicExportingMetricReader,
-  type ResourceMetrics,
-} from '@opentelemetry/sdk-metrics';
-import {
-  BatchSpanProcessor,
-  StackContextManager,
-  TracerProvider,
-  type ReadableSpan,
-} from '@opentelemetry/sdk-trace';
+import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
+import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { BatchSpanProcessor, StackContextManager, TracerProvider } from '@opentelemetry/sdk-trace';
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from 'web-vitals';
 import { apiBase } from '../api/base';
+import { capCalls, dropWhenOffline } from './limits';
 import { errorAttributes, scrubSpan } from './scrub';
 
 const SERVICE_NAME = 'training-frontend';
@@ -47,37 +31,14 @@ const ERROR_BODY = {
   unhandledRejection: 'Unhandled promise rejection',
 } as const;
 
-const DROPPED: ExportResult = { code: ExportResultCode.FAILED };
-
-// Offline, a batch is dropped at once instead of retried: telemetry must never queue up next to
-// the offline log queue (#25), and nothing is kept for later.
-
-class SpanExporter extends OTLPTraceExporter {
-  override export(spans: ReadableSpan[], done: (result: ExportResult) => void): void {
-    if (!navigator.onLine) return done(DROPPED);
-    super.export(spans.map(scrubSpan), done);
-  }
-}
-
-class MetricExporter extends OTLPMetricExporter {
-  override export(metrics: ResourceMetrics, done: (result: ExportResult) => void): void {
-    if (!navigator.onLine) return done(DROPPED);
-    super.export(metrics, done);
-  }
-}
-
-class LogExporter extends OTLPLogExporter {
-  override export(logs: ReadableLogRecord[], done: (result: ExportResult) => void): void {
-    if (!navigator.onLine) return done(DROPPED);
-    super.export(logs, done);
-  }
-}
-
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Seconds, with the "good" and "poor" thresholds of web.dev as bucket boundaries. */
+/**
+ * Seconds, with the "good" and "poor" thresholds of web.dev as bucket boundaries. The collector
+ * pins them (filter/browser and transform/browser in deploy/otel-collector.yaml): change both.
+ */
 const LOAD_BUCKETS = [0.1, 0.25, 0.5, 0.8, 1, 1.8, 2.5, 3, 4, 6, 10];
 const INP_BUCKETS = [0.05, 0.1, 0.2, 0.3, 0.5, 1, 2];
 const CLS_BUCKETS = [0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1];
@@ -101,7 +62,9 @@ export function startTelemetry(endpoint: string): void {
       resource,
       spanProcessors: [
         new BatchSpanProcessor({
-          exporter: new SpanExporter({ url: url('traces') }),
+          exporter: dropWhenOffline(new OTLPTraceExporter({ url: url('traces') }), (spans) =>
+            spans.map(scrubSpan),
+          ),
           maxExportBatchSize: MAX_EXPORT_BATCH,
           maxQueueSize: MAX_QUEUE,
         }),
@@ -128,10 +91,12 @@ export function startTelemetry(endpoint: string): void {
         new PeriodicExportingMetricReader({
           // Delta: every page load is a short-lived writer, and the collector adds them up into
           // one cumulative series (delta_to_cumulative in deploy/otel-collector.yaml).
-          exporter: new MetricExporter({
-            url: url('metrics'),
-            temporalityPreference: AggregationTemporalityPreference.DELTA,
-          }),
+          exporter: dropWhenOffline(
+            new OTLPMetricExporter({
+              url: url('metrics'),
+              temporalityPreference: AggregationTemporalityPreference.DELTA,
+            }),
+          ),
           exportIntervalMillis: METRIC_EXPORT_INTERVAL_MS,
         }),
       ],
@@ -160,23 +125,21 @@ export function startTelemetry(endpoint: string): void {
       resource,
       processors: [
         new BatchLogRecordProcessor({
-          exporter: new LogExporter({ url: url('logs') }),
+          exporter: dropWhenOffline(new OTLPLogExporter({ url: url('logs') })),
           maxExportBatchSize: MAX_EXPORT_BATCH,
           maxQueueSize: MAX_QUEUE,
         }),
       ],
     });
     const logger = loggerProvider.getLogger(SERVICE_NAME);
-    let errorsReported = 0;
-    const reportError = (body: string, error: unknown) => {
-      if (errorsReported++ >= MAX_ERRORS_PER_PAGE) return;
+    const reportError = capCalls(MAX_ERRORS_PER_PAGE, (body: string, error: unknown) =>
       logger.emit({
         severityNumber: SeverityNumber.ERROR,
         severityText: 'ERROR',
         body,
         attributes: errorAttributes(error),
-      });
-    };
+      }),
+    );
     window.addEventListener('error', (event) => reportError(ERROR_BODY.uncaught, event.error));
     window.addEventListener('unhandledrejection', (event) =>
       reportError(ERROR_BODY.unhandledRejection, event.reason),
