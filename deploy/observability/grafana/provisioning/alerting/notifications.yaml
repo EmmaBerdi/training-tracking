@@ -20,7 +20,7 @@ templates:
     # by name, so one push is about one rule.
     template: |
       {{ define "training.ntfy" -}}
-      {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}{{ with .CommonLabels.rulename }} ({{ . }}){{ end }}, {{ .CommonLabels.severity }}{{ if gt (len .Alerts) 1 }}, {{ len .Alerts }} instances{{ end }}
+      {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}, {{ .CommonLabels.severity }}{{ if gt (len .Alerts) 1 }}, {{ len .Alerts }} instances{{ end }}
       {{ with index .Alerts 0 }}{{ if .PanelURL }}{{ .PanelURL }}{{ else }}{{ .DashboardURL }}{{ end }}{{ end }}
       {{- end }}
 

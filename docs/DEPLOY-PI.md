@@ -646,13 +646,14 @@ through [ntfy](https://ntfy.sh) when one fires, and again when it resolves. The 
 |---|---|---|
 | Backend down | critical | no metrics from the backend for 5 minutes while the collector is reporting |
 | Tunnel down | critical | cloudflared has logged errors for 5 minutes |
-| SD card read-only | critical | a data filesystem (root, or a later USB data mount) is mounted read-only |
+| SD card read-only | critical | a data filesystem (root, or the telemetry filesystem) is mounted read-only |
 | Refresh token reuse | critical | any `reuse_detected` refresh in the last 5 minutes |
 | High 5xx rate | warning | more than 5 % of at least 20 requests answered 5xx over 10 minutes |
 | Slow API | warning | p95 above 1 s over 15 minutes (at least 20 requests), for 5 minutes, so after about 20 minutes of slowness |
 | Mail failing | warning | 3 or more failed mails in 30 minutes |
 | DB connections exhausted | warning | requests waiting for a pooled connection for 5 minutes |
 | Collector not reporting | warning | no metrics from the collector itself for 5 minutes, or Prometheus doesn't answer |
+| Log agent not reporting | warning | no metrics from the log agent for 5 minutes while the collector is reporting |
 | Collector dropping data | warning | the collector refused or dropped telemetry in the last 10 minutes |
 | Disk almost full | warning | a data filesystem more than 85 % full for 15 minutes |
 
@@ -664,7 +665,7 @@ What they need to know is in [Alerts](#alerts) below.
   *default*.
 - **Knock-on alerts stay quiet.** A stopped backend is only "Backend down": the 5xx and latency
   rules only judge a backend that reports. A stopped collector is only "Collector not reporting",
-  since Backend down waits for the collector. A tunnel outage leaves the backend without requests,
+  since Backend down and Log agent not reporting wait for the collector. A tunnel outage leaves the backend without requests,
   which the error and latency rules need at least 20 of. (Grafana's own alerting can't inhibit
   one alert by another from files, so this is built into the conditions.)
 - **Tunnel down** reads cloudflared's log in Loki, since its metrics aren't collected: it logs
@@ -908,11 +909,13 @@ What to do when a push from [Grafana alerts](#grafana-alerts) arrives. The link 
 - **Collector not reporting:** `$COMPOSE ps otel-collector` and `logs otel-collector`; as
   `DatasourceError`, Prometheus doesn't answer: `curl -s http://127.0.0.1:9090/-/ready`, then
   `docker compose -f deploy/observability/docker-compose.yml ps`.
+- **Log agent not reporting:** `$COMPOSE ps log-agent` and `logs log-agent`; a `permission denied`
+  on `/var/lib/docker/containers` means Docker's data root moved (`docker info`).
 - **Collector dropping data:** `$COMPOSE logs otel-collector | grep -i "exporting failed"` names the
   backend (Prometheus, Tempo or Loki); check its `/ready` URL from [Step 8](#setting-it-up) and
   start it.
 - **Disk almost full:** `df -h`, then `sudo du -sh /srv/observability/data/* ~/training-backups` and
-  `docker system df`; `docker image prune` frees old images. Long term, move the telemetry data to
-  USB storage.
+  `docker system df`; `docker image prune` frees old images. For `/srv/observability/data` with
+  data that is expected, [grow the filesystem](#growing-the-telemetry-filesystem).
 - **healthchecks.io reports the check down:** the Pi is off or offline, or Grafana stopped
   sending: `systemctl status grafana-server` and `journalctl -u grafana-server -n 50`.

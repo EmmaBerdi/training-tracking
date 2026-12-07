@@ -146,6 +146,45 @@ groups:
         notification_settings:
           receiver: ntfy-warning
 
+      - uid: training-log-agent-not-reporting
+        title: Log agent not reporting
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Its metrics go through the collector, so it is judged only while the collector
+              # reports; otherwise "Collector not reporting" speaks for both.
+              expr: >-
+                (count(last_over_time(target_info{job="training-log-agent"}[3m])) or vector(0))
+                and on() count(last_over_time(target_info{job="otelcol-contrib"}[3m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: KeepLast
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: training-tracking
+          __panelId__: '3'
+          summary: The log agent has sent no metrics for 5 minutes.
+          description: >-
+            The log-agent container has sent no metrics of its own for 5 minutes while the collector
+            is reporting: it is stopped or restarting, so no container logs reach Loki and the
+            Loki-based alerts (Tunnel down) can't fire. The app itself is unaffected.
+        notification_settings:
+          receiver: ntfy-warning
+
       - uid: training-collector-dropping
         title: Collector dropping data
         condition: B
@@ -293,7 +332,7 @@ groups:
               refId: A
               instant: true
               expr: >-
-                sum(increase(mail_send_seconds_count{service_name="training-backend", outcome="failed"}[30m]))
+                sum(increase(mail_send_seconds_count{service_name="training-backend", outcome="error"}[30m]))
                 or vector(0)
           - refId: B
             datasourceUid: __expr__
@@ -411,8 +450,8 @@ groups:
             model:
               refId: A
               instant: true
-              # The same filesystems as the dashboard: the SD card's root and a later USB data
-              # mount, not the boot partition or tmpfs.
+              # The same filesystems as the dashboard: the SD card's root and the 5 GB telemetry
+              # filesystem at /srv/observability/data, not the boot partition or tmpfs.
               expr: >-
                 max by (mountpoint) (1 - node_filesystem_avail_bytes{job="node", fstype=~"ext4|xfs|btrfs|f2fs", device_error=""}
                 / node_filesystem_size_bytes{job="node", fstype=~"ext4|xfs|btrfs|f2fs", device_error=""})
@@ -434,8 +473,9 @@ groups:
           __panelId__: '42'
           summary: 'Filesystem {{ .Labels.mountpoint }} is more than 85 % full.'
           description: >-
-            More than 85 % of {{ .Labels.mountpoint }} has been in use for 15 minutes. At 90 % Loki
-            stops taking logs; a full disk stops Postgres and the telemetry backends.
+            More than 85 % of {{ .Labels.mountpoint }} has been in use for 15 minutes. On the root
+            filesystem a full disk stops Postgres; on /srv/observability/data, Loki stops taking
+            logs at 90 % and Tempo and Prometheus stop at 100 %, the app unaffected.
         notification_settings:
           receiver: ntfy-warning
 
@@ -470,7 +510,7 @@ groups:
           summary: 'Filesystem {{ .Labels.mountpoint }} is mounted read-only.'
           description: >-
             The kernel remounted {{ .Labels.mountpoint }} read-only, the usual sign of a failing SD
-            card (or USB drive). Postgres can't write any more. Check that the latest backup reached
+            card. Postgres can't write any more. Check that the latest backup reached
             the Mac before rebooting.
         notification_settings:
           receiver: ntfy-critical
