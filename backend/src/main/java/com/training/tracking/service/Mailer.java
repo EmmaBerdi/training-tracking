@@ -1,5 +1,9 @@
 package com.training.tracking.service;
 
+import com.training.tracking.observability.ObservationTimers;
+import com.training.tracking.observability.Outcomes;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.mail.MessagingException;
@@ -18,6 +22,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /** Sends the app's mails in {@link MailLayout}, as HTML with a plain-text alternative. */
 @Component
@@ -28,9 +33,6 @@ public class Mailer {
     /** A span of its own for the SMTP round trip, and a timer of the same name. */
     public static final String OBSERVATION = "mail.send";
     static final String KIND = "kind";
-    static final String OUTCOME = "outcome";
-    static final String SENT = "sent";
-    static final String FAILED = "failed";
 
     /** What a mail is for: the {@code kind} label of {@code mail.send}. */
     public enum Kind {
@@ -62,6 +64,7 @@ public class Mailer {
     public Mailer(ObjectProvider<JavaMailSender> mailSender,
                   MailLayout layout,
                   ObservationRegistry observationRegistry,
+                  MeterRegistry meterRegistry,
                   @Value("${spring.mail.host:}") String host,
                   @Value("${app.mail.from:}") String from,
                   @Value("${app.mail.from-name:}") String fromName) {
@@ -71,6 +74,10 @@ public class Mailer {
         this.host = host;
         this.from = from;
         this.fromName = fromName;
+        for (Kind kind : Kind.values()) {
+            ObservationTimers.registerAtZero(meterRegistry, OBSERVATION, Tags.of(KIND, kind.label()),
+                    List.of(Outcomes.SUCCESS, Outcomes.ERROR));
+        }
     }
 
     /** Whether there is a mail host to send to; without one {@link #send} delivers nothing. */
@@ -99,7 +106,7 @@ public class Mailer {
             sent = deliver(mailSender.getIfAvailable(), to, content, observation);
             return sent;
         } finally {
-            observation.lowCardinalityKeyValue(OUTCOME, sent ? SENT : FAILED).stop();
+            observation.lowCardinalityKeyValue(Outcomes.LABEL, sent ? Outcomes.SUCCESS : Outcomes.ERROR).stop();
         }
     }
 

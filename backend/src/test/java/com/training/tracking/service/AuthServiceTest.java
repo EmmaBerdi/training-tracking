@@ -3,6 +3,7 @@ package com.training.tracking.service;
 import com.training.tracking.domain.RefreshToken;
 import com.training.tracking.domain.User;
 import com.training.tracking.dto.auth.LoginRequest;
+import com.training.tracking.observability.Outcomes;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
 import com.training.tracking.security.JwtService;
@@ -50,11 +51,11 @@ class AuthServiceTest {
     @Test
     void everyOutcomeHasASeriesFromTheStart() {
         assertThat(meterRegistry.find(AuthService.LOGIN_METRIC).counters())
-                .extracting(counter -> counter.getId().getTag(AuthService.OUTCOME))
+                .extracting(counter -> counter.getId().getTag(Outcomes.LABEL))
                 .containsExactlyInAnyOrder("success", "invalid_credentials", "inactive_account");
         assertThat(meterRegistry.find(AuthService.REFRESH_METRIC).counters())
-                .extracting(counter -> counter.getId().getTag(AuthService.OUTCOME))
-                .containsExactlyInAnyOrder("success", "invalid", "reuse_detected", "inactive_account");
+                .extracting(counter -> counter.getId().getTag(Outcomes.LABEL))
+                .containsExactlyInAnyOrder("success", "invalid_token", "reuse_detected", "inactive_account");
         assertThat(meterRegistry.getMeters()).allSatisfy(meter -> {
             assertThat(meter.getId().getTags()).hasSize(1);
             assertThat(meter.getId().getDescription()).isNotBlank();
@@ -121,13 +122,13 @@ class AuthServiceTest {
 
         assertThat(session.response().email()).isEqualTo("user@example.com");
         assertThat(user.getLastLoginAt()).isNotNull();
-        assertOnlyLogin(AuthService.SUCCESS);
+        assertOnlyLogin(Outcomes.SUCCESS);
     }
 
     @Test
     void refreshWithoutACookieIsInvalid() {
         assertRefreshRejected(null);
-        assertOnlyRefresh(AuthService.INVALID);
+        assertOnlyRefresh(AuthService.INVALID_TOKEN);
     }
 
     @Test
@@ -135,7 +136,7 @@ class AuthServiceTest {
         when(refreshTokenRepository.findByTokenHash("token-hash")).thenReturn(Optional.empty());
 
         assertRefreshRejected("raw-token");
-        assertOnlyRefresh(AuthService.INVALID);
+        assertOnlyRefresh(AuthService.INVALID_TOKEN);
     }
 
     @Test
@@ -166,7 +167,7 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(token(user(User.STATUS_ACTIVE, "real-hash"))));
 
         assertThat(service.refresh("raw-token").response().email()).isEqualTo("user@example.com");
-        assertOnlyRefresh(AuthService.SUCCESS);
+        assertOnlyRefresh(Outcomes.SUCCESS);
     }
 
     private void assertRejected(LoginRequest request) {
@@ -197,7 +198,7 @@ class AuthServiceTest {
     private void assertOnly(String metric, String outcome) {
         for (Counter counter : Search.in(meterRegistry).counters()) {
             boolean expected = counter.getId().getName().equals(metric)
-                    && counter.getId().getTag(AuthService.OUTCOME).equals(outcome);
+                    && counter.getId().getTag(Outcomes.LABEL).equals(outcome);
             assertThat(counter.count()).as(counter.getId().toString()).isEqualTo(expected ? 1 : 0);
         }
     }
