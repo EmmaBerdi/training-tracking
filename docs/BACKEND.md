@@ -10,6 +10,8 @@ docker compose up --build
 
 This starts Postgres, the backend and the built frontend (served by nginx on `http://localhost:5500`). Liquibase applies the schema automatically on startup. The API is then at `http://localhost:8080/api`.
 
+Telemetry is off in this stack. To see it in a local Grafana, start the `observability` profile as described in [`docs/SETUP.md`](SETUP.md#telemetrie-lokal-ansehen).
+
 ## Running without Docker
 
 Requires Java 21 and a running Postgres instance.
@@ -50,6 +52,13 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `RATE_LIMIT_CLIENT_IP_HEADER` | *(empty)* | Header holding the real client address for the auth rate limit; empty uses the socket address. Set only behind a proxy that always overwrites it — the Pi deploy uses `CF-Connecting-IP` |
 | `IMAGES_MAX_COUNT` | `200` | Exercise photos one user may store |
 | `IMAGES_MAX_TOTAL_SIZE` | `100MB` | Total size of the exercise photos one user may store |
+| `MANAGEMENT_PORT` | `8081` | Port of the health endpoints, see [Telemetry and health](#telemetry-and-health) |
+| `OTEL_SDK_DISABLED` | `true` (off) | `false` exports traces over OTLP |
+| `OTEL_METRICS_EXPORTER` | `none` (off) | `otlp` exports metrics over OTLP |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | *(unset)* | OTLP/HTTP endpoint for both, without `/v1/…`, e.g. `http://otel-collector:4318` |
+| `OTEL_METRIC_EXPORT_INTERVAL` | `60000` | Milliseconds between metric exports |
+| `OTEL_RESOURCE_ATTRIBUTES` | *(empty)* | Extra resource attributes, e.g. `deployment.environment.name=production` |
+| `APP_VERSION` | `dev` | `service.version` on every span and metric; `deploy/auto-deploy.sh` sets it from the release tag |
 
 ## Pointing the frontend at the backend
 
@@ -216,8 +225,8 @@ as after a password change, an access token already issued stays valid until it 
 Each refresh swaps the token for a new one of the same family — the chain one login rotates
 through. A rotated token that comes back means a copy exists, so the refresh is refused and the
 whole family revoked (RFC 9700 §4.14.2): that one session ends, on whichever side holds the newer
-token, and the account's other devices stay signed in. The backend logs a warning with the user
-and family id. A logged-out token coming back is only refused. Rotation claims the token with a
+token, and the account's other devices stay signed in. The backend logs a warning with the user's
+external id and the family id. A logged-out token coming back is only refused. Rotation claims the token with a
 single conditional `UPDATE`, so of two refreshes racing with one token only one succeeds — and the
 other then counts as reuse. Tabs of one browser therefore take turns (`navigator.locks` in
 `authClient.refresh`), so each refreshes with the cookie the one before it received.
@@ -283,8 +292,9 @@ The calendars fetch the feed from their own servers and can't log in, so the lin
 credential: a 32-byte random token, stored only as a SHA-256 hash in `calendar_feed` (one row per
 account), never the JWT. The URL is therefore shown once, right after it's made; after that the app
 can only offer a new one. Unlike an invitation link the token sits in the path, since the calendar's
-server has to send it, so it does show up in the nginx and Cloudflare logs — acceptable for a link
-that only reads and is replaced in one tap.
+server has to send it, so it does show up in Cloudflare's logs — acceptable for a link that only
+reads and is replaced in one tap. The Pi's nginx logs it as `/api/calendar/{token}.ics`, and the
+telemetry collector masks it in any other log line, so it never reaches Loki.
 
 The feed covers 30 days back to 180 days ahead and leaves out skipped sessions. Reading it
 materializes series occurrences like any calendar read. Times are stored without a zone; the feed
@@ -358,7 +368,8 @@ hold is rejected by `PUT /api/state` with `400`; without that check, pasting a s
 your own plan would read their picture back out of your own `GET /api/state`.
 
 The bytes are a `bytea` column rather than a file on disk: no volume to provision, and the picture
-is inside the same backup as everything else. Uploads are capped at 2 MB, and the stored content
+is inside the same backup as everything else. Uploads are capped at 2 MB (`413` above it, like a
+body over the 3 MB multipart limit), and the stored content
 type comes from what an `ImageIO` reader recognises in the bytes rather than from the client's
 header, so a renamed non-image is rejected outright.
 
@@ -456,6 +467,67 @@ photos.
 
 To update the dataset, replace the snapshot as its `README.md` there describes; the next start
 applies the difference.
+
+## Telemetry and health
+
+The backend exports traces and metrics over OTLP/HTTP with Spring Boot's OpenTelemetry starter
+(no Java agent). Both are off unless switched on: `OTEL_SDK_DISABLED=false` for traces,
+`OTEL_METRICS_EXPORTER=otlp` for metrics. They are two switches because Micrometer's metrics
+registry isn't part of the OpenTelemetry SDK. The Pi turns both on and sends to the collector
+(`deploy/docker-compose.pi.yml`); locally the `observability` profile does
+([`docs/SETUP.md`](SETUP.md#telemetrie-lokal-ansehen)). Resource attributes are
+`service.name=training-backend` (set in `application.yml`, not taken from
+`spring.application.name`), `service.version` from `APP_VERSION`, and
+`deployment.environment.name` from `OTEL_RESOURCE_ATTRIBUTES`.
+
+**Traces.** Every trace is kept (`always_on`, so a caller's `traceparent` can't switch sampling
+off), and a W3C `traceparent` header from the browser continues its trace. A request's span is named after its route template, e.g.
+`GET /api/calendar/{token}.ics`, and carries `http.route` but no path: the raw path holds the
+calendar-feed token and the external ids (`RouteOnlyServerRequestObservationConvention`;
+`TelemetryFlowTest` checks it). Below it are the JDBC spans from datasource-micrometer, named
+like `SELECT planned_session`, with `db.query.text` holding the statement with every literal
+replaced by `?`; bind values are never recorded. JDBC outside a request or job (Liquibase and the
+importers at startup) isn't traced at all. A sent mail is a `mail.send` span, in the trace of the
+request that sent it even when it goes out on another thread. The nightly `TokenCleanup` is a
+trace of its own with its deletes below it. Spring Security's filter-chain spans are turned off.
+
+**Metrics** use OpenTelemetry semantic-convention names and are exported every 60 s. As
+Prometheus names them:
+
+| Metric | What |
+|---|---|
+| `http_server_request_duration_seconds_{bucket,count,sum}` | Requests by `http_route`, `http_request_method`, `http_response_status_code`; 14 explicit buckets from 5 ms to 10 s (the semantic conventions' advice), with exemplars linking to the trace |
+| `jdbc_query_seconds_{count,sum}`, `jdbc_query_max_seconds` | Statements by `db_collection_name` and `db_operation_name` |
+| `hikaricp_connections*` | Connection pool |
+| `jvm_*`, `process_*`, `system_*`, `logback_events_total` | Memory, GC, threads, CPU, log events by level |
+
+**Domain metrics** say whether the features work. Each label takes only the values listed, named
+constants next to the code that records them. `outcome` reads the same on every metric: `success`,
+`error` when something broke on our side, or a reason of its own why the request was refused
+(`Outcomes`). The counters and timers start at 0 for every value, so the first event shows up in
+`increase()` and in alerts.
+
+| Metric | Labels | What |
+|---|---|---|
+| `auth_login_total` | `outcome`: `success`, `invalid_credentials`, `inactive_account` | Logins that reached the password check. `inactive_account` is a correct password for an invited or deactivated account; the caller still gets the same `401`, after the same single bcrypt check, as for a wrong password or an unknown address. A throttled login isn't counted here. |
+| `auth_refresh_total` | `outcome`: `success`, `invalid_token`, `reuse_detected`, `inactive_account` | Refresh-token exchanges. `invalid_token` covers a missing, unknown, revoked or expired token alike (one conditional `UPDATE` can't tell them apart). `reuse_detected` is a rotated token presented again, which revokes its family: a stolen token, or a client bug. |
+| `auth_rate_limited_total` | `limit`: `login`, `password-reset`, `invitation` | Requests refused with `429` by [the rate limits](#rate-limits) |
+| `mail_send_seconds_{count,sum}`, `mail_send_max_seconds` | `kind`: `reset`, `invitation`, `email_change`, `email_change_notice`; `outcome`: `success`, `error` | SMTP round trips. Without a mail host nothing is sent and nothing is counted. |
+| `state_save_seconds_{count,sum}`, `state_save_max_seconds` | `outcome`: `success`, `conflict`, `invalid`, `error` | `PUT /api/state`. `conflict` is the `409` of a save another device beat; `invalid` is any other `4xx`, including a body refused by `@Valid` before the controller runs; `error` is a `5xx`. A span of the same name holds the save's JDBC spans. |
+| `images_upload_total` | `outcome`: `success`, `too_large`, `invalid`, `quota`, `error` | Photo uploads, own and library ones. `too_large` is `413`, from the service's 2 MB check or from the 3 MB multipart limit. |
+| `token_cleanup_deleted_total` | `kind`: `refresh_token`, `reset_code`, `email_change` | Rows the nightly `TokenCleanup` deleted |
+
+Micrometer's `error` label is dropped from every timer with an `outcome`, which already says it;
+the spans keep the exception.
+
+No metric label or span attribute holds an email address, user id (internal or external), token
+or request body.
+
+**Health.** The actuator listens on its own port, `MANAGEMENT_PORT` (8081), and exposes only
+`/actuator/health` with `/actuator/health/liveness` and `/actuator/health/readiness`, without a
+token. nginx doesn't proxy that port and neither compose file publishes it, so it is reachable
+only inside the compose network; the containers' healthcheck asks readiness. Requests to it are
+not traced.
 
 ## Deploying for real use
 

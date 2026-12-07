@@ -40,7 +40,7 @@ public class EmailChangeMailer {
             log.warn("No mail host configured; email change code for {}: {}", email, request.code());
             return;
         }
-        mailer.send(email, new MailContent(
+        mailer.send(email, Mailer.Kind.EMAIL_CHANGE, new MailContent(
                 "Training: E-Mail-Adresse bestätigen",
                 "E-Mail-Adresse bestätigen",
                 List.of("Hallo,", "dein Code, um diese Adresse für dein Training-Konto zu bestätigen, lautet:"),
@@ -53,7 +53,7 @@ public class EmailChangeMailer {
     @Async
     @TransactionalEventListener
     public void sendNotice(EmailChanged change) {
-        mailer.send(change.oldEmail(), new MailContent(
+        mailer.send(change.oldEmail(), Mailer.Kind.EMAIL_CHANGE_NOTICE, new MailContent(
                 "Training: E-Mail-Adresse geändert",
                 "E-Mail-Adresse geändert",
                 List.of("Hallo,", "die E-Mail-Adresse deines Training-Kontos wurde auf %s geändert. "

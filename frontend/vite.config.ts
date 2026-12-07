@@ -7,6 +7,16 @@ export default defineConfig({
   base: './',
   server: {
     port: 5500,
+    // Only used by a dev run with VITE_API_BASE=/api VITE_OTLP_ENDPOINT=/otlp, which serves app, API
+    // and telemetry from one origin as nginx does on the Pi, so browser traces reach the backend's
+    // (docs/SETUP.md). 4318 is the observability profile's otel-lgtm.
+    proxy: {
+      '/api': 'http://localhost:8080',
+      '/otlp': {
+        target: 'http://localhost:4318',
+        rewrite: (path) => path.replace(/^\/otlp/, ''),
+      },
+    },
   },
   plugins: [
     react(),

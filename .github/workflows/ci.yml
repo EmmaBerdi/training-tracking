@@ -45,3 +45,32 @@ jobs:
           java-version: 21
           cache: maven
       - run: ./mvnw -B test
+
+  # Telemetry config keys get renamed between releases, and a config the image can't load only
+  # shows up on the Pi. Each check runs the image the Pi runs, built or pulled from the same files.
+  telemetry-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Collector
+        run: |
+          docker build -t otel-collector --target collector -f deploy/otel-collector/Dockerfile deploy
+          docker run --rm otel-collector validate --config=/etc/otelcol-contrib/config.yaml
+      - name: Log agent
+        # validate checks that file_storage's directory exists; on the Pi it's a volume.
+        run: |
+          docker build -t log-agent --target log-agent -f deploy/otel-collector/Dockerfile deploy
+          docker run --rm --tmpfs /var/lib/otelcol/file_storage log-agent \
+            validate --config=/etc/otelcol-contrib/config.yaml
+      # The observability project's images, as pinned in its compose file, which also wants its
+      # network and a data directory to exist.
+      - name: Prometheus, Tempo and Loki
+        env:
+          OBSERVABILITY_DATA_DIR: ${{ runner.temp }}/observability
+        working-directory: deploy/observability
+        run: |
+          docker network create telemetry
+          docker compose run --rm --no-deps --entrypoint promtool prometheus \
+            check config /etc/prometheus/prometheus.yml
+          docker compose run --rm --no-deps tempo -config.file=/etc/tempo/tempo.yaml -config.verify=true
+          docker compose run --rm --no-deps loki -config.file=/etc/loki/loki.yaml -verify-config

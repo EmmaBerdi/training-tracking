@@ -34,11 +34,26 @@ services:
       EMAIL_CHANGE_LOG_CODE: "true"
       # Made admin on startup; set it to your local account's address to see "Benutzer verwalten".
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # Telemetry stays off unless started with the observability profile (docs/SETUP.md). The
+      # Micrometer OTLP metrics registry isn't part of the OTel SDK and needs its own off switch, or
+      # it keeps pushing and logs an export error every step while nothing listens.
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+      OTEL_METRICS_EXPORTER: ${OTEL_METRICS_EXPORTER:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_METRIC_EXPORT_INTERVAL: 10000
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=local
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+    # The management port (8081) is reachable inside the container and on the compose network only.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
   frontend:
     build: ./frontend
@@ -47,6 +62,15 @@ services:
       - "5500:80"
     depends_on:
       - backend
+
+  # Grafana with Prometheus, Tempo and Loki behind one OTLP endpoint, for local development only.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.41.2@sha256:79dbbe04d810bfe93fd0310610a1643ba4ed420e7432143a810e71e9cba2541e
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:3000:3000"
+      # For a backend started with spring-boot:run on the host; the compose backend uses the network.
+      - "127.0.0.1:4318:4318"
 
 volumes:
   postgres-data:

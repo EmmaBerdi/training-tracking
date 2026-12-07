@@ -39,12 +39,13 @@ public class PasswordResetMailer {
             if (logCode) {
                 log.warn("No mail host configured; password reset code for {}: {}", email, request.code());
             } else {
-                log.warn("No mail host configured; password reset code for {} was not delivered", email);
+                log.warn("No mail host configured; password reset code for {} was not delivered",
+                        request.userExternalId());
             }
             return;
         }
 
-        mailer.send(email, new MailContent(
+        mailer.send(email, Mailer.Kind.RESET, new MailContent(
                 "Training: Passwort zurücksetzen",
                 "Passwort zurücksetzen",
                 List.of("Hallo,", "dein Code zum Zurücksetzen des Passworts lautet:"),
