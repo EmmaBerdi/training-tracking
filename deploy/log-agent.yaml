@@ -133,11 +133,14 @@ exporters:
     endpoint: otel-collector:4317
     tls:
       insecure: true
-    # Batches here rather than in the deprecated batch processor.
+    # Batches here rather than in the deprecated batch processor. Bounded in bytes like the
+    # collector's queues, well under memory_limiter's soft limit.
     sending_queue:
       enabled: true
-      queue_size: 1000
-      batch: {}
+      sizer: bytes
+      queue_size: 10485760
+      batch:
+        sizer: items
     retry_on_failure:
       enabled: true
       max_elapsed_time: 5m
@@ -149,3 +152,18 @@ service:
       receivers: [file_log]
       processors: [memory_limiter, transform/trim]
       exporters: [otlp_grpc]
+  # Its own metrics go through otel-collector to Prometheus, like the collector's: if the agent
+  # stops, every alert on Loki goes quiet, so its absence is an alert of its own. A service name of
+  # its own, or it would share the collector's default and be indistinguishable.
+  telemetry:
+    resource:
+      service.name: training-log-agent
+    metrics:
+      level: normal
+      readers:
+        - periodic:
+            interval: 60000
+            exporter:
+              otlp:
+                protocol: http/protobuf
+                endpoint: http://otel-collector:4318/v1/metrics

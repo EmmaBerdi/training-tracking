@@ -24,6 +24,22 @@ x-logging: &logging
     max-file: '3'
     labels: com.docker.compose.service
 
+# What otel-collector and log-agent share: one image with a build target each, and the same
+# memory sizing. 150m matches memory_limiter in both configs (hard limit 100 MiB of heap, about
+# 50 MiB more for the process), so each refuses data before the kernel kills it. GOMEMLIMIT makes
+# the Go GC work harder near it; the memory_limiter README recommends 80 % of the hard limit.
+x-otelcol: &otelcol
+  restart: unless-stopped
+  mem_limit: 150m
+  environment:
+    GOMEMLIMIT: 80MiB
+  healthcheck:
+    test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+
 services:
   postgres:
     image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
@@ -112,24 +128,14 @@ services:
   # the external `telemetry` network to reach Prometheus, Tempo and Loki in the observability
   # project. Nothing depends_on it: the app runs the same with it stopped.
   otel-collector:
+    <<: *otelcol
     build:
-      # deploy/ for otel-collector.yaml; the Dockerfile's .dockerignore keeps .env out of the context.
+      # deploy/ for the configs; the Dockerfile's .dockerignore keeps .env out of the context.
       context: .
       dockerfile: otel-collector/Dockerfile
-    restart: unless-stopped
-    # Matched to memory_limiter in otel-collector.yaml (hard limit 100 MiB of heap, about 50 MiB
-    # more for the process), so the collector refuses data before the kernel kills it. GOMEMLIMIT
-    # makes the Go GC work harder near it; the memory_limiter README recommends 80 % of the hard
-    # limit.
-    mem_limit: 150m
-    environment:
-      GOMEMLIMIT: 80MiB
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+      target: collector
+    # Labelled, so its own lines reach Loki through itself. When Loki is down those lines are its
+    # export errors, which then queue up too; the bounded queue caps that, so it's accepted.
     logging: *logging
     networks:
       - default
@@ -139,29 +145,19 @@ services:
   # the only container that may read Docker's log files; everything else about it is locked down:
   # read-only, no capabilities but reading past file permissions, no ports, no Docker socket.
   log-agent:
+    <<: *otelcol
     build:
-      context: ./otel-collector
-    restart: unless-stopped
+      context: .
+      dockerfile: otel-collector/Dockerfile
+      target: log-agent
     user: '0:0'
     read_only: true
     cap_drop: [ALL]
     cap_add: [DAC_READ_SEARCH]
     security_opt: ['no-new-privileges:true']
     volumes:
-      - ./log-agent.yaml:/etc/otelcol-contrib/config.yaml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - log-agent-data:/var/lib/otelcol/file_storage
-    # Sized like otel-collector: memory_limiter in log-agent.yaml (hard limit 100 MiB of heap) plus
-    # about 50 MiB for the process, GOMEMLIMIT at 80 % of the hard limit.
-    mem_limit: 150m
-    environment:
-      GOMEMLIMIT: 80MiB
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:13133/']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
     # Rotated like the rest, but without the label: its own lines would loop back through it.
     logging:
       driver: json-file
