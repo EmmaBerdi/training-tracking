@@ -50,6 +50,11 @@ processors:
         - resource.attributes["service.name"] != "training-frontend"
         - not IsMatch(metric.name, "^browser\\.web_vitals\\.(lcp|fcp|ttfb|inp|cls)$")
         - metric.type != METRIC_DATA_TYPE_HISTOGRAM
+      # As many buckets as the SDK's bounds make (frontend/src/telemetry/sdk.ts); transform/browser
+      # then sets the bounds themselves, so a crafted post can't add `le` series.
+      datapoint:
+        - IsMatch(metric.name, "\\.(lcp|fcp|ttfb)$") and Len(datapoint.bucket_counts) != 12
+        - IsMatch(metric.name, "\\.(inp|cls)$") and Len(datapoint.bucket_counts) != 8
     logs:
       log_record:
         - resource.attributes["service.name"] != "training-frontend"
@@ -57,10 +62,17 @@ processors:
   transform/browser:
     error_mode: ignore
     trace_statements:
-      - keep_matching_keys(resource.attributes, "^(service\\.(name|version)|telemetry\\.sdk\\.(name|language|version))$")
-      - keep_matching_keys(span.attributes, "^(http\\.request\\.(method|method_original|body\\.size)|http\\.response\\.status_code|error\\.type|server\\.(address|port)|url\\.template)$")
-      - set(span.name, Substring(span.name, 0, 128)) where Len(span.name) > 128
-      - truncate_all(span.attributes, 256)
+      - context: span
+        statements:
+          - keep_matching_keys(resource.attributes, "^(service\\.(name|version)|telemetry\\.sdk\\.(name|language|version))$")
+          - keep_matching_keys(span.attributes, "^(http\\.request\\.(method|method_original|body\\.size)|http\\.response\\.status_code|error\\.type|server\\.(address|port)|url\\.template)$")
+          - set(span.name, Substring(span.name, 0, 128)) where Len(span.name) > 128
+          - truncate_all(span.attributes, 256)
+      # The SDK's events are the fetch timings, which say all by their name and time.
+      - context: spanevent
+        statements:
+          - delete_matching_keys(spanevent.attributes, ".*")
+          - set(spanevent.name, Substring(spanevent.name, 0, 64)) where Len(spanevent.name) > 64
     # Every page load must feed the same stream per Web Vital, or delta_to_cumulative would sum
     # each release, SDK version or made-up scope separately and write them all into one Prometheus
     # series. So nothing but service.name identifies a stream.
@@ -74,6 +86,10 @@ processors:
       # older than the last one it summed, so the points are stamped on arrival instead.
       - set(datapoint.time_unix_nano, UnixNano(Now()))
       - set(datapoint.start_time_unix_nano, datapoint.time_unix_nano)
+      # The SDK's bucket bounds; filter/browser has checked the bucket count.
+      - set(datapoint.explicit_bounds, [0.1, 0.25, 0.5, 0.8, 1.0, 1.8, 2.5, 3.0, 4.0, 6.0, 10.0]) where IsMatch(metric.name, "\\.(lcp|fcp|ttfb)$")
+      - set(datapoint.explicit_bounds, [0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0]) where metric.name == "browser.web_vitals.inp"
+      - set(datapoint.explicit_bounds, [0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1.0]) where metric.name == "browser.web_vitals.cls"
     log_statements:
       - keep_matching_keys(resource.attributes, "^(service\\.(name|version)|telemetry\\.sdk\\.(name|language|version))$")
       - keep_matching_keys(log.attributes, "^exception\\.(type|stacktrace)$")
@@ -158,10 +174,16 @@ exporters:
   # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md
   otlp_http/prometheus:
     endpoint: http://prometheus:9090/api/v1/otlp
+    # Bounded in bytes rather than batches, whose size varies: 10 MiB for each of the three
+    # exporters stays well under memory_limiter's soft limit, so a backend that is down fills only
+    # its own queue instead of making memory_limiter refuse the signals the others still take.
     sending_queue: &queue
       enabled: true
-      queue_size: 1000
-      batch: {}
+      sizer: bytes
+      queue_size: 10485760
+      # Batches still count items (default min_size 8192); only the queue's bound is in bytes.
+      batch:
+        sizer: items
     retry_on_failure: &retry
       enabled: true
       max_elapsed_time: 5m

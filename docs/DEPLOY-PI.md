@@ -283,7 +283,8 @@ on nothing but that loopback health check.
 ## Telemetry
 
 The app sends its metrics, traces and logs over OTLP to one place: the `otel-collector` service in
-`docker-compose.pi.yml`, configured by `deploy/otel-collector.yaml`. The collector batches them,
+`docker-compose.pi.yml`, configured by `deploy/otel-collector.yaml`. That file is built into the
+collector's image, so a change to it takes effect with the next deploy. The collector batches the signals,
 strips what must never be stored and forwards metrics to Prometheus, traces to Tempo and logs to
 Loki. Those three run in their own compose project, `deploy/observability/`, so an app redeploy
 never restarts them; the native Grafana reads from them.
@@ -303,7 +304,7 @@ under the other. [Step 4](#step-4--configure-and-start) creates it once
 Without it `docker compose up` refuses to start the app stack at all (`network telemetry declared
 as external, but could not be found`). With it, the app starts whether or not the observability
 project is running: the collector stays healthy, retries each export for up to 5 minutes from a
-bounded queue, then drops it.
+queue of at most 10 MiB per backend, then drops it.
 
 **Failing open.** Nothing in the app stack `depends_on` the collector, and the SDKs drop telemetry
 rather than wait for it, so the app runs the same with the collector stopped or broken. The
@@ -395,7 +396,8 @@ browser ──OTLP/HTTP──► nginx /otlp/v1/{traces,metrics,logs} ──► 
   under `/otlp/` is 404, other methods 403), bodies up to 256 KB (413 above) and 30 uploads a
   minute per `CF-Connecting-IP` with a burst of 20 (429 above). The collector's `otlp/browser`
   receiver is separate from the backend's: its pipelines drop anything that isn't
-  `service.name=training-frontend`, any metric other than the five Web Vitals histograms, and
+  `service.name=training-frontend`, any metric other than the five Web Vitals histograms (with
+  the bucket bounds the SDK uses, which the collector sets itself), span event attributes, and
   attributes outside an allow-list, so nobody can write as the backend or add Prometheus series.
   The browsers send delta histograms, which `delta_to_cumulative` adds up into one series per Web
   Vital.

@@ -44,7 +44,10 @@ const SPAN_ATTRIBUTE_ALLOW_LIST = new Set([
 const URL_ATTRIBUTE = 'url.full';
 const METHOD_ATTRIBUTE = 'http.request.method';
 
-/** `span` with only allow-listed attributes, its URL as `url.template`, and a fetch named by it. */
+/**
+ * `span` with only allow-listed attributes, its URL as `url.template`, a fetch named by it, and its
+ * events and links without attributes.
+ */
 export function scrubSpan(span: ReadableSpan): ReadableSpan {
   const attributes: Attributes = {};
   for (const [key, value] of Object.entries(span.attributes)) {
@@ -70,8 +73,9 @@ export function scrubSpan(span: ReadableSpan): ReadableSpan {
     endTime: span.endTime,
     status: { code: span.status.code },
     attributes,
-    links: span.links,
-    events: span.events,
+    // Their attributes aren't allow-listed: an event keeps its name and time, a link its context.
+    links: span.links.map((link) => ({ context: link.context })),
+    events: span.events.map(({ name, time }) => ({ name, time })),
     duration: span.duration,
     ended: span.ended,
     resource: span.resource,
