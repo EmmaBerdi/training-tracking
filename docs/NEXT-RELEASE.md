@@ -12,6 +12,10 @@ comes from.
 Settings the new version reads at startup. The Pi redeploys as soon as the release is published,
 so set them in `deploy/.env` first.
 
+- [ ] #134 — On the Pi, once: `docker network create telemetry`. The app stack's new
+  `otel-collector` joins this network, and without it `docker compose up` refuses to start the
+  whole stack, so the deploy would fail. The observability project (#120) doesn't need to run yet.
+
 ## After the deploy
 
 - [ ] #73 — The backend log of the deploy shows changeset `018-exercise-library` ran and
@@ -53,10 +57,17 @@ so set them in `deploy/.env` first.
 - [ ] #132 — The backend log of the deploy shows changeset `025-exercise-rest` ran. Give an
   exercise "Pause nach jedem Satz" of 60 s, log its first set on the iPhone: the rest bar counts
   down and beeps; after its last set it does not start.
+- [ ] #134 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env ps otel-collector`
+  shows `(healthy)`, `docker top training-otel-collector-1` shows user `10001`, and
+  `docker stats --no-stream training-otel-collector-1` stays well under its 150 MiB limit.
+- [ ] #134 — `docker compose -f deploy/docker-compose.pi.yml --env-file deploy/.env stop otel-collector`:
+  the app still loads, logs in and saves a workout through the tunnel. Then `start otel-collector`.
+  Once the backend exports (#121), its log must show no errors or delays while the collector is
+  stopped.
 - [ ] #135 — Start the observability backends once, from the checked-out release, as in
-  `docs/DEPLOY-PI.md` Step 8: `docker network create telemetry`; the 5 GB telemetry filesystem
-  (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed there, then
-  `df -h /srv/observability/data` shows it on a `/dev/loop` device);
+  `docs/DEPLOY-PI.md` Step 8 (the `telemetry` network already exists from #134); the 5 GB
+  telemetry filesystem (`fallocate`, `mkfs.ext4`, the `/etc/fstab` line and `mount`, as listed
+  there, then `df -h /srv/observability/data` shows it on a `/dev/loop` device);
   `sudo install -d -o 65534 -g 65534 /srv/observability/data/prometheus`;
   `sudo install -d -o 10001 -g 10001 /srv/observability/data/tempo /srv/observability/data/loki`;
   `docker compose -f deploy/observability/docker-compose.yml up -d`. `curl -s
