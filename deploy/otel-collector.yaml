@@ -134,10 +134,16 @@ exporters:
   # https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md
   otlp_http/prometheus:
     endpoint: http://prometheus:9090/api/v1/otlp
+    # Bounded in bytes rather than batches, whose size varies: 10 MiB for each of the three
+    # exporters stays well under memory_limiter's soft limit, so a backend that is down fills only
+    # its own queue instead of making memory_limiter refuse the signals the others still take.
     sending_queue: &queue
       enabled: true
-      queue_size: 1000
-      batch: {}
+      sizer: bytes
+      queue_size: 10485760
+      # Batches still count items (default min_size 8192); only the queue's bound is in bytes.
+      batch:
+        sizer: items
     retry_on_failure: &retry
       enabled: true
       max_elapsed_time: 5m

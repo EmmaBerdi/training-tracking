@@ -45,3 +45,14 @@ jobs:
           java-version: 21
           cache: maven
       - run: ./mvnw -B test
+
+  # Telemetry config keys get renamed between releases, and a config the image can't load only
+  # shows up on the Pi. Each check runs the image the Pi runs, built or pulled from the same files.
+  telemetry-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Collector
+        run: |
+          docker build -t otel-collector -f deploy/otel-collector/Dockerfile deploy
+          docker run --rm otel-collector validate --config=/etc/otelcol-contrib/config.yaml
