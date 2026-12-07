@@ -1,16 +1,24 @@
 package com.training.tracking.observability;
 
+import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationPredicate;
+import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.ObservationView;
 import net.ttddyy.observation.tracing.DataSourceBaseContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.server.observation.ServerRequestObservationConvention;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /** What the backend's traces and metrics record; export itself is set up in application.yml. */
 @Configuration(proxyBeanMethods = false)
 public class TelemetryConfig {
+
+    private static final String ERROR_TAG = "error";
 
     @Bean
     ServerRequestObservationConvention serverRequestObservationConvention() {
@@ -26,6 +34,34 @@ public class TelemetryConfig {
     @Bean
     ObservationPredicate jdbcOnlyWithinAnotherObservation() {
         return (name, context) -> !(context instanceof DataSourceBaseContext) || hasParent(context);
+    }
+
+    @Bean
+    WebMvcConfigurer stateSaveObservation(ObservationRegistry observationRegistry, MeterRegistry meterRegistry) {
+        return new WebMvcConfigurer() {
+            @Override
+            public void addInterceptors(InterceptorRegistry registry) {
+                registry.addInterceptor(new StateSaveObservationInterceptor(observationRegistry, meterRegistry))
+                        .addPathPatterns(StateSaveObservationInterceptor.PATH);
+            }
+        };
+    }
+
+    /**
+     * Micrometer tags every observation's timer with {@code error}; a timer with an {@code outcome}
+     * label already says how it went, so the tag would only add series. Their spans keep the error.
+     */
+    @Bean
+    MeterFilter noErrorTagWhereOutcomeSaysIt() {
+        return new MeterFilter() {
+            @Override
+            public Meter.Id map(Meter.Id id) {
+                if (id.getTag(Outcomes.LABEL) == null) {
+                    return id;
+                }
+                return id.replaceTags(id.getTags().stream().filter(tag -> !ERROR_TAG.equals(tag.getKey())).toList());
+            }
+        };
     }
 
     private static boolean hasParent(Observation.Context context) {

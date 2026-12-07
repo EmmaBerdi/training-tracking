@@ -1,5 +1,9 @@
 package com.training.tracking.service;
 
+import com.training.tracking.observability.ObservationTimers;
+import com.training.tracking.observability.Outcomes;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.mail.MessagingException;
@@ -35,7 +39,26 @@ public class Mailer {
     private static final Logger log = LoggerFactory.getLogger(Mailer.class);
     private static final String UTF_8 = StandardCharsets.UTF_8.name();
     /** A span of its own for the SMTP round trip, and a timer of the same name. */
-    static final String OBSERVATION = "mail.send";
+    public static final String OBSERVATION = "mail.send";
+    static final String KIND = "kind";
+
+    /** What a mail is for: the {@code kind} label of {@code mail.send}. */
+    public enum Kind {
+        RESET("reset"),
+        INVITATION("invitation"),
+        EMAIL_CHANGE("email_change"),
+        EMAIL_CHANGE_NOTICE("email_change_notice");
+
+        private final String label;
+
+        Kind(String label) {
+            this.label = label;
+        }
+
+        String label() {
+            return label;
+        }
+    }
 
     private final ObjectProvider<JavaMailSender> mailSender;
     private final MailLayout layout;
@@ -49,6 +72,7 @@ public class Mailer {
     public Mailer(ObjectProvider<JavaMailSender> mailSender,
                   MailLayout layout,
                   ObservationRegistry observationRegistry,
+                  MeterRegistry meterRegistry,
                   @Value("${spring.mail.host:}") String host,
                   @Value("${app.mail.from:}") String from,
                   @Value("${app.mail.from-name:}") String fromName) {
@@ -58,6 +82,10 @@ public class Mailer {
         this.host = host;
         this.from = from;
         this.fromName = fromName;
+        for (Kind kind : Kind.values()) {
+            ObservationTimers.registerAtZero(meterRegistry, OBSERVATION, Tags.of(KIND, kind.label()),
+                    List.of(Outcomes.SUCCESS, Outcomes.ERROR));
+        }
     }
 
     /** Whether there is a mail host to send to; without one {@link #send} delivers nothing. */
@@ -71,18 +99,22 @@ public class Mailer {
      *
      * @return whether the mail server took the mail; an admin is then told to pass a link on by hand
      */
-    public boolean send(String to, MailContent content) {
+    public boolean send(String to, Kind kind, MailContent content) {
         if (!isConfigured()) {
             log.warn("No mail host configured; mail \"{}\" was not delivered", content.subject());
             return false;
         }
         // Neither recipient nor subject goes on it: the one is personal data, and the trace already
         // shows which request sent the mail.
-        Observation observation = Observation.createNotStarted(OBSERVATION, observationRegistry).start();
+        Observation observation = Observation.createNotStarted(OBSERVATION, observationRegistry)
+                .lowCardinalityKeyValue(KIND, kind.label())
+                .start();
+        boolean sent = false;
         try (Observation.Scope ignored = observation.openScope()) {
-            return deliver(mailSender.getIfAvailable(), to, content, observation);
+            sent = deliver(mailSender.getIfAvailable(), to, content, observation);
+            return sent;
         } finally {
-            observation.stop();
+            observation.lowCardinalityKeyValue(Outcomes.LABEL, sent ? Outcomes.SUCCESS : Outcomes.ERROR).stop();
         }
     }
 

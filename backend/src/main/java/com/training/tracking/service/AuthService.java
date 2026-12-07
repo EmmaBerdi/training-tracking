@@ -4,9 +4,12 @@ import com.training.tracking.domain.RefreshToken;
 import com.training.tracking.domain.User;
 import com.training.tracking.dto.auth.AuthResponse;
 import com.training.tracking.dto.auth.LoginRequest;
+import com.training.tracking.observability.LabeledCounter;
+import com.training.tracking.observability.Outcomes;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
 import com.training.tracking.security.JwtService;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -16,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -23,22 +28,39 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
+    static final String LOGIN_METRIC = "auth.login";
+    static final String REFRESH_METRIC = "auth.refresh";
+    static final String INVALID_CREDENTIALS = "invalid_credentials";
+    static final String INACTIVE_ACCOUNT = "inactive_account";
+    /** Unknown, expired, revoked or missing. */
+    static final String INVALID_TOKEN = "invalid_token";
+    static final String REUSE_DETECTED = "reuse_detected";
+
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     /** Encoded by the real encoder so it carries the same bcrypt cost as stored hashes. */
     private final String dummyHash;
+    private final LabeledCounter logins;
+    private final LabeledCounter refreshes;
 
     public AuthService(UserRepository userRepository,
                         RefreshTokenRepository refreshTokenRepository,
                         PasswordEncoder passwordEncoder,
-                        JwtService jwtService) {
+                        JwtService jwtService,
+                        MeterRegistry meterRegistry) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
+        this.logins = new LabeledCounter(meterRegistry, LOGIN_METRIC,
+                "Login attempts that reached the password check, by outcome", "{attempt}",
+                Outcomes.LABEL, List.of(Outcomes.SUCCESS, INVALID_CREDENTIALS, INACTIVE_ACCOUNT));
+        this.refreshes = new LabeledCounter(meterRegistry, REFRESH_METRIC,
+                "Refresh-token exchanges, by outcome", "{attempt}",
+                Outcomes.LABEL, List.of(Outcomes.SUCCESS, INVALID_TOKEN, REUSE_DETECTED, INACTIVE_ACCOUNT));
     }
 
     @Transactional
@@ -50,12 +72,18 @@ public class AuthService {
         boolean hasPassword = user != null && user.getPasswordHash() != null;
         boolean passwordMatches = passwordEncoder.matches(request.password(),
                 hasPassword ? user.getPasswordHash() : dummyHash);
-        if (!hasPassword || !passwordMatches || !user.isActive()) {
-            throw invalidCredentials();
+        if (!hasPassword || !passwordMatches) {
+            throw rejectedLogin(INVALID_CREDENTIALS);
+        }
+        // Told apart for the metric only: the caller gets the same answer at the same cost.
+        if (!user.isActive()) {
+            throw rejectedLogin(INACTIVE_ACCOUNT);
         }
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
-        return issueTokens(user);
+        AuthSession session = issueTokens(user);
+        logins.increment(Outcomes.SUCCESS);
+        return session;
     }
 
     /**
@@ -67,21 +95,23 @@ public class AuthService {
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public AuthSession refresh(String rawRefreshToken) {
         if (rawRefreshToken == null) {
-            throw invalidRefreshToken();
+            throw rejectedRefresh(INVALID_TOKEN);
         }
         String hash = jwtService.hashToken(rawRefreshToken);
         if (refreshTokenRepository.rotate(hash, Instant.now()) == 0) {
-            refreshTokenRepository.findByTokenHash(hash)
-                    .filter(stored -> stored.getRotatedAt() != null)
-                    .ifPresent(this::revokeReusedFamily);
-            throw invalidRefreshToken();
+            Optional<RefreshToken> reused = refreshTokenRepository.findByTokenHash(hash)
+                    .filter(stored -> stored.getRotatedAt() != null);
+            reused.ifPresent(this::revokeReusedFamily);
+            throw rejectedRefresh(reused.isPresent() ? REUSE_DETECTED : INVALID_TOKEN);
         }
         RefreshToken stored = refreshTokenRepository.findByTokenHash(hash)
-                .orElseThrow(AuthService::invalidRefreshToken);
+                .orElseThrow(() -> rejectedRefresh(INVALID_TOKEN));
         if (!stored.getUser().isActive()) {
-            throw invalidRefreshToken();
+            throw rejectedRefresh(INACTIVE_ACCOUNT);
         }
-        return issueTokens(stored.getUser(), stored.getFamilyId(), stored.getFamilyStartedAt());
+        AuthSession session = issueTokens(stored.getUser(), stored.getFamilyId(), stored.getFamilyStartedAt());
+        refreshes.increment(Outcomes.SUCCESS);
+        return session;
     }
 
     private void revokeReusedFamily(RefreshToken reused) {
@@ -136,11 +166,13 @@ public class AuthService {
         return new AuthSession(response, rawRefreshToken);
     }
 
-    private static ResponseStatusException invalidCredentials() {
+    private ResponseStatusException rejectedLogin(String outcome) {
+        logins.increment(outcome);
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "invalid email or password");
     }
 
-    private static ResponseStatusException invalidRefreshToken() {
+    private ResponseStatusException rejectedRefresh(String outcome) {
+        refreshes.increment(outcome);
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "invalid or expired refresh token");
     }
 }

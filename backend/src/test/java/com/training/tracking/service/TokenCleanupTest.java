@@ -8,6 +8,7 @@ import com.training.tracking.repository.EmailChangeRequestRepository;
 import com.training.tracking.repository.PasswordResetTokenRepository;
 import com.training.tracking.repository.RefreshTokenRepository;
 import com.training.tracking.repository.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,6 +39,9 @@ class TokenCleanupTest {
 
     @Autowired
     private EmailChangeRequestRepository emailChangeRequestRepository;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Test
     void deletesExpiredRefreshTokensAndKeepsRevokedOnesUntilTheyExpire() {
@@ -85,6 +90,33 @@ class TokenCleanupTest {
         assertFalse(emailChangeRequestRepository.existsById(old));
         assertEquals(PasswordService.MAX_REQUESTS_PER_HOUR, emailChangeRequestRepository
                 .countByUserIdAndCreatedAtAfter(user.getId(), now.minus(Duration.ofHours(1))));
+    }
+
+    @Test
+    void countsWhatItDeletesByKind() {
+        assertThat(meterRegistry.find(TokenCleanup.METRIC).counters())
+                .extracting(counter -> counter.getId().getTag(TokenCleanup.KIND))
+                .containsExactlyInAnyOrder("refresh_token", "reset_code", "email_change");
+        User user = user("cleanup-metric@example.com");
+        Instant longAgo = Instant.now().minus(Duration.ofDays(2));
+        refreshToken(user, longAgo, false);
+        refreshToken(user, longAgo, true);
+        resetCode(user, longAgo);
+        emailChangeRequest(user, longAgo);
+        double refreshTokens = deleted(TokenCleanup.REFRESH_TOKEN);
+        double resetCodes = deleted(TokenCleanup.RESET_CODE);
+        double emailChanges = deleted(TokenCleanup.EMAIL_CHANGE);
+
+        tokenCleanup.purge();
+
+        // At least: other tests in this context may have left expired rows behind.
+        assertThat(deleted(TokenCleanup.REFRESH_TOKEN)).isGreaterThanOrEqualTo(refreshTokens + 2);
+        assertThat(deleted(TokenCleanup.RESET_CODE)).isGreaterThanOrEqualTo(resetCodes + 1);
+        assertThat(deleted(TokenCleanup.EMAIL_CHANGE)).isGreaterThanOrEqualTo(emailChanges + 1);
+    }
+
+    private double deleted(String kind) {
+        return meterRegistry.get(TokenCleanup.METRIC).tag(TokenCleanup.KIND, kind).counter().count();
     }
 
     private User user(String email) {
