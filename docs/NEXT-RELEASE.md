@@ -67,8 +67,8 @@ so set them in `deploy/.env` first.
 - [ ] #138 — Open the app once, then in Grafana's Explore with Tempo search
   `{resource.service.name="training-backend"}`: a `GET /api/state` trace has its `SELECT …` spans
   below it. No span shows an email address, a UUID from the URL or the calendar-feed token, and
-  the Prometheus metric `http_server_request_duration_seconds_bucket` carries `service_version`
-  with the release number.
+  in Prometheus `target_info{job="training-backend"}` carries `service_version` with the release
+  number (the request metrics themselves don't, see #135).
 - [ ] #138 — Stop the collector (`docker compose … stop otel-collector`) and use the app for a
   minute: it answers as fast as before. The backend logs about one export error per minute and per
   span batch, nothing else. Start the collector again: new traces arrive without restarting the
