@@ -45,7 +45,8 @@ Status per user story, and what is still open, is tracked in [`docs/USER_STORIES
 | `docs/SETUP.md` | Feature-branch workflow, install on iPhone, backups (German) |
 | `docs/BACKEND.md` | Running and configuring the backend + database |
 | `docs/DEPLOY-PI.md` | Self-hosting the whole stack on a Raspberry Pi behind a Cloudflare tunnel |
-| `docs/NEXT-RELEASE.md` | Manual steps the next release needs on the Pi (new settings, checks); PRs add theirs |
+| `docs/NEXT-RELEASE.md` | To-do list of the manual steps the next release needs on the Pi (new settings, checks); PRs add theirs |
+| `measurements/` | Numbers measured on the Pi over time (startup, memory, disk use), one table per topic |
 | `docs/USER_STORIES.md` | What the app should do, and how much of it is built |
 | `docs/INTERVAL_TIMER.md` | Design record of the interval timer |
 | `frontend/public/plan-import.md` | The JSON format for importing plans, written so an AI can produce it; downloadable in the import sheet next to `plan-import-example.json` |
