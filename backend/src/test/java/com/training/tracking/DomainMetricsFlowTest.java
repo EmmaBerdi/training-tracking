@@ -35,6 +35,7 @@ import org.springframework.util.MultiValueMap;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -211,8 +212,10 @@ class DomainMetricsFlowTest {
     }
 
     /**
-     * Tomcat answers a 413 while the body is still coming and then drops the connection, which
-     * HttpComponents reports as a broken pipe. The JDK client reads the early answer instead.
+     * Sent chunked: given a Content-Length over the limit, Tomcat answers before reading any of the
+     * body, finds more left unread than it swallows (server.tomcat.max-swallow-size, 2 MB) and drops
+     * the connection, so the 413 is often lost. Chunked, the limit trips only once 3 MB are read and
+     * the remaining half MB is swallowed.
      */
     private int uploadOverTheMultipartLimit() throws IOException, InterruptedException {
         String boundary = "metrics-" + UUID.randomUUID();
@@ -224,7 +227,7 @@ class DomainMetricsFlowTest {
         HttpRequest request = HttpRequest.newBuilder(URI.create(restTemplate.getRootUri() + "/api/exercise-images"))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.accessToken())
                 .header(HttpHeaders.CONTENT_TYPE, "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                .POST(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(body.toByteArray())))
                 .build();
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();

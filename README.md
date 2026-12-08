@@ -69,7 +69,7 @@ Status per user story, and what is still open, is tracked in [`docs/USER_STORIES
 
 ```bash
 cd frontend && npm run lint && npm test && npm run build   # frontend
-cd backend && ./mvnw test                   # backend (H2, no database needed)
+cd backend && ./mvnw test                   # backend (needs Docker: starts its own Postgres)
 ```
 
 ## Data and backups

@@ -68,7 +68,8 @@ Format with Prettier (`frontend/.prettierrc.json`: single quotes, 100 col width)
 Backend (run from `backend/`):
 
 ```bash
-./mvnw test           # run backend tests (StateServiceTest, AuthFlowTest, JwtServiceTest, etc.)
+./mvnw test           # run backend tests (StateServiceTest, AuthFlowTest, JwtServiceTest, etc.);
+                      # needs Docker running: Testcontainers starts the Postgres they run against
 ./mvnw spring-boot:run # run backend locally (applies the Liquibase changelog on startup)
 ./mvnw liquibase:status # pending changesets against the DB in liquibase.properties
 ```

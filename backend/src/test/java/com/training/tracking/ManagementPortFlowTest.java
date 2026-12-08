@@ -13,14 +13,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Health on a port of its own, open without a token for the container healthcheck, and nothing else
- * of the actuator reachable. The properties are those of the main application.yml, with a random
- * management port.
+ * of the actuator reachable, as the main application.yml sets it up.
  */
 @AutoConfigureTestRestTemplate
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "management.server.port=0",
-        "management.endpoints.web.exposure.include=health",
-        "management.endpoint.health.probes.enabled=true"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ManagementPortFlowTest {
 
     @Autowired

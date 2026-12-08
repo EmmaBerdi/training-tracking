@@ -141,8 +141,8 @@ public class AdminUserService {
     /**
      * Children before parents, explicit rather than left to ON DELETE CASCADE, like StateService's
      * wipe: in Postgres a cascade from "user" can reach session_type before the rows that RESTRICT
-     * it, and the H2 test schema has no cascades at all. A new table holding a user's rows has to be
-     * added here, or deleting an account that has some fails on the foreign key.
+     * it. A new table holding a user's rows has to be added here, or deleting an account that has
+     * some fails on the foreign key.
      */
     private void deleteAccountData(Long userId) {
         bulkDelete("DELETE FROM PlannedSession p WHERE p.userId = :userId", userId);
