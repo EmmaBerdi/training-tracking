@@ -52,12 +52,6 @@ server:
 # Both exports are off here, and each needs its own switch: OTEL_SDK_DISABLED=false for traces,
 # OTEL_METRICS_EXPORTER=otlp for the Micrometer metrics registry, which isn't part of the SDK.
 management:
-  logging:
-    export:
-      otlp:
-        # Logs go to stdout, and on the Pi the log agent ships them (docs/DEPLOY-PI.md). Without
-        # this, the OTLP endpoint would also start a log exporter that nothing feeds.
-        enabled: false
   server:
     # Health only, on a port of its own that nginx doesn't proxy and no host port publishes.
     port: ${MANAGEMENT_PORT:8081}
