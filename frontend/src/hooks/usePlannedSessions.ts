@@ -120,16 +120,18 @@ export function usePlannedSessions(notify: (message: string) => void, userId: st
     [notify],
   );
 
+  /** `rotation: 'shift'` hands the plan this occurrence gives up to the next date of its series. */
   const updateSession = useCallback(
     (
       id: string,
       patch: { sessionTypeId: string; dayId?: string; notes?: string },
       scope: EditScope = 'one',
+      rotation?: Rotation,
     ) =>
       optimistically(
         (s) => (scope === 'one' ? { ...s, ...patch } : s),
         id,
-        () => updatePlannedSession(id, { ...patch, scope }),
+        () => updatePlannedSession(id, { ...patch, scope, rotation }),
         'Änderung konnte nicht gespeichert werden',
       ),
     [optimistically],

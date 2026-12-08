@@ -232,6 +232,23 @@ is shown once; a new one replaces it, and „Abo beenden“ revokes it. The feed
 180 ahead, gives timed sessions an hour, carries notes and leaves skipped sessions out. Read-only:
 nothing edited in the other calendar comes back.
 
+### US-2.10 Today, a different workout ✅
+
+> Emma's series has Beine today, but she wants to do her Mobility plan instead — just today.
+
+Built (#147): „Heute anderes Training“ in Protokoll (`TodayPlanSheet`) offers every plan, grouped
+by type, while today's month is on screen.
+
+**Acceptance criteria**
+- Nothing left to do today: the plan is planned as a one-off for today.
+- A session still to do today: asks whether the plan **replaces** it („Nur dieser Termin“, the
+  session takes the plan's type) or comes **on top** as a one-off.
+- Replacing a date of a **rotating** series always carries the replaced plan to the next date
+  (`rotation=shift` on `PUT /api/planned-sessions/{id}`), so it is done rather than lost.
+- Protokoll then opens on the chosen session.
+- Today always has a tab in Protokoll, even with nothing planned: a free „Heute“ tab in date order,
+  selected and centred by default, whose view leads with „Training wählen“.
+
 ---
 
 ## E3 — Activity types
@@ -408,7 +425,8 @@ editable, which is the one deviation from the original acceptance criteria).
 
 **Acceptance criteria**
 - The tab strip shows **only days with something scheduled** in the current month — Mon, Tue, Fri
-  if that is what is planned; the empty days in between do not appear.
+  if that is what is planned; the empty days in between do not appear. The one exception is today,
+  which gets a free tab when nothing is planned (US-2.10).
 - The strip scrolls horizontally, left and right, within the month.
 - The day matching the selected date is preselected and scrolled into view.
 - Each tab shows weekday and date plus the plan or activity name.
@@ -568,7 +586,7 @@ From the interview, these are settled and not up for re-litigation while impleme
 | Plan ↔ type | A plan belongs permanently to one type; the type is editable from within the plan |
 | Multiple plans per type | Required — several Gym plans, scheduled individually |
 | Recurrence ↔ plan | A rule decides which plan each date gets: fixed, per weekday, or rotating |
-| Plan tab scope | Only days with something scheduled, horizontally scrollable, within the month |
+| Plan tab scope | Days with something scheduled plus today, horizontally scrollable, within the month |
 | Language | German; seeded English type labels get renamed |
 
 ## Competitive notes
@@ -633,6 +651,7 @@ What the neighbours do, and what this app should take from them.
 20. **Supersets and circuits** (US-4.10) — changeset `023`.
 21. **Log out everywhere** (US-1.3) — from the logout dialog.
 22. **Records while logging** (US-5.10) — message and PR badge on a record set.
+23. **A different workout today** (US-2.10) — `rotation` on a single-occurrence plan change.
 
 ## Still open
 

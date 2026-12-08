@@ -107,9 +107,13 @@ public class PlannedSessionService {
         return toDto(session);
     }
 
-    /** Null means the change applied to the whole rest of the series — the client must reload the range. */
+    /**
+     * Null means more than this session changed — the rest of the series, or a rotation that slid
+     * along — so the client must reload the range.
+     */
     @Transactional
     public PlannedSessionDto update(Long userId, UUID id, UpdatePlannedSessionRequest request) {
+        Rotation rotation = Rotation.of(request.rotation());
         PlannedSession session = findOwned(userId, id);
         var type = refs.sessionType(userId, request.sessionTypeId());
         String dayKey = refs.dayKey(userId, request.dayId());
@@ -118,12 +122,17 @@ public class PlannedSessionService {
             recurringRuleService.updateSeries(session, type, dayKey, request.notes());
             return null;
         }
+        // Before detaching, so the series still knows which step this date is giving up.
+        boolean shifted = rotation == Rotation.SHIFT && session.getRule() != null;
+        if (shifted) {
+            recurringRuleService.shiftRotationAfter(session);
+        }
         detachIfSeries(session);
         session.setSessionType(type);
         session.setDayKey(dayKey);
         session.setNotes(request.notes());
         plannedSessionRepository.save(session);
-        return toDto(session);
+        return shifted ? null : toDto(session);
     }
 
     /** Null means the whole rest of the series moved — the client must reload the range. */

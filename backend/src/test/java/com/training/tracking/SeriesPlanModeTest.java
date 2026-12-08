@@ -86,7 +86,7 @@ class SeriesPlanModeTest {
         // "Plan übernehmen -> alle künftigen Termine" on 17.08. splits the series in two.
         PlannedSessionDto august17 = occurrenceOn("2026-08-17");
         ResponseEntity<Void> reassigned = put("/api/planned-sessions/" + august17.id(),
-                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future"));
+                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future", null));
         assertThat(reassigned.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(plansByDate()).containsEntry(THURSDAY, "beine").containsEntry("2026-08-20", "push");
 
@@ -114,7 +114,7 @@ class SeriesPlanModeTest {
         createSeries("fixed", "beine", List.of());
         PlannedSessionDto august17 = occurrenceOn("2026-08-17");
         put("/api/planned-sessions/" + august17.id(),
-                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future"));
+                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future", null));
 
         // Ended from the first half: the second half must not keep generating September.
         PlannedSessionDto august10 = occurrenceOn("2026-08-10");
@@ -131,7 +131,7 @@ class SeriesPlanModeTest {
         createSeries("fixed", "beine", List.of());
         PlannedSessionDto august17 = occurrenceOn("2026-08-17");
         put("/api/planned-sessions/" + august17.id(),
-                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future"));
+                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future", null));
         PlannedSessionDto august20 = occurrenceOn("2026-08-20");
         put("/api/planned-sessions/" + august20.id() + "/status", new UpdateStatusRequest("done", null),
                 PlannedSessionDto.class);
@@ -153,7 +153,7 @@ class SeriesPlanModeTest {
         createSeries("fixed", "beine", List.of());
         PlannedSessionDto august17 = occurrenceOn("2026-08-17");
         put("/api/planned-sessions/" + august17.id(),
-                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future"));
+                new UpdatePlannedSessionRequest(gymTypeId, "push", null, "future", null));
 
         PlannedSessionDto august6 = occurrenceOn(THURSDAY);
         put("/api/recurring-rules/" + august6.ruleId(),
@@ -169,6 +169,29 @@ class SeriesPlanModeTest {
         assertThat(plansByDate()).containsEntry(MONDAY, "beine")   // before the edit: untouched
                 .containsEntry(THURSDAY, "beine")                  // the cycle starts here
                 .containsEntry("2026-08-10", "arme")
+                .containsEntry("2026-08-13", "push")
+                .containsEntry("2026-08-17", "beine");
+    }
+
+    /** "Heute anderes Training" on a rotation: the plan it replaces is done next time instead. */
+    @Test
+    void replacingOneDatesPlanCanCarryTheRotationsPlanOver() {
+        createSeries("rotation", null, List.of(new RulePlanEntry(null, "beine"),
+                new RulePlanEntry(null, "arme"), new RulePlanEntry(null, "push")));
+        UUID mobilityTypeId = post("/api/session-types",
+                new CreateSessionTypeRequest("Mobility", null, null), SessionTypeDto.class).getBody().id();
+
+        PlannedSessionDto august6 = occurrenceOn(THURSDAY);
+        ResponseEntity<Void> replaced = put("/api/planned-sessions/" + august6.id(),
+                new UpdatePlannedSessionRequest(mobilityTypeId, "push", null, "one", "shift"));
+
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        PlannedSessionDto today = occurrenceOn(THURSDAY);
+        assertThat(today.sessionTypeId()).isEqualTo(mobilityTypeId);
+        assertThat(today.ruleId()).isNull();
+        assertThat(plansByDate()).containsEntry(MONDAY, "beine")
+                .containsEntry(THURSDAY, "push")
+                .containsEntry("2026-08-10", "arme")             // the replaced plan, carried over
                 .containsEntry("2026-08-13", "push")
                 .containsEntry("2026-08-17", "beine");
     }

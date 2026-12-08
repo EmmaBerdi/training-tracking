@@ -6,6 +6,11 @@ interface EmptyTrainingProps {
   monthLabel: string;
   onOpenCalendar: () => void;
   onAddPlan: () => void;
+  /**
+   * Picks a plan for today; absent without plans or outside the current month. Given, this view is
+   * today's free tab, so picking a training leads.
+   */
+  onPlanToday?: () => void;
 }
 
 export function EmptyTraining({
@@ -13,7 +18,28 @@ export function EmptyTraining({
   monthLabel,
   onOpenCalendar,
   onAddPlan,
+  onPlanToday,
 }: EmptyTrainingProps) {
+  if (onPlanToday) {
+    return (
+      <div className={styles.empty}>
+        <div className={styles.icon} aria-hidden="true">
+          ⌇
+        </div>
+        <h2 className={styles.title}>Heute ist nichts geplant</h2>
+        <p className={styles.text}>
+          Spontan trainieren? Wähle einen Plan, und er steht für heute im Protokoll.
+        </p>
+        <button type="button" className={styles.solid} onClick={onPlanToday}>
+          Training wählen
+        </button>
+        <button type="button" className={styles.ghost} onClick={onOpenCalendar}>
+          Zum Kalender
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.empty}>
       <div className={styles.icon} aria-hidden="true">
