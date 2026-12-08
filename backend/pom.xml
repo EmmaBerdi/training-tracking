@@ -115,8 +115,10 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
+            <!-- Tests run against a throwaway Postgres container through its jdbc:tc: URL; see
+                 src/test/resources/config/application.yml. -->
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

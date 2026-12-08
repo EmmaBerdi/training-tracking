@@ -1,35 +1,18 @@
+# Read on top of the main application.yml (classpath:/config/ wins over classpath:/), so the tests run
+# the real configuration and only change what's listed here.
 spring:
   datasource:
-    url: jdbc:h2:mem:test;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-  # Tests run against in-memory H2 and let Hibernate build the schema (ddl-auto above). The
-  # changelog is deliberately Postgres-only — partial indexes, BIGSERIAL, TIMESTAMPTZ — so it is
-  # not applied here.
-  liquibase:
-    enabled: false
-  # Same as the main application.yml, which this file replaces on the test classpath.
-  jackson:
-    use-jackson2-defaults: true
+    # Testcontainers starts this Postgres on first connect and keeps it for the whole test run
+    # (TC_DAEMON), shared by every cached context. Liquibase applies the real changelog and Hibernate
+    # validates the entities against it, as on the Pi. Keep the tag in step with docker-compose.yml.
+    url: jdbc:tc:postgresql:16.16-alpine:///training_tracking?TC_DAEMON=true
+    username: test
+    password: test
 
-# No export from tests; nothing listens. Off in the main application.yml too, but that file isn't
-# read here.
 management:
-  # Same as the main application.yml; some tests replace the mail sender with a mock, which this
-  # health check can't work with.
-  health:
-    mail:
-      enabled: false
-  opentelemetry:
-    enabled: false
-  otlp:
-    metrics:
-      export:
-        enabled: false
+  server:
+    # Each cached context starts its own server; a fixed port would clash between them.
+    port: 0
 
 app:
   jwt:

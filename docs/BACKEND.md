@@ -124,8 +124,8 @@ What it creates, with the tables later changesets hang off it:
 
 Table and column names are singular throughout — one row is one user, one day, one exercise — so a
 table is named after the thing a row holds. `"user"` is a reserved word in PostgreSQL and is always
-double-quoted; `day` is reserved in H2, so both entities carry a backtick-quoted `@Table` name that
-Hibernate rewrites into whichever quote character the dialect wants.
+double-quoted; its entity carries a backtick-quoted `@Table` name that Hibernate rewrites into the
+dialect's quote character.
 
 - `"user"`, `refresh_token` — accounts; refresh tokens are stored hashed so they stay revocable, grouped into the family of the login they came from, and deleted by the nightly cleanup once expired (see [Sessions](#sessions)).
 - `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`. Later: progression steps (`exercise_step`, 007), photos (`exercise_image`, `exercise_image_link`, 002/005) interval timers (`interval_timer`, `interval_timer_step`, 009/010) and supersets/circuits (`exercise_group`, 023).
