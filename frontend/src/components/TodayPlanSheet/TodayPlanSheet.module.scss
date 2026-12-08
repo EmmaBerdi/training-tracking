@@ -1,0 +1,40 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.group {
+  margin-bottom: 14px;
+}
+
+.overline {
+  composes: overline from '../../styles/shared.module.scss';
+  margin-bottom: 6px;
+}
+
+.plan {
+  composes: listRow from '../../styles/shared.module.scss';
+  padding: 12px 14px;
+  font-size: 15px;
+}
+
+.dot {
+  composes: accentDot from '../../styles/shared.module.scss';
+  flex: none;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.rowButton {
+  composes: rowButton from '../../styles/shared.module.scss';
+}
+
+.ghost {
+  composes: ghost from '../../styles/shared.module.scss';
+}

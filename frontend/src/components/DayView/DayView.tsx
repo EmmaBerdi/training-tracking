@@ -56,6 +56,8 @@ interface DayViewProps {
   onEditPlan: () => void;
   /** Opens the session behind this view; absent in edit mode, where no session is being shown. */
   onOpenSession?: () => void;
+  /** Picks another plan for today; absent in edit mode and outside the current month. */
+  onPlanToday?: () => void;
 }
 
 /** A block's identity within the plan is its position on its day, which is also its React key. */
@@ -87,6 +89,7 @@ export function DayView({
   onStartRest,
   onEditPlan,
   onOpenSession,
+  onPlanToday,
 }: DayViewProps) {
   const editing = mode === 'edit';
 
@@ -104,11 +107,18 @@ export function DayView({
 
       {/* Without this the only way back to the appointment — its date, its plan, its series — is
           the calendar, because attaching a plan replaces the session view with this one. */}
-      {!editing && onOpenSession && (
+      {!editing && (onOpenSession || onPlanToday) && (
         <div className={styles.planRow}>
-          <button type="button" className={styles.planEdit} onClick={onOpenSession}>
-            Termin bearbeiten
-          </button>
+          {onOpenSession && (
+            <button type="button" className={styles.planEdit} onClick={onOpenSession}>
+              Termin bearbeiten
+            </button>
+          )}
+          {onPlanToday && (
+            <button type="button" className={styles.planEdit} onClick={onPlanToday}>
+              Heute anderes Training
+            </button>
+          )}
         </div>
       )}
 

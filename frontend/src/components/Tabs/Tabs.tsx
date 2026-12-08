@@ -13,6 +13,8 @@ export interface TabItem {
   accent?: string;
   /** Already done or skipped — still selectable, just visually retired. */
   dim?: boolean;
+  /** On today's date, framed so today stands out among the month's tabs. */
+  today?: boolean;
 }
 
 interface TabsProps {
@@ -65,7 +67,7 @@ export function Tabs({
           type="button"
           className={`${styles.tab} ${item.id === activeId ? styles.on : ''} ${
             item.dim ? styles.dim : ''
-          }`}
+          } ${item.today ? styles.today : ''}`}
           style={item.accent ? colorAccent(item.accent) : undefined}
           onClick={() => onSelect(item.id)}
         >

@@ -12,6 +12,8 @@ public record UpdatePlannedSessionRequest(
         String dayId,
         @Size(max = MAX_NOTES) String notes,
         /** 'one' (default) or 'future'; only meaningful for an occurrence of a series. */
-        String scope
+        String scope,
+        /** 'hold' (default) or 'shift'; only meaningful when replacing the plan of one rotation date. */
+        String rotation
 ) {
 }

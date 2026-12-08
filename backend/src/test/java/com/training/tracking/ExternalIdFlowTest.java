@@ -61,7 +61,7 @@ class ExternalIdFlowTest {
         UUID sessionId = send(owner, HttpMethod.POST, "/api/planned-sessions",
                 new CreatePlannedSessionRequest("2026-08-03", null, typeId, null, null), PlannedSessionDto.class)
                 .getBody().id();
-        UpdatePlannedSessionRequest update = new UpdatePlannedSessionRequest(typeId, null, "fremd", null);
+        UpdatePlannedSessionRequest update = new UpdatePlannedSessionRequest(typeId, null, "fremd", null, null);
 
         assertThat(send(stranger, HttpMethod.PUT, "/api/planned-sessions/" + sessionId, update, String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);

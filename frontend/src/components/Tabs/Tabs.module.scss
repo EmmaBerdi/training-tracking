@@ -40,6 +40,12 @@
     border-bottom-color: var(--k, var(--ink));
   }
 
+  /* Inset rather than a border, so today's tabs keep the size and underline of the others. */
+  &.today {
+    border-radius: 8px 8px 0 0;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
   /* Done or skipped: still selectable so it can be logged, just visually retired. */
   &.dim b {
     opacity: 0.5;

@@ -26,9 +26,16 @@ export function createPlannedSession(input: {
   return request<PlannedSession>('/planned-sessions', { method: 'POST', body: input });
 }
 
+/** `rotation: 'shift'` on one occurrence answers 204: the plan it replaced moved to the next date. */
 export function updatePlannedSession(
   id: string,
-  patch: { sessionTypeId: string; dayId?: string; notes?: string; scope?: EditScope },
+  patch: {
+    sessionTypeId: string;
+    dayId?: string;
+    notes?: string;
+    scope?: EditScope;
+    rotation?: Rotation;
+  },
 ): Promise<PlannedSession | SeriesChanged | null> {
   return request<PlannedSession | SeriesChanged>(`/planned-sessions/${id}`, {
     method: 'PUT',

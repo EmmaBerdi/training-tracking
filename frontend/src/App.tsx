@@ -8,6 +8,7 @@ import { InfoSheet } from './components/InfoSheet/InfoSheet';
 import { EntrySheet } from './components/EntrySheet/EntrySheet';
 import { AddSessionSheet } from './components/AddSessionSheet/AddSessionSheet';
 import { SessionDetailSheet } from './components/SessionDetailSheet/SessionDetailSheet';
+import { TodayPlanSheet } from './components/TodayPlanSheet/TodayPlanSheet';
 import { PlanSheet } from './components/PlanSheet/PlanSheet';
 import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { ChangePasswordSheet } from './components/ChangePasswordSheet/ChangePasswordSheet';
@@ -85,6 +86,9 @@ import { setRecord } from './state/stats';
 import { formatRecord } from './utils/format';
 import { loadSoundOn, unlockAudio } from './utils/sound';
 import { NAV, SET_KIND } from './data/constants';
+
+/** The tab of a today with nothing planned; never a session id, which are UUIDs. */
+const FREE_TODAY_TAB = 'today';
 
 export function App() {
   const { status, user, logout, updateEmail } = useAuth();
@@ -179,12 +183,19 @@ function TrainingApp({
     .filter((s) => isSameMonth(s.date, month))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
 
-  // Nothing picked yet: today's session, else the next one coming up, else the last one.
+  const todayOnScreen = isSameMonth(currentDate, month);
+  /** Nothing on today's date: it still gets a tab of its own, to pick a training on the spot. */
+  const todayFree = todayOnScreen && !monthSessions.some((s) => s.date === currentDate);
+
+  // Nothing picked yet: today — its session, or the free tab — else the next one coming up, else
+  // the last one.
   const activeSession: PlannedSession | undefined =
     monthSessions.find((s) => s.id === selectedSessionId) ??
     monthSessions.find((s) => s.date === currentDate) ??
-    monthSessions.find((s) => s.date > currentDate) ??
-    monthSessions[monthSessions.length - 1];
+    (todayFree
+      ? undefined
+      : (monthSessions.find((s) => s.date > currentDate) ??
+        monthSessions[monthSessions.length - 1]));
 
   const t = useTrainingState(
     toast.show,
@@ -259,8 +270,18 @@ function TrainingApp({
             bottom: day?.title ?? type?.label ?? '',
             accent: type?.color,
             dim: s.status !== 'planned',
+            today: s.date === currentDate,
           };
         });
+  if (mode === 'log' && todayFree) {
+    const after = monthSessions.findIndex((s) => s.date > currentDate);
+    tabItems.splice(after === -1 ? tabItems.length : after, 0, {
+      id: FREE_TODAY_TAB,
+      top: formatTabDate(currentDate),
+      bottom: 'Frei',
+      today: true,
+    });
+  }
 
   const handleSelectTab = (id: string) => {
     if (mode === 'edit') setEditDayId(id);
@@ -275,6 +296,16 @@ function TrainingApp({
     setView('training');
     t.setOpen(null);
   };
+
+  // Only while today's month is on screen: the sessions of any other month don't include today's.
+  const planToday =
+    mode === 'log' && todayOnScreen && t.plan.days.length > 0
+      ? () => setSheet({ type: 'todayPlan' })
+      : undefined;
+  /** What a plan picked for today may replace: the one on screen if it's today's, else the first. */
+  const todayPlanned = [activeSession, ...monthSessions].find(
+    (s) => s?.date === currentDate && s.status === 'planned',
+  );
 
   const openTraining = (session: PlannedSession) => {
     setSelectedSessionId(session.id);
@@ -479,7 +510,11 @@ function TrainingApp({
         monthLabel={formatMonthLabel(month)}
         view={view}
         tabItems={tabItems}
-        activeTabId={mode === 'edit' ? t.dayId || null : activeSession ? activeSession.id : null}
+        activeTabId={
+          mode === 'edit'
+            ? t.dayId || null
+            : (activeSession?.id ?? (todayFree ? FREE_TODAY_TAB : null))
+        }
         onSelectTab={handleSelectTab}
         onPrevMonth={mode === 'log' ? () => setMonth(addMonths(month, -1)) : undefined}
         onNextMonth={mode === 'log' ? () => setMonth(addMonths(month, 1)) : undefined}
@@ -538,6 +573,7 @@ function TrainingApp({
                 ? () => setSheet({ type: 'sessionDetail', session: activeSession })
                 : undefined
             }
+            onPlanToday={planToday}
           />
         ) : activeSession && mode === 'log' ? (
           <PlainSession
@@ -546,6 +582,7 @@ function TrainingApp({
             canAttachPlan={plansForType(t.plan.days, activeSession.sessionTypeId).length > 0}
             onMarkStatus={(status) => void sessions.markStatus(activeSession.id, status)}
             onAttachPlan={() => setSheet({ type: 'sessionDetail', session: activeSession })}
+            onPlanToday={planToday}
           />
         ) : (
           <EmptyTraining
@@ -553,6 +590,7 @@ function TrainingApp({
             monthLabel={formatMonthLabel(month)}
             onOpenCalendar={() => setView('calendar')}
             onAddPlan={() => setSheet({ type: 'newPlan' })}
+            onPlanToday={planToday}
           />
         )}
       </main>
@@ -711,6 +749,38 @@ function TrainingApp({
                       if (rule) setSheet({ type: 'editSeries', rule, from: sheet.session.date });
                     }
               }
+            />
+          )}
+
+          {sheet.type === 'todayPlan' && (
+            <TodayPlanSheet
+              days={t.plan.days}
+              types={sessions.types}
+              planned={todayPlanned}
+              onReplace={async (day) => {
+                if (!todayPlanned) return;
+                // A rotation's replaced plan is done next time rather than skipped.
+                const updated = await sessions.updateSession(
+                  todayPlanned.id,
+                  { sessionTypeId: day.sessionTypeId, dayId: day.id, notes: todayPlanned.notes },
+                  'one',
+                  todayPlanned.rotating ? 'shift' : undefined,
+                );
+                if (!updated) return;
+                openTraining(todayPlanned);
+                closeSheet();
+              }}
+              onAdd={async (day) => {
+                const created = await sessions.addSession({
+                  date: currentDate,
+                  sessionTypeId: day.sessionTypeId,
+                  dayId: day.id,
+                });
+                if (!created) return;
+                openTraining(created);
+                closeSheet();
+              }}
+              onCancel={closeSheet}
             />
           )}
 

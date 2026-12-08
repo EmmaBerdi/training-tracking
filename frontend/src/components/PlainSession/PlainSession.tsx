@@ -10,6 +10,8 @@ interface PlainSessionProps {
   onAttachPlan: () => void;
   /** False when the account has no plans yet — nothing to attach. */
   canAttachPlan: boolean;
+  /** Picks another plan for today; absent outside the current month. */
+  onPlanToday?: () => void;
 }
 
 const STATUS_LABEL: Record<PlannedSessionStatus, string> = {
@@ -28,6 +30,7 @@ export function PlainSession({
   onMarkStatus,
   onAttachPlan,
   canAttachPlan,
+  onPlanToday,
 }: PlainSessionProps) {
   return (
     <section className={styles.card} style={sessionTypeAccent(type)}>
@@ -65,6 +68,12 @@ export function PlainSession({
       {canAttachPlan && (
         <button type="button" className={styles.ghost} onClick={onAttachPlan}>
           Workout-Plan zuordnen
+        </button>
+      )}
+
+      {onPlanToday && (
+        <button type="button" className={styles.ghost} onClick={onPlanToday}>
+          Heute anderes Training
         </button>
       )}
     </section>

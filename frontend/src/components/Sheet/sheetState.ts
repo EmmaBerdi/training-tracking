@@ -28,6 +28,7 @@ export type SheetState =
   | { type: 'editPlan'; day: Day }
   | { type: 'addSession'; date: string }
   | { type: 'sessionDetail'; session: PlannedSession }
+  | { type: 'todayPlan' }
   /**
    * The rule is loaded before the sheet opens, so the form can start out filled in. `from` is the
    * date the edit applies from — the occurrence it was opened on, matching "alle künftigen Termine".
