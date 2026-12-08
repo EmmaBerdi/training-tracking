@@ -4,10 +4,10 @@ import styles from './UserMenu.module.scss';
 
 interface UserMenuProps {
   email: string;
+  displayName: string | null;
+  onOpenAccount: () => void;
   onReopenIntro: () => void;
   onOpenWhatsNew: () => void;
-  onChangePassword: () => void;
-  onChangeEmail: () => void;
   onOpenCalendarFeed: () => void;
   /** Only given to admins; without it the entry doesn't show. */
   onManageUsers?: () => void;
@@ -16,10 +16,10 @@ interface UserMenuProps {
 
 export function UserMenu({
   email,
+  displayName,
+  onOpenAccount,
   onReopenIntro,
   onOpenWhatsNew,
-  onChangePassword,
-  onChangeEmail,
   onOpenCalendarFeed,
   onManageUsers,
   onLogout,
@@ -67,39 +67,23 @@ export function UserMenu({
 
       {open && (
         <div className={styles.menu} role="menu">
-          <div className={styles.email}>{email}</div>
+          {/* Who is signed in is also the way to their account, as on most sites. */}
           <button
             type="button"
             role="menuitem"
-            className={styles.item}
-            onClick={run(onReopenIntro)}
+            className={styles.identity}
+            aria-label={`Konto: ${displayName ?? email}`}
+            onClick={run(onOpenAccount)}
           >
-            Einführung nochmal ansehen
+            <span className={styles.identityText}>
+              {displayName && <span className={styles.name}>{displayName}</span>}
+              <span className={styles.email}>{email}</span>
+            </span>
+            <span className={styles.chevron} aria-hidden="true">
+              ›
+            </span>
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.item}
-            onClick={run(onOpenWhatsNew)}
-          >
-            Neuigkeiten
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.item}
-            onClick={run(onChangePassword)}
-          >
-            Passwort ändern
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.item}
-            onClick={run(onChangeEmail)}
-          >
-            E-Mail-Adresse ändern
-          </button>
+          <div className={styles.divider} role="separator" />
           <button
             type="button"
             role="menuitem"
@@ -118,11 +102,32 @@ export function UserMenu({
               Benutzer verwalten
             </button>
           )}
+          <div className={styles.divider} role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
+            onClick={run(onReopenIntro)}
+          >
+            Einführung
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
+            onClick={run(onOpenWhatsNew)}
+          >
+            Neuigkeiten
+          </button>
+          <div className={styles.divider} role="separator" />
           <button type="button" role="menuitem" className={styles.item} onClick={run(onLogout)}>
             Abmelden
           </button>
           {import.meta.env.VITE_APP_VERSION && (
-            <div className={styles.version}>Version {import.meta.env.VITE_APP_VERSION}</div>
+            <>
+              <div className={styles.divider} role="separator" />
+              <div className={styles.version}>Version {import.meta.env.VITE_APP_VERSION}</div>
+            </>
           )}
         </div>
       )}

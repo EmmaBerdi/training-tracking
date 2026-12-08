@@ -88,14 +88,14 @@ device is logged out. The code arrives as an HTML mail sent through Proton SMTP 
 
 > Emma wants a new password without going through her mail.
 
-"Passwort ändern" in the user menu asks for the current and the new password, then logs out every
+"Passwort ändern" on the Konto page asks for the current and the new password, then logs out every
 device, this one included.
 
 ### US-1.6 Change my email address ✅
 
 > Jonas switches mail providers and wants to log in with his new address from now on.
 
-"E-Mail-Adresse ändern" in the user menu asks for the new address and the current password, then
+"E-Mail-Adresse" on the Konto page asks for the new address and the current password, then
 for the 6-digit code mailed to the new address (`EmailChangeService`, `email_change_request`). He
 stays logged in, the menu shows the new address, and the old address gets a notice that it was
 replaced. Without the code nothing changes; an address another account uses is refused.
@@ -108,6 +108,14 @@ Built (#8, #9): after a release the app opens once on its GitHub release notes (
 `utils/whatsNew.ts`, fed from the `whats-new.json` the Pi fetches on deploy). „Neuigkeiten“ in the
 user menu shows the last few releases again, and the menu shows the running version. A brand-new
 account starts current and sees no news.
+
+### US-1.8 My account in one place ✅
+
+> Emma wants to see and change her name, address and password without hunting through the menu.
+
+Built (#150): the top of the user menu shows her name (or her address, without one) and opens the
+Konto page (`AccountSheet`). There she edits her name in place (`PUT /api/account/display-name`);
+address and password open their forms (US-1.5, US-1.6) and come back to the page.
 
 ---
 

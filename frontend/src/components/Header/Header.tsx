@@ -18,10 +18,10 @@ interface HeaderProps {
   /** The timer page, offered next to "+ Plan" for the same reason. */
   onOpenTimers?: () => void;
   userEmail: string;
+  userDisplayName: string | null;
+  onOpenAccount: () => void;
   onReopenIntro: () => void;
   onOpenWhatsNew: () => void;
-  onChangePassword: () => void;
-  onChangeEmail: () => void;
   onOpenCalendarFeed: () => void;
   onManageUsers?: () => void;
   /** Edits are kept on the device because they couldn't be sent yet. */
@@ -40,10 +40,10 @@ export function Header({
   onAddPlan,
   onOpenTimers,
   userEmail,
+  userDisplayName,
+  onOpenAccount,
   onReopenIntro,
   onOpenWhatsNew,
-  onChangePassword,
-  onChangeEmail,
   onOpenCalendarFeed,
   onManageUsers,
   unsynced,
@@ -66,10 +66,10 @@ export function Header({
           )}
           <UserMenu
             email={userEmail}
+            displayName={userDisplayName}
+            onOpenAccount={onOpenAccount}
             onReopenIntro={onReopenIntro}
             onOpenWhatsNew={onOpenWhatsNew}
-            onChangePassword={onChangePassword}
-            onChangeEmail={onChangeEmail}
             onOpenCalendarFeed={onOpenCalendarFeed}
             onManageUsers={onManageUsers}
             onLogout={onLogout}
