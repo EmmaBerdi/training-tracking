@@ -1,4 +1,4 @@
-import type { BlockKind, BlockRef, Exercise, ExerciseType, IntervalTimer, Rating } from '../types';
+import type { BlockRef, Exercise, ExerciseType, IntervalTimer, Rating } from '../types';
 import type { ExerciseSetsField, ExerciseTextField, StepField } from '../state/planOps';
 import type { StepSuggestion } from '../state/progression';
 
@@ -8,7 +8,8 @@ export interface BlockActions {
   deleteBlock: (ref: BlockRef) => void;
   moveBlock: (ref: BlockRef, dir: -1 | 1) => void;
   setBlockName: (ref: BlockRef, name: string) => void;
-  setBlockKind: (ref: BlockRef, kind: BlockKind) => void;
+  /** Opens the block's kind picker, where the user's own kinds are also managed. */
+  pickKind: (ref: BlockRef) => void;
   /** Undefined or 0 runs no rest timer after the group's rounds. */
   setGroupRest: (ref: BlockRef, groupId: string, restSec: number | undefined) => void;
 }

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { BlockKind, SessionType } from '../types';
+import type { Block, BlockKind, SessionType } from '../types';
 
 /** The name of the custom property every accent-aware component reads its highlight from. */
 const ACCENT = '--k';
@@ -8,9 +8,12 @@ function accent(value: string): CSSProperties {
   return { [ACCENT]: value } as CSSProperties;
 }
 
-/** The accent color a block's chrome reads from. */
-export function blockAccent(kind: BlockKind): CSSProperties {
-  return accent(`var(--${kind})`);
+/**
+ * The accent color a block's chrome reads from: its kind's, or — the kinds not loaded yet — the
+ * stylesheet's colour of its shared kind.
+ */
+export function blockAccent(block: Block, kind: BlockKind | undefined): CSSProperties {
+  return accent(kind?.color ?? (block.kind ? `var(--${block.kind})` : 'var(--faint)'));
 }
 
 /** A session type's own color, or the neutral one for a type without (or one since deleted). */

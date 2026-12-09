@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { BlockKind, ExerciseType, LibraryExercise } from '../../types';
+import type { BlockKindKey, ExerciseType, LibraryExercise } from '../../types';
 import { BLOCK_KINDS, BLOCK_KIND_LABEL, LIBRARY_TYPES, UNIT } from '../../data/constants';
 import { deleteLibraryEntry, searchLibrary, type LibraryFilter } from '../../api/library';
 import { useExerciseImage } from '../../hooks/useExerciseImage';
@@ -117,7 +117,7 @@ export function LibrarySheet({ onPick, onEdit, onManagePhotos }: LibrarySheetPro
             id="library-kind"
             value={filter.blockKind ?? ''}
             onChange={(e) =>
-              setFilter({ ...filter, blockKind: (e.target.value || undefined) as BlockKind })
+              setFilter({ ...filter, blockKind: (e.target.value || undefined) as BlockKindKey })
             }
           >
             <option value="">Alle</option>

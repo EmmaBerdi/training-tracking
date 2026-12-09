@@ -68,7 +68,9 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
   another device. The warm-up chips keep their values, and the statistics show only the working
   set.
 - [ ] Block kinds (changeset `026`): every block of every plan still shows its kind and colour,
-  and editing a plan's block and saving works on a device that hasn't reloaded the app yet.
+  and editing a plan's block and saving works on a device that hasn't reloaded the app yet. Then,
+  after reloading, make an own kind in a block's kind picker, give the block it and save: another
+  device shows the block in the new colour, and the plan PDF names the kind.
 - [ ] Rest timer: give an exercise "Pause nach jedem Satz" of 60 s and log its first set on the
   iPhone. The rest bar counts down and beeps; after its last set it does not start.
 - [ ] Plan PDF: export every plan with all options once. In Explore → Tempo the

@@ -37,6 +37,8 @@ export type SheetState =
   | { type: 'account' }
   | { type: 'logout' }
   | { type: 'calendarFeed' }
+  /** Picking the kind of the block at `ref`, and managing the user's own kinds. */
+  | { type: 'blockKind'; ref: BlockRef }
   | { type: 'adminUsers' }
   /** With `link`, opened from an exercise's picker: a new timer goes straight onto that exercise. */
   | { type: 'timers'; link?: { ref: BlockRef; exId: string } }

@@ -336,7 +336,8 @@ show the pinned plan's short label (full title on hover) and the type name other
 
 > Emma adds a "Kraft" block, puts "Bulgarian Split Squat" in it, unilateral, 3 sets left, 3 right.
 
-Built and genuinely good: blocks by kind, bilateral/unilateral exercises with separate left/right
+Built and genuinely good: blocks by kind — six shared ones plus the user's own, made, renamed,
+recoloured and deleted in the block's kind picker (`BlockKindSheet`, #158) — bilateral/unilateral exercises with separate left/right
 set counts, eight measurement types (kg, band, sek, bw, cm, m, min, kcal) plus interval exercises
 that run a timer (US-5.8), reps as free text, warm-up sets (US-5.7), notes, reordering, edit mode
 (`ExerciseEditor`, `planOps`).
