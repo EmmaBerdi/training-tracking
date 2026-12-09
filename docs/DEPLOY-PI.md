@@ -411,14 +411,31 @@ browser ──OTLP/HTTP──► nginx /otlp/v1/{traces,metrics,logs} ──► 
 
 ## Step 7 — Automatic deploys
 
-Every published release goes live on its own; merges to `main` alone don't. Work happens on
-feature branches; a pull request into `main` has to pass `.github/workflows/ci.yml` (lint, unit
-tests, build, backend tests) before it can be merged. That gate only holds with branch protection
-on `main`: in the repository, **Settings → Branches → Add branch ruleset**, target `main`, and
-enable *Require a pull request before merging*, *Require status checks to pass* (add `frontend`
-and `backend`) and *Block force pushes*.
+Every published release goes live on its own; merges to `main` alone don't. Code passes two gates
+in `.github/workflows/ci.yml`:
 
-Shipping is a GitHub release with a semantic version tag on `main`:
+- **Into `main`:** work happens on feature branches, and a pull request into `main` has to pass
+  `frontend` (lint, unit tests, build) and `backend` (backend tests). The `e2e` and
+  `telemetry-config` jobs run too, as an early warning, but don't block the merge.
+- **Into `release`:** when a release is due, a pull request from `main` into `release` has to pass
+  every job, the end-to-end smoke test included. Release tags are cut from `release` only.
+
+The gates only hold with a ruleset on each branch (**Settings → Rules → Rulesets → New branch
+ruleset**):
+
+| Ruleset | Target | Rules |
+|---|---|---|
+| `require PR` | `main` | *Restrict deletions*, *Require a pull request before merging*, *Require status checks to pass* (`frontend`, `backend`), *Block force pushes* |
+| `release gate` | `release` | the same, but status checks `frontend`, `backend`, `e2e` and `telemetry-config`, and *Allowed merge methods* set to *Merge* only |
+
+`release` takes merge commits only: a squashed or rebased merge would put commits on `release`
+that `main` doesn't have, and the next release pull request would conflict with them. For the same
+reason nothing is committed to `release` directly. A hotfix goes into `main` like any other change
+and then reaches `release` with the next release pull request, which then ships whatever else is
+on `main` too.
+
+Shipping is a release pull request followed by a GitHub release with a semantic version tag on
+`release`:
 
 | Bump | When | Example |
 |---|---|---|
@@ -427,16 +444,20 @@ Shipping is a GitHub release with a semantic version tag on `main`:
 | Patch | Bug fixes and very small changes | `v1.4.2` → `v1.4.3` |
 
 ```bash
-gh release create v1.5.0 --target main --generate-notes   # or Releases → Draft a new release
+gh pr create --base release --head main --title "chore: release v1.5.0" --body ""
+# wait for every check, then merge it with a merge commit
+gh release create v1.5.0 --target release --generate-notes   # or Releases → Draft a new release
 ```
 
 On the Pi, a systemd timer runs `deploy/auto-deploy.sh` every 2 minutes. It does one `git fetch`;
-only when the newest `vX.Y.Z` tag differs from the one in `deploy/.deployed-version` does it back
+only when the newest `vX.Y.Z` tag on `release` differs from the one in `deploy/.deployed-version`
+does it back
 up the database, check out the tag and rebuild, passing the version into the frontend build (shown
 at the bottom of the user menu). Before the build it also saves the GitHub release notes (public
 API, no token) as `frontend/public/whats-new.json`, which the app shows as "Neuigkeiten"; if
 GitHub is unreachable the deploy goes ahead without them. Pre-release tags like `v2.0.0-rc1` are
-ignored. The units assume
+ignored, and so are tags that aren't on `release` (one set on `main` by mistake): delete such a
+tag and tag the release again on `release`. The units assume
 user `berdi-websites` and the repo at `/home/berdi-websites/training-tracking` — edit
 `deploy/training-deploy.service` first if yours differ.
 

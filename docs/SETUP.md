@@ -35,7 +35,10 @@ Am Code selbst änderst du so:
 2. Ändern, committen, `git push -u origin feat/name`
 3. Auf GitHub einen Pull Request nach `main` öffnen. Die Checks `frontend` (Lint, Tests, Build) und `backend` (Backend-Tests) im Reiter **Checks** müssen grün sein, sonst lässt sich nicht mergen
 4. **Merge** — damit ist die Änderung auf `main`, aber noch nicht auf dem Pi. Mehrere Merges können so gesammelt in ein Release gehen
-5. **Release** — das ist das Deployment. Auf GitHub unter **Releases → Draft a new release** einen neuen Tag auf `main` anlegen (oder `gh release create v1.5.0 --target main --generate-notes`). Spätestens nach 2 Minuten merkt der Pi den neuen Tag, sichert die Datenbank und baut neu (je nach Änderung eine bis einige Minuten). Die laufende Version steht unten im Benutzermenü
+5. **Release-PR** — einen Pull Request von `main` nach `release` öffnen (`gh pr create --base release --head main --title "chore: release v1.5.0" --body ""`). Hier müssen **alle** Checks grün sein, auch der End-to-End-Test `e2e` und `telemetry-config`. Mit **Create a merge commit** mergen — Squash und Rebase sind auf `release` gesperrt, weil der nächste Release-PR sonst Konflikte hätte
+6. **Release** — das ist das Deployment. Auf GitHub unter **Releases → Draft a new release** einen neuen Tag auf `release` anlegen (oder `gh release create v1.5.0 --target release --generate-notes`). Spätestens nach 2 Minuten merkt der Pi den neuen Tag, sichert die Datenbank und baut neu (je nach Änderung eine bis einige Minuten). Die laufende Version steht unten im Benutzermenü. Ein Tag auf `main` wird nie deployt
+
+Ein Hotfix nimmt denselben Weg: Feature-Branch → `main` → Release-PR → Tag. Auf `release` wird nie direkt committet; der Release-PR nimmt dann alles mit, was sonst schon auf `main` liegt.
 
 Die Versionsnummer folgt `vMAJOR.MINOR.PATCH`:
 
@@ -108,7 +111,7 @@ Spiel das Zurückspielen eines Dumps einmal durch, solange nichts kaputt ist. De
 ## Wenn etwas nicht geht
 
 **Änderungen erscheinen nicht**
-Auf dem Pi mit `journalctl -u training-deploy -n 50` prüfen, ob der Deploy gelaufen ist und ob der Build fehlgeschlagen ist — dann läuft weiter die alte Version. Sonst: App vollständig geschlossen und neu geöffnet?
+Auf dem Pi mit `journalctl -u training-deploy -n 50` prüfen, ob der Deploy gelaufen ist und ob der Build fehlgeschlagen ist — dann läuft weiter die alte Version. Steht dort gar nichts zum neuen Tag, liegt er wahrscheinlich auf `main` statt auf `release` (`git branch -r --contains v1.5.0` muss `origin/release` zeigen): den Tag löschen und auf `release` neu anlegen. Sonst: App vollständig geschlossen und neu geöffnet?
 
 **Kein Icon, kein Vollbild**
 Die Icons müssen in `frontend/public/` liegen (siehe README-Layout). Prüfen kannst du das, indem du `https://training.example.com/manifest.webmanifest` direkt aufrufst — kommt eine 404, liegt etwas falsch oder der Build ist fehlgeschlagen.
