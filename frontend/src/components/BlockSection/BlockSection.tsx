@@ -9,7 +9,7 @@ import type {
   SetKind,
   Side,
 } from '../../types';
-import { BLOCK_KINDS, BLOCK_KIND_LABEL, MAX_GROUP_REST_SEC, MAX_LEN } from '../../data/constants';
+import { BLOCK_KIND_LABEL, MAX_GROUP_REST_SEC, MAX_LEN } from '../../data/constants';
 import { blockSegments, canLinkWithNext, exerciseTracks } from '../../state/planOps';
 import { formatClock } from '../../state/timerOps';
 import { blockAccent } from '../../utils/cssVar';
@@ -21,6 +21,8 @@ import styles from './BlockSection.module.scss';
 
 interface BlockSectionProps {
   block: Block;
+  /** Undefined until the kinds have loaded. */
+  kind: BlockKind | undefined;
   blockRef: BlockRef;
   isFirst: boolean;
   isLast: boolean;
@@ -99,6 +101,7 @@ function GroupHead({ group, members, editing, logging, onSetRest, onStartRest }:
 
 export function BlockSection({
   block,
+  kind,
   blockRef,
   isFirst,
   isLast,
@@ -117,8 +120,10 @@ export function BlockSection({
   blockActions,
   onStartRest,
 }: BlockSectionProps) {
+  const kindLabel = kind?.label ?? (block.kind ? BLOCK_KIND_LABEL[block.kind] : '');
+
   return (
-    <section className={styles.block} style={blockAccent(block.kind)}>
+    <section className={styles.block} style={blockAccent(block, kind)}>
       {editing ? (
         <div className={styles.blockEdit}>
           <div className={styles.blockEditRow}>
@@ -129,18 +134,18 @@ export function BlockSection({
               aria-label="Blockname"
               onChange={(e) => blockActions.setBlockName(blockRef, e.target.value)}
             />
-            <select
+            <button
+              type="button"
               className={styles.blockKind}
-              value={block.kind}
-              aria-label="Blockart"
-              onChange={(e) => blockActions.setBlockKind(blockRef, e.target.value as BlockKind)}
+              aria-label={`Blockart: ${kindLabel}`}
+              onClick={() => blockActions.pickKind(blockRef)}
             >
-              {BLOCK_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {BLOCK_KIND_LABEL[kind]}
-                </option>
-              ))}
-            </select>
+              <span className={styles.kindDot} aria-hidden="true" />
+              {kindLabel}
+              <span className={styles.kindCaret} aria-hidden="true">
+                ▾
+              </span>
+            </button>
           </div>
           <div className={styles.blockEditRow}>
             <button
@@ -179,7 +184,7 @@ export function BlockSection({
       ) : (
         <div className={styles.blockHead}>
           <span className={styles.accentBar} />
-          <span className={styles.blockTitle}>{block.name || BLOCK_KIND_LABEL[block.kind]}</span>
+          <span className={styles.blockTitle}>{block.name || kindLabel}</span>
         </div>
       )}
 

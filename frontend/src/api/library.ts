@@ -1,4 +1,4 @@
-import type { BlockKind, ExerciseType, LibraryEntryInput, LibraryExercise } from '../types';
+import type { BlockKindKey, ExerciseType, LibraryEntryInput, LibraryExercise } from '../types';
 import { API_FAILURE, call, request, requestOk } from './base';
 
 const PATH = '/library';
@@ -9,7 +9,7 @@ const LIBRARY_FULL_STATUS = 422;
 export interface LibraryFilter {
   query: string;
   type?: ExerciseType;
-  blockKind?: BlockKind;
+  blockKind?: BlockKindKey;
 }
 
 /** The first matches only, names starting with the query first; `null` when the call failed. */

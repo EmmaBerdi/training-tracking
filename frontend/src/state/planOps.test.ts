@@ -98,8 +98,14 @@ describe('blocks', () => {
   it('renames and retypes a block in place', () => {
     let p = plan(day('mo'));
     p = planOps.setBlockName(p, FIRST_BLOCK, 'Zieharbeit');
-    p = planOps.setBlockKind(p, FIRST_BLOCK, 'kraft');
-    expect(p.days[0].blocks[0]).toMatchObject({ name: 'Zieharbeit', kind: 'kraft' });
+    p = planOps.setBlockKind(p, FIRST_BLOCK, {
+      id: 'k1',
+      key: 'kraft',
+      label: 'Kraft',
+      color: '#c6493e',
+      custom: false,
+    });
+    expect(p.days[0].blocks[0]).toMatchObject({ name: 'Zieharbeit', kindId: 'k1', kind: 'kraft' });
   });
 
   it('deletes a block by position', () => {

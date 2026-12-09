@@ -119,7 +119,25 @@
 }
 
 .blockKind {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-color: var(--k);
+  border-radius: 20px;
+  padding: 8px 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.kindDot {
+  composes: accentDot from '../../styles/shared.module.scss';
+  flex: none;
+}
+
+.kindCaret {
+  color: var(--mute);
+  font-size: 11px;
 }
 
 .smallButton {

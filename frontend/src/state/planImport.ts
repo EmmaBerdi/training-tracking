@@ -1,4 +1,4 @@
-import type { Block, BlockKind, Day, Exercise, ExerciseType, Plan, SessionType } from '../types';
+import type { Block, BlockKindKey, Day, Exercise, ExerciseType, Plan, SessionType } from '../types';
 import { BLOCK_KIND_LABEL, MAX_LEN, MAX_WARMUP_SETS, UNIT } from '../data/constants';
 import { uid } from '../data/plan';
 
@@ -111,7 +111,7 @@ export function parsePlanImport(text: string): ImportResult {
       errors.push(`${where}: muss ein Objekt sein.`);
       return null;
     }
-    const kind = raw.kind as BlockKind;
+    const kind = raw.kind as BlockKindKey;
     if (!(typeof kind === 'string' && Object.hasOwn(BLOCK_KIND_LABEL, kind))) {
       errors.push(`${where} kind: einer von ${Object.keys(BLOCK_KIND_LABEL).join(', ')}.`);
     }

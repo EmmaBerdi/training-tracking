@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BlockKind, LibraryEntryInput, LibraryExercise } from '../../types';
+import type { BlockKindKey, LibraryEntryInput, LibraryExercise } from '../../types';
 import {
   BLOCK_KINDS,
   BLOCK_KIND_LABEL,
@@ -24,7 +24,7 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
   const [name, setName] = useState(initial.name);
   const [type, setType] = useState(initial.type);
   const [uni, setUni] = useState(initial.uni);
-  const [blockKind, setBlockKind] = useState<BlockKind | undefined>(initial.blockKind);
+  const [blockKind, setBlockKind] = useState<BlockKindKey | undefined>(initial.blockKind);
   const [sets, setSets] = useState(initial.sets == null ? '' : String(initial.sets));
   const [reps, setReps] = useState(initial.reps ?? '');
   const [description, setDescription] = useState(initial.description ?? '');
@@ -112,7 +112,9 @@ export function LibraryEntrySheet({ initial, id, onSaved, onDeleted }: LibraryEn
           <select
             id="entry-kind"
             value={blockKind ?? ''}
-            onChange={(e) => setBlockKind((e.target.value || undefined) as BlockKind | undefined)}
+            onChange={(e) =>
+              setBlockKind((e.target.value || undefined) as BlockKindKey | undefined)
+            }
           >
             <option value="">—</option>
             {BLOCK_KINDS.map((kind) => (

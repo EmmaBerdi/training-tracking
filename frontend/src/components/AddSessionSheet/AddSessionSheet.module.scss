@@ -37,12 +37,10 @@
 
 .chip {
   composes: chip from '../../styles/shared.module.scss';
+}
 
-  &.chipAdd {
-    color: var(--mute);
-    border-style: dashed;
-    background: transparent;
-  }
+.chipAdd {
+  composes: chipAdd from '../../styles/shared.module.scss';
 }
 
 /* Segmented control for the repeat mode: no session-type accent, so it gets its own on-state. */
@@ -58,11 +56,7 @@
 }
 
 .deleteType {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 6px 0;
-  color: var(--kraft);
-  font-size: 12.5px;
+  composes: dangerLink from '../../styles/shared.module.scss';
 }
 
 .newType {

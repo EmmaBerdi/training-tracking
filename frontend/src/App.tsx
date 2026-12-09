@@ -36,6 +36,9 @@ import type { TimerActions } from './components/actions';
 import { useTrainingState } from './hooks/useTrainingState';
 import { usePlannedSessions } from './hooks/usePlannedSessions';
 import { useTimers } from './hooks/useTimers';
+import { useBlockKinds } from './hooks/useBlockKinds';
+import { blockKindOf, kindUses } from './state/blockKinds';
+import { BlockKindSheet } from './components/BlockKindSheet/BlockKindSheet';
 import { useToast } from './hooks/useToast';
 import type { AccountChanges } from './auth/authContext';
 import { useAuth } from './auth/useAuth';
@@ -154,6 +157,7 @@ function TrainingApp({
   const toast = useToast();
   const sessions = usePlannedSessions(toast.show, userId);
   const timers = useTimers(toast.show, userId);
+  const blockKinds = useBlockKinds(toast.show, userId);
   const [sheet, setSheet] = useState<SheetState>(null);
   /**
    * The timer on screen, if one is running. `sessionId` is the planned session a finished run ticks
@@ -450,7 +454,7 @@ function TrainingApp({
     deleteBlock: t.deleteBlock,
     moveBlock: t.moveBlock,
     setBlockName: t.setBlockName,
-    setBlockKind: t.setBlockKind,
+    pickKind: (ref: BlockRef) => setSheet({ type: 'blockKind', ref }),
     setGroupRest: t.setGroupRest,
   };
 
@@ -592,6 +596,7 @@ function TrainingApp({
             mode={mode}
             editing={t.draft !== null}
             warmup={t.plan.warmup}
+            blockKinds={blockKinds.kinds}
             log={t.log}
             warmOpen={t.open === 'warm'}
             onToggleWarmOpen={() => t.setOpen(t.open === 'warm' ? null : 'warm')}
@@ -970,6 +975,30 @@ function TrainingApp({
               onClose={closeSheet}
             />
           )}
+
+          {sheet.type === 'blockKind' &&
+            (() => {
+              const block = t.plan.days.find((d) => d.id === sheet.ref.dayId)?.blocks[
+                sheet.ref.index
+              ];
+              if (!block) return null;
+              // The server refuses to delete a kind its saved plans use; the plan being edited
+              // may use it without the server knowing, so both count.
+              const savedDay = t.draft?.original.day;
+              const days = savedDay ? [...t.plan.days, savedDay] : t.plan.days;
+              return (
+                <BlockKindSheet
+                  kinds={blockKinds.kinds}
+                  current={blockKindOf(block, blockKinds.kinds)}
+                  blockName={block.name}
+                  onPick={(kind) => t.setBlockKind(sheet.ref, kind)}
+                  onSave={blockKinds.saveKind}
+                  onDelete={blockKinds.removeKind}
+                  usesOf={(kind) => kindUses(days, kind)}
+                  onClose={closeSheet}
+                />
+              );
+            })()}
 
           {sheet.type === 'adminUsers' && (
             <AdminUsersSheet currentUserId={userId} onError={toast.show} onClose={closeSheet} />
