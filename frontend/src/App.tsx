@@ -588,6 +588,11 @@ function TrainingApp({
             days={t.plan.days}
             onSelectDay={(date) => setSheet({ type: 'addSession', date })}
             onSelectSession={(session) => setSheet({ type: 'sessionDetail', session })}
+            onMoveSession={(session, date) => {
+              // A one-off just moves; a series first asks whether the rest of it moves along.
+              if (session.ruleId == null) void sessions.reschedule(session.id, date, session.time);
+              else setSheet({ type: 'sessionDetail', session, moveTo: date });
+            }}
           />
         ) : t.day ? (
           <DayView
@@ -769,6 +774,7 @@ function TrainingApp({
               type={typeById.get(sheet.session.sessionTypeId)}
               day={t.plan.days.find((d) => d.id === sheet.session.dayId)}
               days={t.plan.days}
+              moveTo={sheet.moveTo}
               onReschedule={async (date, time, scope) => {
                 if (await sessions.reschedule(sheet.session.id, date, time, scope)) closeSheet();
               }}

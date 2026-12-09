@@ -1,5 +1,9 @@
+@use '../../styles/breakpoints' as *;
+
 .calendar {
   padding: 14px 12px 24px;
+  /* Two quick taps on a day would otherwise zoom the page on iOS. */
+  touch-action: manipulation;
 }
 
 .nav {
@@ -16,6 +20,12 @@
   background: var(--panel);
   color: var(--ink);
   font-size: 18px;
+
+  /* A fingertip needs the 44px Apple and Google both ask for. */
+  @media (pointer: coarse) {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .monthLabel {
@@ -35,9 +45,11 @@
   font-size: 12.5px;
 }
 
+/* minmax(0, …): a plain 1fr column grows to fit a pill's unbroken label, which on a phone made the
+   week wider than the screen and the columns uneven. */
 .weekdayRow {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   margin-top: 16px;
 }
 
@@ -52,11 +64,12 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 
 .cell {
+  min-width: 0;
   min-height: 64px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -75,6 +88,11 @@
 
   &.cellToday {
     border-color: var(--ink);
+  }
+
+  &.cellDropTarget {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
   }
 }
 
@@ -101,12 +119,33 @@
   font-weight: 600;
   text-align: left;
   overflow: hidden;
-  text-overflow: ellipsis;
+  /* On a phone an ellipsis would take the place of the one letter more that clipping keeps. */
+  text-overflow: clip;
   white-space: nowrap;
 
+  @include tablet {
+    text-overflow: ellipsis;
+  }
+
+  /* Holding a finger on a pill lifts it for dragging, not iOS's text selection or link menu. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  @media (pointer: coarse) {
+    padding: 4px 4px;
+  }
+
+  /* A phone's day is too narrow for time and label both; like other month views it keeps the
+     label, and the time stays in the session's sheet. */
   .pillTime {
+    display: none;
     font-variant-numeric: tabular-nums;
     opacity: 0.75;
+
+    @include tablet {
+      display: inline;
+    }
   }
 
   /* Marks an occurrence of a series, so it is obvious an edit may affect more than this day. */
@@ -117,6 +156,14 @@
   &.pillDone {
     opacity: 0.55;
     text-decoration: line-through;
+  }
+
+  /* Lets the cell under the finger be found through the pill, which sits on top of it. */
+  &.pillDragging {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
   }
 }
 
