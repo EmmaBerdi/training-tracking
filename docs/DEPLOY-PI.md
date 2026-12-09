@@ -446,8 +446,15 @@ Shipping is a release pull request followed by a GitHub release with a semantic 
 ```bash
 gh pr create --base release --head main --title "chore: release v1.5.0" --body ""
 # wait for every check, then merge it with a merge commit
-gh release create v1.5.0 --target release --generate-notes   # or Releases → Draft a new release
 ```
+
+The merge runs `.github/workflows/release-draft.yml`, which drafts the release `v1.5.0` (the
+version the pull request's title ends in) on the merge commit, with notes generated from the merged pull
+requests. A draft has no tag yet, so nothing deploys: write the "Neuigkeiten" above the generated
+notes, finish the "Before publishing" steps in `docs/NEXT-RELEASE.md`, then publish the draft under
+Releases. It drafts nothing unless every check on the pull request passed, and `frontend`, `backend`, `e2e` and
+`telemetry-config` all ran. If the title doesn't end in a plain `vX.Y.Z` or the version already exists,
+the workflow fails and names the command to draft it by hand.
 
 On the Pi, a systemd timer runs `deploy/auto-deploy.sh` every 2 minutes. It does one `git fetch`;
 only when the newest `vX.Y.Z` tag on `release` differs from the one in `deploy/.deployed-version`
