@@ -303,6 +303,31 @@ block is needed. A session with a time lasts an hour, one without is an all-day 
 strictest reader, so `IcsWriter` keeps to RFC 5545: CRLF line endings, lines folded at 75 octets
 without splitting a character, and escaped text values.
 
+## Plan PDF export
+
+Chosen plans as one PDF file to print or share ("Pläne als PDF" in the user menu). The backend
+renders it so the app gets a real download: an installed iOS PWA handles the print dialog badly.
+
+| Call | Answer |
+|---|---|
+| `POST /api/plans/export {dayKeys, warmup, notes, logColumns}` (bearer token) | `200 application/pdf`, `Content-Disposition: attachment; filename="Trainingsplaene-<date>.pdf"`, `Cache-Control: no-store`; `400` for an empty list, more than 50 keys, or any key that isn't one of the caller's plans |
+
+Plans are named by the client's `day_key`, since `PUT /api/state` recreates their rows on every
+save. Someone else's key reads like an unknown one, and either refuses the whole request. The options
+add the warm-up list to every plan, notes with descriptions and step texts, and empty boxes per set
+for logging by hand; all are off unless sent. Photos are left out.
+
+`PlanPdfRows` words each exercise the way the app shows it (sets per side, warm-up sets, the current
+progression step and the next, groups lettered A1/A2 with the group's rest, the timer of an
+interval). `PlanPdfLayout` writes XHTML from `pdf/plans.html` like the mails, with every user
+string escaped and characters XML can't hold dropped. `PlanPdfRenderer` renders it with
+openhtmltopdf (LGPL, the maintained `io.github.openhtmltopdf` fork) and embeds Inter (SIL OFL,
+`pdf/fonts/LICENSE.txt`) subset to the characters used. It has no other font, so a character Inter
+lacks (an emoji, CJK) can't print, but the export still succeeds; in exchange PDFBox never scans
+the system's fonts. The document is read in one short transaction and rendered after it, so
+rendering holds no database connection. The date on it and in the file name is today in
+`app.plan-export.zone` (Europe/Zurich).
+
 ## Accounts and admins
 
 An account is `invited`, `active` or `deactivated` (`user.status`). Only an `active` one can log in,
