@@ -70,7 +70,12 @@ Status per user story, and what is still open, is tracked in [`docs/USER_STORIES
 ```bash
 cd frontend && npm run lint && npm test && npm run build   # frontend
 cd backend && ./mvnw test                   # backend (needs Docker: starts its own Postgres)
+cd frontend && npm run e2e:up && npm run test:e2e   # end-to-end smoke test against the Pi stack on :8095
 ```
+
+`npm run e2e:up` starts a throwaway copy of the Pi stack (`deploy/docker-compose.e2e.yml`, project
+`training-e2e`, database in a tmpfs) and recreates it on every run; `npm run e2e:down` stops it.
+Before the first run, install the browser with `npx playwright install chromium`.
 
 ## Data and backups
 
