@@ -84,7 +84,7 @@ class StateServiceTest {
 
     private DayDto groupedDay(String id, List<ExerciseGroupDto> groups, ExerciseDto... exercises) {
         return new DayDto(id, id.toUpperCase(), typeId, "Plan " + id,
-                List.of(new BlockDto("kraft", "Hauptblock", List.of(exercises), groups)));
+                List.of(new BlockDto("kraft", null, "Hauptblock", List.of(exercises), groups)));
     }
 
     private static StateDto state(List<DayDto> days, List<SessionDto> logs) {
@@ -268,7 +268,7 @@ class StateServiceTest {
 
         stateService.saveState(userId, state(List.of(day("mo", exercise("mine", "Kniebeuge"))), List.of()));
         DayDto theirs = new DayDto("di", "DI", customType(other.getId(), "Kraft"), "Plan di",
-                List.of(new BlockDto("kraft", "Hauptblock", List.of(exercise("theirs", "Rudern")), null)));
+                List.of(new BlockDto("kraft", null, "Hauptblock", List.of(exercise("theirs", "Rudern")), null)));
         stateService.saveState(other.getId(), state(List.of(theirs), List.of()));
 
         assertThat(stateService.getState(userId).plan().days()).extracting(DayDto::id).containsExactly("mo");

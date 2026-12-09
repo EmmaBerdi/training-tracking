@@ -11,6 +11,8 @@ import java.util.List;
 public interface BlockRepository extends JpaRepository<Block, Long> {
     List<Block> findAllByUserIdOrderByPosition(Long userId);
 
+    long countByBlockKindId(Long blockKindId);
+
     /**
      * Clears the supersets and circuits before the blocks, which a batch delete would leave behind;
      * see {@link ExerciseRepository#deleteStepsByUserId}. Their members must be gone first.

@@ -4,6 +4,9 @@ import com.training.tracking.domain.ExerciseImage;
 import com.training.tracking.domain.Invitation;
 import com.training.tracking.domain.LibraryExercise;
 import com.training.tracking.domain.User;
+import com.training.tracking.dto.BlockDto;
+import com.training.tracking.dto.BlockKindDto;
+import com.training.tracking.dto.BlockKindRequest;
 import com.training.tracking.dto.CreatePlannedSessionRequest;
 import com.training.tracking.dto.CreateRecurringRuleRequest;
 import com.training.tracking.dto.CreateSessionTypeRequest;
@@ -25,6 +28,7 @@ import com.training.tracking.dto.auth.InvitationDto;
 import com.training.tracking.dto.auth.InvitationTokenRequest;
 import com.training.tracking.dto.auth.LoginRequest;
 import com.training.tracking.dto.auth.PasswordResetRequest;
+import com.training.tracking.repository.BlockKindRepository;
 import com.training.tracking.repository.EmailChangeRequestRepository;
 import com.training.tracking.repository.ExerciseImageRepository;
 import com.training.tracking.repository.IntervalTimerRepository;
@@ -92,6 +96,9 @@ class AdminFlowTest {
 
     @Autowired
     private SessionTypeRepository sessionTypeRepository;
+
+    @Autowired
+    private BlockKindRepository blockKindRepository;
 
     @Autowired
     private PlannedSessionRepository plannedSessionRepository;
@@ -290,6 +297,7 @@ class AdminFlowTest {
                 .isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(userRepository.findById(member.getId())).isEmpty();
         assertThat(sessionTypeRepository.findAll()).noneMatch(t -> member.getId().equals(t.getUserId()));
+        assertThat(blockKindRepository.countByUserId(member.getId())).isZero();
         assertThat(plannedSessionRepository.findAll()).noneMatch(p -> member.getId().equals(p.getUserId()));
         assertThat(recurringRuleRepository.findAll()).noneMatch(r -> member.getId().equals(r.getUserId()));
         assertThat(intervalTimerRepository.findAllByUserIdOrderById(member.getId())).isEmpty();
@@ -299,11 +307,17 @@ class AdminFlowTest {
         assertThat(login(member.getEmail(), "correct-password").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
-    /** A plan under a custom type, a log, a series, a one-off session, a timer and a pending email change. */
+    /**
+     * A plan under a custom type with a block of an own kind, a log, a series, a one-off session, a
+     * timer and a pending email change.
+     */
     private void fillWithTrainingData(TestAccounts.Session owner) {
         UUID typeId = post("/api/session-types", new CreateSessionTypeRequest("Klettern", null, null),
                 owner, SessionTypeDto.class).getBody().id();
-        DayDto day = new DayDto("geheim", "GEH", typeId, "Geheimplan", List.of());
+        UUID kindId = post("/api/block-kinds", new BlockKindRequest("Fingerkraft", "#334455"),
+                owner, BlockKindDto.class).getBody().id();
+        DayDto day = new DayDto("geheim", "GEH", typeId, "Geheimplan",
+                List.of(new BlockDto(null, kindId, "Hangboard", List.of(), null)));
         SessionDto log = new SessionDto("2026-08-20", "geheim", Map.of(), List.of(), null, null, null, null);
         assertThat(exchange(HttpMethod.PUT, "/api/state",
                 new StateDto(new PlanDto(List.of("Hüfte kreisen"), List.of(day)), List.of(log), null), owner, String.class)
