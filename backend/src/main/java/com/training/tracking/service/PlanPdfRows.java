@@ -1,6 +1,7 @@
 package com.training.tracking.service;
 
 import com.training.tracking.domain.Block;
+import com.training.tracking.domain.BlockKind;
 import com.training.tracking.domain.Exercise;
 import com.training.tracking.domain.ExerciseGroup;
 import com.training.tracking.domain.ExerciseStep;
@@ -43,15 +44,6 @@ public final class PlanPdfRows {
             "kcal", "Kilokalorien",
             Exercise.TYPE_INTERVAL, "läuft mit einem Intervall-Timer");
 
-    /** Block kinds and their labels; mirrors the CHECK on {@code block.kind} and the client's BLOCK_KIND_LABEL. */
-    public static final Map<String, String> BLOCK_KIND = orderedMap(
-            "huefte", "Hüfte",
-            "skill", "Skill",
-            "kraft", "Kraft",
-            "explosiv", "Explosiv",
-            "core", "Core",
-            "ausdauer", "Ausdauer");
-
     /** Types whose working sets may follow warm-up sets; mirrors the client's WITH_WARMUP. */
     private static final Set<String> WITH_WARMUP = Set.of("kg", "band", "bw");
 
@@ -59,7 +51,8 @@ public final class PlanPdfRows {
     public static final String SIDE_LEFT = "L";
     public static final String SIDE_RIGHT = "R";
 
-    public record Section(String kind, String name, List<Row> rows) {
+    /** A block, under its kind's label and {@code #rrggbb} colour. */
+    public record Section(String kindLabel, String kindColor, String name, List<Row> rows) {
     }
 
     public sealed interface Row permits GroupRow, ExerciseRow {
@@ -86,7 +79,8 @@ public final class PlanPdfRows {
     }
 
     /** @param exercises the block's exercises in plan order */
-    public static Section section(Block block, List<Exercise> exercises, Map<Long, String> timerNames) {
+    public static Section section(Block block, BlockKind kind, List<Exercise> exercises,
+                                  Map<Long, String> timerNames) {
         Map<String, ExerciseGroup> groups = block.getGroups().stream()
                 .collect(Collectors.toMap(ExerciseGroup::getGroupKey, g -> g, (a, b) -> a, LinkedHashMap::new));
         Map<String, List<Exercise>> members = new LinkedHashMap<>();
@@ -114,7 +108,7 @@ public final class PlanPdfRows {
             // A member rests by its group, after the round, not after its own sets.
             rows.add(exercise(ex, letter + String.valueOf(n), "", timerNames));
         }
-        return new Section(block.getKind(), block.getName(), rows);
+        return new Section(kind.getLabel(), kind.getColor(), block.getName(), rows);
     }
 
     static GroupRow groupHead(char letter, List<Exercise> members, ExerciseGroup group) {

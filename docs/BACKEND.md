@@ -348,7 +348,8 @@ for logging by hand; all are off unless sent. Photos are left out.
 
 `PlanPdfRows` words each exercise the way the app shows it (sets per side, warm-up sets, the current
 progression step and the next, groups lettered A1/A2 with the group's rest, the timer of an
-interval). `PlanPdfLayout` writes XHTML from `pdf/plans.html` like the mails, with every user
+interval). Each block is headed by its kind's label and marked with its colour from `block_kind`,
+own kinds included. `PlanPdfLayout` writes XHTML from `pdf/plans.html` like the mails, with every user
 string escaped and characters XML can't hold dropped. `PlanPdfRenderer` renders it with
 openhtmltopdf (LGPL, the maintained `io.github.openhtmltopdf` fork) and embeds Inter (SIL OFL,
 `pdf/fonts/LICENSE.txt`) subset to the characters used. It has no other font, so a character Inter

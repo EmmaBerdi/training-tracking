@@ -50,6 +50,14 @@ class PlanPdfLayoutTest {
     }
 
     @Test
+    void eachBlockShowsItsKindsLabelAndColour() {
+        String xhtml = layout.xhtml(document(row("Kniebeuge", ""), false, false));
+
+        assertThat(xhtml).contains("style=\"border-left-color: #c6493e;\"")
+                .contains("<span class=\"kind\">· Kraft</span>");
+    }
+
+    @Test
     void theLegendListsOnlyTheUnitsUsed() {
         String xhtml = layout.xhtml(document(row("Kniebeuge", ""), false, false));
 
@@ -62,7 +70,7 @@ class PlanPdfLayoutTest {
     }
 
     private static PlanPdfLayout.Document document(ExerciseRow row, boolean notes, boolean logColumns) {
-        Section section = new Section("kraft", "Hauptteil", List.of(row));
+        Section section = new Section("Kraft", "#c6493e", "Hauptteil", List.of(row));
         PlanPdfLayout.Plan plan = new PlanPdfLayout.Plan("Oberkörper", "OK", "Kraft", List.of(section));
         return new PlanPdfLayout.Document(List.of(plan), List.of(), notes, logColumns, "08.12.2026", null);
     }

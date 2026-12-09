@@ -1,6 +1,8 @@
 package com.training.tracking;
 
 import com.training.tracking.dto.BlockDto;
+import com.training.tracking.dto.BlockKindDto;
+import com.training.tracking.dto.BlockKindRequest;
 import com.training.tracking.dto.CreateSessionTypeRequest;
 import com.training.tracking.dto.DayDto;
 import com.training.tracking.dto.ExerciseDto;
@@ -64,6 +66,19 @@ class PlanExportFlowTest {
     }
 
     @Test
+    void aBlockPrintsUnderItsKindsLabel() throws IOException {
+        TestAccounts.Session session = createAccount("export-kinds@example.com");
+        UUID plyo = restTemplate.postForEntity("/api/block-kinds",
+                new HttpEntity<>(new BlockKindRequest("Plyometrie", "#aa00ff"), bearer(session)),
+                BlockKindDto.class).getBody().id();
+        savePlans(session, withKind(day("ok1", "Oberkörper", "Box Jump"), plyo), day("uk1", "Unterkörper", "Kniebeuge"));
+
+        String text = text(export(session, request("ok1", "uk1")).getBody());
+
+        assertThat(text).contains("Hauptteil · Plyometrie", "Hauptteil · Kraft");
+    }
+
+    @Test
     void anotherAccountsPlanIsRefusedLikeAnUnknownOne() throws IOException {
         TestAccounts.Session owner = createAccount("export-owner@example.com");
         savePlans(owner, day("geheim", "Geheimplan", "Geheimübung"));
@@ -119,7 +134,14 @@ class PlanExportFlowTest {
         ExerciseDto ex = new ExerciseDto(key + "-x", exercise, "kg", false, 3, null, null, "8", null, null,
                 null, null, null, null, null, 1, null, 90);
         return new DayDto(key, key.toUpperCase(), UUID.randomUUID(), title,
-                List.of(new BlockDto("kraft", "Hauptteil", List.of(ex), null)));
+                List.of(new BlockDto("kraft", null, "Hauptteil", List.of(ex), null)));
+    }
+
+    /** The same plan with its block under the kind of this id instead. */
+    private static DayDto withKind(DayDto day, UUID kindId) {
+        BlockDto block = day.blocks().getFirst();
+        return new DayDto(day.id(), day.shortLabel(), day.sessionTypeId(), day.title(),
+                List.of(new BlockDto(null, kindId, block.name(), block.ex(), null)));
     }
 
     private static PlanExportRequest request(String... dayKeys) {

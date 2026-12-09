@@ -1,6 +1,7 @@
 package com.training.tracking.service;
 
 import com.training.tracking.domain.Block;
+import com.training.tracking.domain.BlockKind;
 import com.training.tracking.domain.Exercise;
 import com.training.tracking.domain.ExerciseGroup;
 import com.training.tracking.domain.ExerciseStep;
@@ -17,6 +18,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** The PDF words each kind of exercise the way the app shows it. */
 class PlanPdfRowsTest {
+
+    private static final BlockKind KIND = kind("Plyo", "#aa00ff");
+
+    @Test
+    void aSectionCarriesItsKindsLabelAndColour() {
+        Section section = section(List.of());
+
+        assertThat(section.kindLabel()).isEqualTo("Plyo");
+        assertThat(section.kindColor()).isEqualTo("#aa00ff");
+        assertThat(section.name()).isEqualTo("Hauptteil");
+    }
 
     @Test
     void aPlainExerciseReadsAsSetsTimesRepsWithItsRest() {
@@ -109,7 +121,8 @@ class PlanPdfRowsTest {
         Exercise b3 = member("Russian Twist", "g1", 2);
         Block block = block(new ExerciseGroup("g1", null), new ExerciseGroup("g2", (short) 90));
 
-        List<PlanPdfRows.Row> rows = PlanPdfRows.section(block, List.of(alone, a1, a2, b1, b2, b3), Map.of()).rows();
+        List<PlanPdfRows.Row> rows = PlanPdfRows.section(block, KIND, List.of(alone, a1, a2, b1, b2, b3), Map.of())
+                .rows();
 
         assertThat(rows).hasSize(8);
         assertThat(((ExerciseRow) rows.get(0)).rest()).isEqualTo("2:00");
@@ -163,7 +176,7 @@ class PlanPdfRowsTest {
         ex.setReps("");
         ex.setTimerId(7L);
 
-        ExerciseRow row = PlanPdfRows.section(block(), List.of(ex), Map.of(7L, "20/10 × 8")).rows().stream()
+        ExerciseRow row = PlanPdfRows.section(block(), KIND, List.of(ex), Map.of(7L, "20/10 × 8")).rows().stream()
                 .map(ExerciseRow.class::cast).findFirst().orElseThrow();
 
         assertThat(row.spec()).isEqualTo("4 Runden");
@@ -173,7 +186,7 @@ class PlanPdfRowsTest {
     }
 
     private static Section section(List<Exercise> exercises) {
-        return PlanPdfRows.section(block(), exercises, Map.of());
+        return PlanPdfRows.section(block(), KIND, exercises, Map.of());
     }
 
     private static ExerciseRow only(Section section) {
@@ -181,9 +194,15 @@ class PlanPdfRowsTest {
         return (ExerciseRow) section.rows().getFirst();
     }
 
+    private static BlockKind kind(String label, String color) {
+        BlockKind kind = new BlockKind();
+        kind.setLabel(label);
+        kind.setColor(color);
+        return kind;
+    }
+
     private static Block block(ExerciseGroup... groups) {
         Block block = new Block();
-        block.setKind("kraft");
         block.setName("Hauptteil");
         block.setGroups(List.of(groups));
         return block;
