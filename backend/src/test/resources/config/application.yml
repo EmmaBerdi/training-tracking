@@ -37,6 +37,9 @@ app:
     invitation:
       max-attempts: 1000
       window: PT1H
+    account-restore:
+      max-attempts: 1000
+      window: PT1H
   # Off, so the job never runs in the middle of a test; TokenCleanupTest calls it directly.
   token-cleanup:
     cron: "-"

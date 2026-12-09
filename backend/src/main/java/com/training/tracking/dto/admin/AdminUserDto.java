@@ -8,6 +8,7 @@ import java.util.UUID;
  *
  * @param invitationExpiresAt when the newest invitation runs out, for an account still invited;
  *                            otherwise null
+ * @param deletionDueAt       when an account its owner deleted is removed for good; otherwise null
  */
 public record AdminUserDto(
         UUID id,
@@ -17,6 +18,7 @@ public record AdminUserDto(
         boolean admin,
         Instant createdAt,
         Instant lastLoginAt,
-        Instant invitationExpiresAt
+        Instant invitationExpiresAt,
+        Instant deletionDueAt
 ) {
 }

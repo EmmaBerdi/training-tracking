@@ -57,9 +57,9 @@ class MailerTest {
                 .map(timer -> timer.getId().getTag(Mailer.KIND) + "/" + timer.getId().getTag(Outcomes.LABEL))
                 .sorted()
                 .toList();
-        assertEquals(List.of("email_change/error", "email_change/success", "email_change_notice/error",
-                "email_change_notice/success", "invitation/error", "invitation/success", "reset/error",
-                "reset/success"), series);
+        assertEquals(List.of("account_deletion/error", "account_deletion/success", "email_change/error",
+                "email_change/success", "email_change_notice/error", "email_change_notice/success",
+                "invitation/error", "invitation/success", "reset/error", "reset/success"), series);
     }
 
     @Test
