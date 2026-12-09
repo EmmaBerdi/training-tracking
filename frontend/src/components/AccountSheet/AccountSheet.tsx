@@ -5,6 +5,7 @@ import { MAX_LEN } from '../../data/constants';
 import { ChangeEmailForm } from '../ChangeEmailForm/ChangeEmailForm';
 import { ChangePasswordForm } from '../ChangePasswordForm/ChangePasswordForm';
 import { DeleteAccountForm } from '../DeleteAccountForm/DeleteAccountForm';
+import { ResetDataForm } from '../ResetDataForm/ResetDataForm';
 import { SessionsForm } from '../SessionsForm/SessionsForm';
 import styles from './AccountSheet.module.scss';
 
@@ -19,17 +20,20 @@ interface AccountSheetProps {
   /** Resolves once every edit made on this device has reached the server. */
   settled: () => Promise<boolean>;
   onExportPlans: () => void;
+  onExportData: () => void;
+  /** Everything the account trained with is gone on the server. */
+  onReset: () => void;
   /** The account is locked for deletion and every session has ended. */
   onDeleted: () => void;
   onClose: () => void;
 }
 
 /** The overview, or one of the forms opened from it. */
-type View = 'overview' | 'email' | 'password' | 'sessions' | 'delete';
+type View = 'overview' | 'email' | 'password' | 'sessions' | 'reset' | 'delete';
 
 /**
- * The user's own account: the name edited in place; address, password, signed-in devices and
- * deleting the account on a form each.
+ * The user's own account: the name edited in place; address, password, signed-in devices,
+ * deleting its data and deleting the account on a form each.
  */
 export function AccountSheet({
   email,
@@ -39,6 +43,8 @@ export function AccountSheet({
   onPasswordChanged,
   settled,
   onExportPlans,
+  onExportData,
+  onReset,
   onDeleted,
   onClose,
 }: AccountSheetProps) {
@@ -68,6 +74,17 @@ export function AccountSheet({
   }
 
   if (view === 'sessions') return <SessionsForm onBack={showOverview} />;
+
+  if (view === 'reset') {
+    return (
+      <ResetDataForm
+        settled={settled}
+        onExportData={onExportData}
+        onReset={onReset}
+        onBack={showOverview}
+      />
+    );
+  }
 
   if (view === 'delete') {
     return (
@@ -153,6 +170,15 @@ export function AccountSheet({
       </button>
 
       <h3 className={styles.section}>Konto</h3>
+      <button type="button" className={styles.row} onClick={() => setView('reset')}>
+        <span className={styles.rowText}>
+          <span className={`${styles.rowLabel} ${styles.danger}`}>Alle Daten löschen</span>
+          <span className={styles.rowValue}>Neu anfangen: sofort, das Konto bleibt.</span>
+        </span>
+        <span className={styles.chevron} aria-hidden="true">
+          ›
+        </span>
+      </button>
       <button type="button" className={styles.row} onClick={() => setView('delete')}>
         <span className={styles.rowText}>
           <span className={`${styles.rowLabel} ${styles.danger}`}>Konto löschen</span>

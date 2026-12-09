@@ -9,8 +9,10 @@ import com.training.tracking.dto.auth.ChangeEmailResponse;
 import com.training.tracking.dto.auth.ChangePasswordRequest;
 import com.training.tracking.dto.auth.ConfirmEmailChangeRequest;
 import com.training.tracking.dto.auth.DeleteAccountRequest;
+import com.training.tracking.dto.auth.ResetAccountDataRequest;
 import com.training.tracking.security.UserPrincipal;
 import com.training.tracking.service.AccountDeletionService;
+import com.training.tracking.service.AccountResetService;
 import com.training.tracking.service.AccountService;
 import com.training.tracking.service.AccountSessionService;
 import com.training.tracking.service.AuthService;
@@ -48,6 +50,7 @@ public class AccountController {
     private final AccountService accountService;
     private final AccountSessionService accountSessionService;
     private final AccountDeletionService accountDeletionService;
+    private final AccountResetService accountResetService;
     private final RefreshCookie refreshCookie;
 
     public AccountController(PasswordService passwordService,
@@ -57,6 +60,7 @@ public class AccountController {
                              AccountService accountService,
                              AccountSessionService accountSessionService,
                              AccountDeletionService accountDeletionService,
+                             AccountResetService accountResetService,
                              RefreshCookie refreshCookie) {
         this.passwordService = passwordService;
         this.authService = authService;
@@ -65,6 +69,7 @@ public class AccountController {
         this.accountService = accountService;
         this.accountSessionService = accountSessionService;
         this.accountDeletionService = accountDeletionService;
+        this.accountResetService = accountResetService;
         this.refreshCookie = refreshCookie;
     }
 
@@ -77,6 +82,14 @@ public class AccountController {
                                               @Valid @RequestBody DeleteAccountRequest request) {
         accountDeletionService.request(principal.id(), request.password());
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, refreshCookie.clear()).build();
+    }
+
+    /** Deletes everything the account trained with, at once and for good; it stays signed in. */
+    @PostMapping("/reset")
+    public ResponseEntity<Void> resetData(@AuthenticationPrincipal UserPrincipal principal,
+                                          @Valid @RequestBody ResetAccountDataRequest request) {
+        accountResetService.reset(principal.id(), request.password());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/display-name")

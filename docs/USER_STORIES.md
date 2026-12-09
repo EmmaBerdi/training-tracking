@@ -41,7 +41,7 @@ repeated on every day.
 
 **Acceptance criteria**
 - A new account has **no** workout plans and **no** planned sessions.
-- Nothing in the app restores the pistol program; a reset, if one returns (US-7.2), clears to empty.
+- Nothing in the app restores the pistol program; starting over (US-7.2) clears to empty.
 - Nothing in `frontend/src/data/plan.ts` describes one specific person's training.
 - Emma's existing plan is untouched — it lives in Postgres, not in the seed.
 
@@ -604,12 +604,16 @@ only fit the plans they were logged against. Backups are a server concern:
 `deploy/backup.sh` runs a nightly `pg_dump` on the Pi and test-restores every dump, and a Mac pulls
 the dumps off the Pi hourly (`docs/DEPLOY-PI.md`).
 
-### US-7.2 Start over (missing)
+### US-7.2 Start over (built)
 
 > Emma wants a clean slate.
 
-"Alle Pläne löschen" went away with the data sheet (commit `c8505f3`). Plans can still be deleted
-one at a time (US-4.4), and "Einführung nochmal ansehen" moved to the user menu.
+"Alle Daten löschen" in the Konto sheet (`ResetDataForm`, `POST /api/account/reset`) deletes at
+once everything the account trained with: plans, logs, calendar, timers, own activities, block
+kinds and library entries, and photos. The account stays signed in, and its calendar feed link
+keeps working, empty. It asks for the password and a ticked checkbox, the same confirmation as
+deleting the account (`PasswordConfirmForm`), and offers the data export first. Plans can still be
+deleted one at a time too (US-4.4).
 
 ---
 
@@ -702,14 +706,13 @@ What the neighbours do, and what this app should take from them.
     7 days, with a mailed restore link.
 26. **History list** (US-6.1) — "Verlauf" in the user menu.
 27. **Data export** (US-7.1) — plans in the import format, logs as CSV or JSON.
+28. **Start over** (US-7.2) — "Alle Daten löschen" in the Konto sheet.
 
 ## Still open
 
-1. **Start over** (US-7.2) — removed with the data sheet in `c8505f3`; coming back in the user
-   menu (#26).
-2. **Calendar writes offline** (US-5.9) — planning or ticking off a session still needs a
+1. **Calendar writes offline** (US-5.9) — planning or ticking off a session still needs a
    connection.
-3. **Extra warm-up sets while logging** (US-5.7) — only the planned count can be logged.
+2. **Extra warm-up sets while logging** (US-5.7) — only the planned count can be logged.
 
 ## Resolved
 
