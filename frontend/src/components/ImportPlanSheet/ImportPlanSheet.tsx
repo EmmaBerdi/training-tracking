@@ -1,7 +1,11 @@
 import { useState, type DragEvent } from 'react';
-import type { SessionType } from '../../types';
+import type { BlockKind, BlockKindInput, SessionType } from '../../types';
+import type { SaveBlockKindResult } from '../../api/blockKinds';
 import {
+  importedOwnKinds,
   importedTypeLabels,
+  kindLabelKey,
+  matchBlockKind,
   matchSessionType,
   parsePlanImport,
   type ImportedPlan,
@@ -12,23 +16,62 @@ import styles from './ImportPlanSheet.module.scss';
 interface ImportPlanSheetProps {
   types: SessionType[];
   onAddType: (input: { label: string; color?: string }) => Promise<SessionType | null>;
+  /** The shared kinds and the account's own, which the file's own kinds are matched against. */
+  kinds: BlockKind[];
+  onAddKind: (input: BlockKindInput) => Promise<SaveBlockKindResult>;
   /**
-   * `typeFor` maps each activity label of the file ('' = none given) to the chosen session type.
-   * A Map, as the labels are the file's text: on an object, "constructor" would find a value.
+   * `typeFor` maps each activity label of the file ('' = none given) to the chosen session type,
+   * `kindFor` each own kind's {@link kindLabelKey} to the account's kind. Maps, as the labels are
+   * the file's text: on an object, "constructor" would find a value.
    */
-  onImport: (plan: ImportedPlan, typeFor: Map<string, string>) => void;
+  onImport: (
+    plan: ImportedPlan,
+    typeFor: Map<string, string>,
+    kindFor: Map<string, BlockKind>,
+  ) => void;
 }
 
-export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetProps) {
+export function ImportPlanSheet({
+  types,
+  onAddType,
+  kinds,
+  onAddKind,
+  onImport,
+}: ImportPlanSheetProps) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [plan, setPlan] = useState<ImportedPlan | null>(null);
   const [typeFor, setTypeFor] = useState<Map<string, string>>(new Map());
   const [creating, setCreating] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [kindError, setKindError] = useState<string | null>(null);
 
   const labels = plan ? importedTypeLabels(plan) : [];
   const complete = labels.every((l) => typeFor.has(l));
+  const ownKinds = plan ? importedOwnKinds(plan) : [];
+  const newKinds = ownKinds.filter((k) => !matchBlockKind(k.label, kinds));
+
+  /** The file's own kinds the account lacks are created first, so every block has one to point at. */
+  const handleImport = async (imported: ImportedPlan) => {
+    setKindError(null);
+    setImporting(true);
+    const kindFor = new Map<string, BlockKind>();
+    for (const input of ownKinds) {
+      const result = matchBlockKind(input.label, kinds) ?? (await onAddKind(input));
+      if (typeof result === 'string') {
+        setImporting(false);
+        setKindError(
+          result === 'full'
+            ? `Blockart „${input.label}“ hat keinen Platz mehr — lösche zuerst eine eigene.`
+            : `Blockart „${input.label}“ konnte nicht angelegt werden.`,
+        );
+        return;
+      }
+      kindFor.set(kindLabelKey(input.label), result);
+    }
+    onImport(imported, typeFor, kindFor);
+  };
 
   const handleCheck = (source: string) => {
     const result = parsePlanImport(source);
@@ -203,11 +246,19 @@ export function ImportPlanSheet({ types, onAddType, onImport }: ImportPlanSheetP
         </div>
       ))}
 
+      {newKinds.length > 0 && (
+        <div className={styles.hint}>
+          {newKinds.length === 1 ? 'Neue Blockart' : 'Neue Blockarten'}:{' '}
+          {newKinds.map((k) => k.label).join(', ')} — wird beim Import angelegt.
+        </div>
+      )}
+      {kindError && <div className={styles.kindError}>{kindError}</div>}
+
       <button
         type="button"
         className={styles.solid}
-        onClick={() => onImport(plan, typeFor)}
-        disabled={!complete}
+        onClick={() => void handleImport(plan)}
+        disabled={!complete || importing}
       >
         {plan.days.length === 1 ? 'Plan importieren' : `${plan.days.length} Pläne importieren`}
       </button>

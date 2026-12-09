@@ -51,7 +51,7 @@ function Steps({
           <input
             className={styles.stepName}
             aria-label="Name der Stufe"
-            maxLength={32}
+            maxLength={MAX_LEN.stepName}
             value={s.name}
             onChange={(e) => actions.setStepField(blockRef, x.id, i, 'name', e.target.value)}
           />
@@ -68,7 +68,7 @@ function Steps({
           <input
             className={styles.stepNumber}
             aria-label="Wiederholungen dieser Stufe"
-            maxLength={64}
+            maxLength={MAX_LEN.reps}
             placeholder={x.reps}
             value={s.reps ?? ''}
             onChange={(e) => actions.setStepField(blockRef, x.id, i, 'reps', e.target.value)}
@@ -86,7 +86,7 @@ function Steps({
               className={styles.stepValue}
               aria-label={`Zielwert dieser Stufe in ${UNIT[x.type]}`}
               placeholder={UNIT[x.type]}
-              maxLength={64}
+              maxLength={MAX_LEN.stepTarget}
               type={TEXTY[x.type] ? 'text' : 'number'}
               inputMode={TEXTY[x.type] ? undefined : 'decimal'}
               step={TEXTY[x.type] ? undefined : 'any'}
@@ -97,7 +97,7 @@ function Steps({
               className={styles.stepText}
               aria-label="Hinweis zu dieser Stufe"
               placeholder="Hinweis, z. B. Seil als Kniehebelauf"
-              maxLength={500}
+              maxLength={MAX_LEN.stepText}
               value={s.text ?? ''}
               onChange={(e) => actions.setStepField(blockRef, x.id, i, 'text', e.target.value)}
             />

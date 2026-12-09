@@ -40,6 +40,7 @@ export type SheetState =
   | { type: 'history' }
   | { type: 'calendarFeed' }
   | { type: 'planExport' }
+  | { type: 'dataExport' }
   /** Picking the kind of the block at `ref`, and managing the user's own kinds. */
   | { type: 'blockKind'; ref: BlockRef }
   | { type: 'adminUsers' }

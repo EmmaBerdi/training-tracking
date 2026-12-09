@@ -4,6 +4,7 @@ import { historyEntries, type HistoryEntry } from '../../state/history';
 import { EFFORT_LABEL, SET_KIND, SIDE_LABEL, UNIT } from '../../data/constants';
 import { formatDate, formatMonthLabel, formatWeekday } from '../../utils/date';
 import { sessionTypeAccent } from '../../utils/cssVar';
+import { formatSet } from '../../utils/format';
 import styles from './HistorySheet.module.scss';
 
 interface HistorySheetProps {
@@ -80,13 +81,13 @@ export function HistorySheet({ plan, logs, types }: HistorySheetProps) {
                     Der Plan ist gelöscht — seine eingetragenen Werte sind damit nicht mehr da.
                   </p>
                 ) : (
-                  entry.exercises.map(({ exercise, lines, effort }) => (
+                  entry.exercises.map(({ exercise, lines, rating }) => (
                     <div key={exercise.id} className={styles.exercise}>
                       <div className={styles.exName}>
                         {exercise.name}
                         <span className={styles.unit}>
                           {UNIT[exercise.type]}
-                          {effort && ` · ${EFFORT_LABEL[effort]}`}
+                          {rating && ` · ${EFFORT_LABEL[rating.effort]}`}
                         </span>
                       </div>
                       {lines.map((line) => (
@@ -98,7 +99,7 @@ export function HistorySheet({ plan, logs, types }: HistorySheetProps) {
                                 .join(' · ')}
                             </span>
                           )}
-                          {line.sets.join(' · ')}
+                          {line.sets.map((s) => formatSet(s.value, s.reps)).join(' · ')}
                         </div>
                       ))}
                     </div>

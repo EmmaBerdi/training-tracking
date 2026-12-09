@@ -11,6 +11,7 @@ interface UserMenuProps {
   onOpenHistory: () => void;
   onOpenCalendarFeed: () => void;
   onExportPlans: () => void;
+  onExportData: () => void;
   /** Only given to admins; without it the entry doesn't show. */
   onManageUsers?: () => void;
   onLogout: () => void;
@@ -25,6 +26,7 @@ export function UserMenu({
   onOpenHistory,
   onOpenCalendarFeed,
   onExportPlans,
+  onExportData,
   onManageUsers,
   onLogout,
 }: UserMenuProps) {
@@ -111,6 +113,9 @@ export function UserMenu({
             onClick={run(onExportPlans)}
           >
             Pläne als PDF
+          </button>
+          <button type="button" role="menuitem" className={styles.item} onClick={run(onExportData)}>
+            Daten exportieren
           </button>
           {onManageUsers && (
             <button

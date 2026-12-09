@@ -16,6 +16,7 @@ import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
 import { HistorySheet } from './components/HistorySheet/HistorySheet';
 import { PlanExportSheet } from './components/PlanExportSheet/PlanExportSheet';
+import { DataExportSheet } from './components/DataExportSheet/DataExportSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
 import { EmptyTraining } from './components/EmptyTraining/EmptyTraining';
@@ -587,6 +588,7 @@ function TrainingApp({
         onOpenHistory={() => setSheet({ type: 'history' })}
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onExportPlans={() => setSheet({ type: 'planExport' })}
+        onExportData={() => setSheet({ type: 'dataExport' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
         onLogout={() => leaveEditing(() => setSheet({ type: 'logout' }))}
@@ -736,8 +738,10 @@ function TrainingApp({
             <ImportPlanSheet
               types={sessions.types}
               onAddType={sessions.addSessionType}
-              onImport={(imported, typeFor) => {
-                const days = toDays(imported, typeFor);
+              kinds={blockKinds.kinds}
+              onAddKind={blockKinds.saveKind}
+              onImport={(imported, typeFor, kindFor) => {
+                const days = toDays(imported, typeFor, kindFor);
                 t.importDays(days, imported.warmup);
                 setEditDayId(days[0].id);
                 setMode('edit');
@@ -1006,6 +1010,17 @@ function TrainingApp({
             <PlanExportSheet
               days={t.plan.days}
               settled={t.settled}
+              unsavedDraft={t.draftChanged}
+              onClose={closeSheet}
+            />
+          )}
+
+          {sheet.type === 'dataExport' && (
+            <DataExportSheet
+              plan={t.plan}
+              logs={t.logs}
+              types={sessions.types}
+              kinds={blockKinds.kinds}
               unsavedDraft={t.draftChanged}
               onClose={closeSheet}
             />
