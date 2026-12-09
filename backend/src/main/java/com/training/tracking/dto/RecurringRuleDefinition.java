@@ -22,6 +22,9 @@ public interface RecurringRuleDefinition {
 
     Integer intervalDays();
 
+    /** 'weekly' only: every this many weeks; null means every week. */
+    Integer intervalWeeks();
+
     String endDate();
 
     /** 'fixed' (the default), 'weekday' or 'rotation'. */

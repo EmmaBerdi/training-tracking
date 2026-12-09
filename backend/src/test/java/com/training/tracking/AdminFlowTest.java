@@ -323,7 +323,7 @@ class AdminFlowTest {
                 new StateDto(new PlanDto(List.of("Hüfte kreisen"), List.of(day)), List.of(log), null), owner, String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(post("/api/recurring-rules", new CreateRecurringRuleRequest(typeId, "geheim", null, null,
-                "weekly", 1, null, "2026-08-03", null, "fixed", List.of()), owner).getStatusCode().is2xxSuccessful())
+                "weekly", 1, null, null, "2026-08-03", null, "fixed", List.of()), owner).getStatusCode().is2xxSuccessful())
                 .isTrue();
         assertThat(post("/api/planned-sessions",
                 new CreatePlannedSessionRequest("2026-08-05", null, typeId, "geheim", null), owner)

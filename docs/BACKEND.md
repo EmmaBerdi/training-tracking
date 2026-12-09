@@ -108,6 +108,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/024-external-ids.sql` | A random `external_id` UUID on `user`, `session_type`, `planned_session`, `recurring_rule`, `interval_timer` and `library_exercise` — see [External ids](#external-ids) |
 | `db/changelog/changes/025-exercise-rest.sql` | Rest after each set of an exercise on its own: `exercise.rest_sec` (0–600, 0 = none) |
 | `db/changelog/changes/026-block-kind.sql` | Block kinds as rows (`block_kind`): the six defaults plus each account's own; `block.kind` becomes `block.block_kind_id`, backfilled — see [Block kinds](#block-kinds) |
+| `db/changelog/changes/027-recurring-rule-interval-weeks.sql` | Weekly series every N weeks: `recurring_rule.interval_weeks` (1–52) and `week_anchor`, the Monday of a week the series trains in, so a split never flips the rhythm; backfilled from `start_date` |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that

@@ -48,6 +48,7 @@ public class RecurringRuleService {
 
     private static final short ALL_WEEKDAYS = 127;
     private static final int MAX_INTERVAL_DAYS = 365;
+    private static final int MAX_INTERVAL_WEEKS = 52;
     private static final int WEEKDAYS_IN_WEEK = 7;
     /** Matches the position CHECK on recurring_rule_plan; only there to bound a stray request. */
     private static final int MAX_ROTATION_PLANS = 12;
@@ -164,6 +165,8 @@ public class RecurringRuleService {
         if (RecurringRule.PATTERN_WEEKLY.equals(tail.getPattern())) {
             tail.setWeekdays(moveWeekday(tail.getWeekdays(),
                     occurrenceDate.getDayOfWeek(), newDate.getDayOfWeek()));
+            // Moved into another week, a series that skips weeks trains in that one from now on.
+            tail.setWeekAnchor(weekStart(newDate));
         }
         // The offset splitAt computed belongs to this occurrence, and its new date is the tail's
         // first one, so a rotating series keeps this occurrence's plan when it moves.
@@ -254,6 +257,8 @@ public class RecurringRuleService {
         tail.setPattern(rule.getPattern());
         tail.setWeekdays(rule.getWeekdays());
         tail.setIntervalDays(rule.getIntervalDays());
+        tail.setIntervalWeeks(rule.getIntervalWeeks());
+        tail.setWeekAnchor(rule.getWeekAnchor());
         tail.setPlanMode(rule.getPlanMode());
         // Where the cycle stands on `from`, so the new half continues it instead of restarting.
         tail.setRotationOffset(RecurringRule.PLAN_ROTATION.equals(rule.getPlanMode()) && !plans.isEmpty()
@@ -387,7 +392,8 @@ public class RecurringRuleService {
         rule.setScheduledTime(ScheduleRefs.parseTime(definition.time()));
         rule.setNotes(definition.notes());
         rule.setEndDate(ScheduleRefs.parseOptionalDate(definition.endDate()));
-        applyPattern(rule, definition.pattern(), definition.weekdays(), definition.intervalDays());
+        applyPattern(rule, definition.pattern(), definition.weekdays(), definition.intervalDays(),
+                definition.intervalWeeks());
         rule.setPlanMode(planMode(definition, rule.getPattern()));
         rule.setDayKey(RecurringRule.PLAN_FIXED.equals(rule.getPlanMode())
                 ? refs.dayKey(userId, definition.dayId())
@@ -459,12 +465,19 @@ public class RecurringRuleService {
         return mode;
     }
 
-    private void applyPattern(RecurringRule rule, String pattern, Integer weekdays, Integer intervalDays) {
+    private void applyPattern(RecurringRule rule, String pattern, Integer weekdays, Integer intervalDays,
+                              Integer intervalWeeks) {
+        int weeks = 1;
         if (RecurringRule.PATTERN_WEEKLY.equals(pattern)) {
             if (weekdays == null || weekdays < 1 || weekdays > ALL_WEEKDAYS) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "weekly pattern needs a weekdays bitmask between 1 and " + ALL_WEEKDAYS);
             }
+            if (intervalWeeks != null && (intervalWeeks < 1 || intervalWeeks > MAX_INTERVAL_WEEKS)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "intervalWeeks must be between 1 and " + MAX_INTERVAL_WEEKS);
+            }
+            weeks = intervalWeeks == null ? 1 : intervalWeeks;
             rule.setPattern(RecurringRule.PATTERN_WEEKLY);
             rule.setWeekdays(weekdays.shortValue());
             rule.setIntervalDays(null);
@@ -479,15 +492,20 @@ public class RecurringRuleService {
         } else {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "pattern must be weekly or interval");
         }
+        // An edit that keeps the week rhythm keeps its phase too, even when it starts in an off week;
+        // a new rhythm starts counting in the week the definition takes effect.
+        if (rule.getWeekAnchor() == null || weeks != rule.getIntervalWeeks()) {
+            rule.setWeekAnchor(weekStart(rule.getStartDate()));
+        }
+        rule.setIntervalWeeks((short) weeks);
     }
 
     /** The dates a rule falls on inside [from, to]; both bounds already clamped to the rule's window. */
     static List<LocalDate> occurrences(RecurringRule rule, LocalDate from, LocalDate to) {
         List<LocalDate> dates = new ArrayList<>();
         if (RecurringRule.PATTERN_WEEKLY.equals(rule.getPattern())) {
-            short mask = rule.getWeekdays();
             for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-                if ((mask & weekdayBit(d.getDayOfWeek())) != 0) {
+                if (fallsOn(rule, d)) {
                     dates.add(d);
                 }
             }
@@ -536,16 +554,50 @@ public class RecurringRuleService {
             int step = rule.getIntervalDays();
             return (days + step - 1) / step;
         }
-        int mask = rule.getWeekdays() & ALL_WEEKDAYS;
-        long weeks = days / WEEKDAYS_IN_WEEK;
-        long count = weeks * Integer.bitCount(mask);
-        // At most six days are left over once the whole weeks are counted in one go.
-        for (LocalDate d = rule.getStartDate().plusWeeks(weeks); d.isBefore(date); d = d.plusDays(1)) {
-            if ((mask & weekdayBit(d.getDayOfWeek())) != 0) {
+        // Whole calendar weeks are counted in one go, from the Monday of the start week to the Monday
+        // of `date`'s week; then the days of the first week before the start come off, and the days
+        // of the last week before `date` go on — at most six of each.
+        LocalDate firstMonday = weekStart(rule.getStartDate());
+        LocalDate lastMonday = weekStart(date);
+        long count = activeWeeks(rule, firstMonday, ChronoUnit.WEEKS.between(firstMonday, lastMonday))
+                * Integer.bitCount(rule.getWeekdays() & ALL_WEEKDAYS);
+        return count - datesBetween(rule, firstMonday, rule.getStartDate()) + datesBetween(rule, lastMonday, date);
+    }
+
+    /** How many of the `weeks` calendar weeks from Monday `firstMonday` on the rule trains in. */
+    private static long activeWeeks(RecurringRule rule, LocalDate firstMonday, long weeks) {
+        int every = rule.getIntervalWeeks();
+        if (every <= 1) {
+            return weeks;
+        }
+        // The multiples of `every` among the week numbers [first, first + weeks), counted from the anchor.
+        long first = ChronoUnit.WEEKS.between(rule.getWeekAnchor(), firstMonday);
+        return Math.floorDiv(first + weeks - 1, every) - Math.floorDiv(first - 1, every);
+    }
+
+    /** The rule's dates in [from, to), day by day; only for spans shorter than a week. */
+    private static long datesBetween(RecurringRule rule, LocalDate from, LocalDate to) {
+        long count = 0;
+        for (LocalDate d = from; d.isBefore(to); d = d.plusDays(1)) {
+            if (fallsOn(rule, d)) {
                 count++;
             }
         }
         return count;
+    }
+
+    /** Whether a weekly rule generates `date`: one of its weekdays, in a week it trains in. */
+    static boolean fallsOn(RecurringRule rule, LocalDate date) {
+        if ((rule.getWeekdays() & weekdayBit(date.getDayOfWeek())) == 0) {
+            return false;
+        }
+        int every = rule.getIntervalWeeks();
+        return every <= 1
+                || Math.floorMod(ChronoUnit.WEEKS.between(rule.getWeekAnchor(), weekStart(date)), every) == 0;
+    }
+
+    static LocalDate weekStart(LocalDate date) {
+        return date.with(DayOfWeek.MONDAY);
     }
 
     /** The rule's next date after `date`, or null when its window ends first. */
@@ -555,13 +607,13 @@ public class RecurringRuleService {
             LocalDate next = date.plusDays(rule.getIntervalDays());
             return end != null && next.isAfter(end) ? null : next;
         }
-        int mask = rule.getWeekdays() & ALL_WEEKDAYS;
-        for (int i = 1; i <= WEEKDAYS_IN_WEEK; i++) {
+        // Within one full cycle of weeks every weekday of the mask comes round once.
+        for (int i = 1; i <= WEEKDAYS_IN_WEEK * rule.getIntervalWeeks(); i++) {
             LocalDate next = date.plusDays(i);
             if (end != null && next.isAfter(end)) {
                 return null;
             }
-            if ((mask & weekdayBit(next.getDayOfWeek())) != 0) {
+            if (fallsOn(rule, next)) {
                 return next;
             }
         }
@@ -595,6 +647,7 @@ public class RecurringRuleService {
                 rule.getPattern(),
                 rule.getWeekdays() == null ? null : (int) rule.getWeekdays(),
                 rule.getIntervalDays() == null ? null : (int) rule.getIntervalDays(),
+                RecurringRule.PATTERN_WEEKLY.equals(rule.getPattern()) ? (int) rule.getIntervalWeeks() : null,
                 rule.getStartDate().toString(),
                 rule.getEndDate() == null ? null : rule.getEndDate().toString(),
                 rule.getPlanMode(),

@@ -49,7 +49,7 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
 
 ### The app
 
-- [ ] The backend log of the deploy shows changesets `018` to `026` ran, and
+- [ ] The backend log of the deploy shows changesets `018` to `027` ran, and
   `Exercise library: 876 added, 0 updated, 0 removed` with no `Exercise library import failed`.
   The next restart logs no `Exercise library:` line at all.
 - [ ] `$COMPOSE ps` shows backend, otel-collector and log-agent `(healthy)`.

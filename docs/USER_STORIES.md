@@ -182,7 +182,7 @@ Hevy and Strong instead keep *routines* reusable and let you schedule them.
 
 **Acceptance criteria**
 - A rule carries: activity type, optional workout plan, optional time, and a pattern —
-  either **weekly on chosen weekdays** or **every N days**.
+  either **weekly on chosen weekdays** (optionally only every N weeks) or **every N days**.
 - Start date, optional end date; open-ended is allowed and renders indefinitely into future months.
 - Occurrences appear in the calendar visually identical to single sessions, with a subtle
   repeat marker.
@@ -593,7 +593,7 @@ From the interview, these are settled and not up for re-litigation while impleme
 | First run | A short welcome and a tour through the real screens; both skippable (replaced the setup wizard) |
 | Starter templates | **Dropped.** No template library, no starter programs |
 | Default plan | No plan is seeded for anyone; the pistol program is not offered at all |
-| Recurrence | Real recurring rules: weekly on chosen weekdays, or every N days |
+| Recurrence | Real recurring rules: on chosen weekdays every N weeks, or every N days |
 | Plan per date | Three modes: one fixed plan, one plan per weekday, or a rotating cycle |
 | Missed date in a rotation | The user decides per case: let the plan lapse, or carry it to the next date |
 | Editing an occurrence | Apple-Calendar prompt: "Nur dieser Termin" / "Alle künftigen Termine" |

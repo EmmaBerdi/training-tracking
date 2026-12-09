@@ -12,6 +12,7 @@ public record RecurringRuleDto(
         String pattern,
         Integer weekdays,
         Integer intervalDays,
+        Integer intervalWeeks,
         String startDate,
         String endDate,
         String planMode,

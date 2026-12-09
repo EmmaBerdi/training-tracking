@@ -251,6 +251,8 @@ export interface RecurringRule {
   pattern: RecurrencePattern;
   weekdays?: WeekdayMask;
   intervalDays?: number;
+  /** 'weekly' only: its weekdays come round every this many weeks; absent means every week. */
+  intervalWeeks?: number;
   startDate: string;
   endDate?: string;
   planMode: PlanMode;
