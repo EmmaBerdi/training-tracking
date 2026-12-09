@@ -162,6 +162,8 @@ export function useTrainingState(
     };
   }, [syncStatus]);
 
+  const settled = useCallback(() => sync.current?.settled() ?? Promise.resolve(false), []);
+
   const updatePlan = useCallback((updater: (p: AppState['plan']) => AppState['plan']) => {
     setState((prev) => {
       const next = { ...prev, plan: updater(prev.plan) };
@@ -443,6 +445,7 @@ export function useTrainingState(
     open,
     ready,
     syncStatus,
+    settled,
     day: planOps.curDay(state.plan, dayId),
     log,
     findExercise: (id: string) => planOps.findExercise(state.plan, id),

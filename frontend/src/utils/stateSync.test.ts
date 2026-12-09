@@ -190,6 +190,52 @@ describe('createStateSync', () => {
     expect(deps.onFail).not.toHaveBeenCalled();
   });
 
+  it('is settled right away when nothing is pending', async () => {
+    const { sync } = setup();
+
+    await expect(sync.settled()).resolves.toBe(true);
+  });
+
+  it('settles once the running save and the edits made meanwhile got through', async () => {
+    const { sync, pushes } = setup();
+    let synced: boolean | undefined;
+
+    sync.edit('a');
+    void sync.settled().then((s) => (synced = s));
+    sync.edit('b');
+    pushes[0].settle(saved(1));
+    await flush();
+    expect(synced).toBeUndefined();
+
+    pushes[1].settle(saved(2));
+    await flush();
+    expect(synced).toBe(true);
+  });
+
+  it('sends kept edits again when asked to settle, and says if they still did not get through', async () => {
+    const { sync, pushes } = setup();
+
+    sync.edit('a');
+    pushes[0].settle(failed(SYNC_FAILURE.transient));
+    await flush();
+    const settled = sync.settled();
+    expect(pushes).toHaveLength(2);
+
+    pushes[1].settle(failed(SYNC_FAILURE.transient));
+    await expect(settled).resolves.toBe(false);
+  });
+
+  it('does not resend a refused save to settle', async () => {
+    const { sync, pushes } = setup();
+
+    sync.edit('a');
+    pushes[0].settle(failed(SYNC_FAILURE.refused));
+    await flush();
+
+    await expect(sync.settled()).resolves.toBe(false);
+    expect(pushes).toHaveLength(1);
+  });
+
   it('stops writing to the device once disposed', async () => {
     const { sync, deps, pushes } = setup();
 
