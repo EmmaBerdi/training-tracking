@@ -593,10 +593,14 @@ the plan list and the exercise sit side by side.
 
 ## E7 — Data and account
 
-### US-7.1 Export and import my data (partly built)
+### US-7.1 Export and import my data (built)
 
-The full export and import went away with `DataSheet` (commit `c8505f3`); the user menu has no
-export. Plans — not logs — can be imported again from JSON (US-4.9). Backups are a server concern:
+"Daten exportieren" in the user menu (`DataExportSheet`, `state/dataExport.ts`) saves the plans as
+JSON in the import format, so "Plan aus JSON importieren" (US-4.9) brings them back, here or in
+another account: progression steps, rest times, supersets and own block kinds included, photos and
+interval timers not. The logs are saved as a CSV table (semicolons, for German Excel) or as JSON,
+with names rather than ids; they are for keeping and reading, not for importing again, since they
+only fit the plans they were logged against. Backups are a server concern:
 `deploy/backup.sh` runs a nightly `pg_dump` on the Pi and test-restores every dump, and a Mac pulls
 the dumps off the Pi hourly (`docs/DEPLOY-PI.md`).
 
@@ -697,11 +701,12 @@ What the neighbours do, and what this app should take from them.
 25. **Signed-in devices and deleting the account** (US-1.9, 1.10) — changeset `028`; deletion waits
     7 days, with a mailed restore link.
 26. **History list** (US-6.1) — "Verlauf" in the user menu.
+27. **Data export** (US-7.1) — plans in the import format, logs as CSV or JSON.
 
 ## Still open
 
-1. **Export, start over** (US-7.1, 7.2) — removed with the data sheet in `c8505f3`; coming back
-   in the user menu (#26).
+1. **Start over** (US-7.2) — removed with the data sheet in `c8505f3`; coming back in the user
+   menu (#26).
 2. **Calendar writes offline** (US-5.9) — planning or ticking off a session still needs a
    connection.
 3. **Extra warm-up sets while logging** (US-5.7) — only the planned count can be logged.

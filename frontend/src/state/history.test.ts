@@ -70,15 +70,22 @@ describe('history', () => {
       [
         'lunge',
         [
-          { side: 'L', kind: 'work', sets: ['8'] },
-          { side: 'R', kind: 'work', sets: ['7'] },
+          { side: 'L', kind: 'work', sets: [{ index: 0, value: '8', reps: '' }] },
+          { side: 'R', kind: 'work', sets: [{ index: 0, value: '7', reps: '' }] },
         ],
       ],
       [
         'squat',
         [
-          { side: 'B', kind: 'warmup', sets: ['40'] },
-          { side: 'B', kind: 'work', sets: ['60 × 5', '62.5 × 4'] },
+          { side: 'B', kind: 'warmup', sets: [{ index: 0, value: '40', reps: '' }] },
+          {
+            side: 'B',
+            kind: 'work',
+            sets: [
+              { index: 0, value: '60', reps: '5' },
+              { index: 2, value: '62.5', reps: '4' },
+            ],
+          },
         ],
       ],
     ]);
@@ -86,10 +93,12 @@ describe('history', () => {
 
   it('lists a workout that was only rated, with the effort on its exercise', () => {
     const [entry] = historyEntries(plan, [
-      log('2026-11-02', 'a', { ratings: { hiit: { effort: 'schwer' } } }),
+      log('2026-11-02', 'a', { ratings: { hiit: { effort: 'schwer', step: 'W2' } } }),
     ]);
 
-    expect(entry.exercises).toEqual([{ exercise: intervals, lines: [], effort: 'schwer' }]);
+    expect(entry.exercises).toEqual([
+      { exercise: intervals, lines: [], rating: { effort: 'schwer', step: 'W2' } },
+    ]);
   });
 
   it('keeps a workout whose plan was deleted, without naming any exercise', () => {

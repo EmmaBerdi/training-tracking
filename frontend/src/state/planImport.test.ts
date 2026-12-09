@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Plan, SessionType } from '../types';
+import type { BlockKind, Plan, SessionType } from '../types';
 import { MAX_LEN } from '../data/constants';
 import {
+  importedOwnKinds,
   importedTypeLabels,
+  kindLabelKey,
+  matchBlockKind,
   matchSessionType,
   mergeImport,
   parsePlanImport,
@@ -145,6 +148,129 @@ describe('parsePlanImport', () => {
     expect(parse({ warmup: [] }).ok).toBe(false);
     expect(parse({ days: [] }).ok).toBe(false);
   });
+
+  it('accepts an empty rep text and block name, which the app itself allows', () => {
+    const data = structuredClone(VALID) as Record<string, unknown>;
+    const block = (data.days as { blocks: Record<string, unknown>[] }[])[0].blocks[0];
+    block.name = '';
+    delete (block.ex as Record<string, unknown>[])[0].reps;
+    const read = parsed(data).days[0].blocks[0];
+    expect(read.name).toBe('');
+    expect(read.ex[0].reps).toBe('');
+  });
+});
+
+/** One block of `ex` on an otherwise valid plan, with `extra` merged into the block. */
+function withBlock(ex: Record<string, unknown>[], extra: Record<string, unknown> = {}) {
+  return {
+    days: [{ short: 'A', title: 'T', blocks: [{ kind: 'kraft', name: 'B', ex, ...extra }] }],
+  };
+}
+
+const kg = (name: string, more: Record<string, unknown> = {}) => ({
+  name,
+  type: 'kg',
+  sets: 3,
+  reps: '8',
+  ...more,
+});
+
+describe('progression, rest and groups', () => {
+  it('reads steps, the step the exercise is at, and its rest', () => {
+    const steps = [
+      { name: 'W1', sets: 3, reps: 8 },
+      { name: 'W2', target: 60, text: 'schwerer' },
+    ];
+    const [x] = parsed(withBlock([kg('Bank', { steps, step: 1, restSec: 90 })])).days[0].blocks[0]
+      .ex;
+    expect(x).toMatchObject({
+      restSec: 90,
+      step: 1,
+      steps: [
+        { name: 'W1', sets: 3, reps: '8' },
+        { name: 'W2', target: '60', text: 'schwerer' },
+      ],
+    });
+  });
+
+  it('refuses a step outside the steps, and a rest over the limit', () => {
+    const result = parse(
+      withBlock([kg('Bank', { steps: [{ name: 'W1' }], step: 1, restSec: 601 })]),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.join('\n')).toMatch(/step: ganze Zahl von 0 bis 0/);
+    expect(result.errors.join('\n')).toMatch(/restSec: ganze Zahl von 0 bis 600/);
+  });
+
+  it('turns a group name into a fresh id shared by its members, with its rest', () => {
+    const block = parsed(
+      withBlock([kg('A', { group: 'x' }), kg('B', { group: 'x' }), kg('C')], {
+        groups: [{ id: 'x', restSec: 120 }],
+      }),
+    ).days[0].blocks[0];
+    const [a, b, c] = block.ex;
+    expect(block.groups).toEqual([{ id: a.groupId, restSec: 120 }]);
+    expect(a.groupId).not.toBe('x');
+    expect(b.groupId).toBe(a.groupId);
+    expect(c.groupId).toBeUndefined();
+  });
+
+  it('refuses groups the editor could not have built', () => {
+    const cases = [
+      [withBlock([kg('A', { group: 'x' }), kg('B')]), /mindestens zwei/],
+      [
+        withBlock([kg('A', { group: 'x' }), kg('B'), kg('C', { group: 'x' })]),
+        /direkt aufeinander/,
+      ],
+      [withBlock([kg('A', { group: 'x' }), kg('B', { group: 'x', sets: 4 })]), /gleich viele/],
+      [withBlock([kg('A', { group: 'x', type: 'interval' }), kg('B', { group: 'x' })]), /interval/],
+    ] as const;
+    for (const [data, problem] of cases) {
+      const result = parse(data);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.join('\n')).toMatch(problem);
+    }
+  });
+});
+
+describe('own block kinds', () => {
+  const kinds: BlockKind[] = [
+    { id: 'k-kraft', key: 'kraft', label: 'Kraft', color: '#c44', custom: false },
+    { id: 'k-mob', label: 'Mobility', color: '#4a4', custom: true },
+  ];
+  const own = (label: string, color = '#123456') =>
+    withBlock([kg('A')], { kind: undefined, ownKind: { label, color } });
+
+  it('needs a label and a #rrggbb colour, and not a kind as well', () => {
+    expect(parse(own('Mobility', 'green')).ok).toBe(false);
+    const both = own('Mobility');
+    (both.days[0].blocks[0] as Record<string, unknown>).kind = 'kraft';
+    const result = parse(both);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.join('\n')).toMatch(/nicht beides/);
+  });
+
+  it('lists each own kind once, and matches it by label among all kinds', () => {
+    const data = own('mobility ');
+    data.days.push(own('Mobility', '#654321').days[0]);
+    const plan = parsed(data);
+    expect(importedOwnKinds(plan)).toEqual([{ label: 'mobility', color: '#123456' }]);
+    expect(matchBlockKind('mobility', kinds)?.id).toBe('k-mob');
+    expect(matchBlockKind('KRAFT', kinds)?.id).toBe('k-kraft');
+  });
+
+  it('binds an own kind’s block to the account’s kind of that label', () => {
+    const days = toDays(
+      parsed(own('Mobility')),
+      new Map([['', 't']]),
+      new Map([[kindLabelKey('Mobility'), kinds[1]]]),
+    );
+    const [block] = days[0].blocks;
+    expect(block).toMatchObject({ kindId: 'k-mob', name: 'B' });
+    expect(block).not.toHaveProperty('kind');
+    expect(block).not.toHaveProperty('ownKind');
+  });
 });
 
 describe('session types', () => {
@@ -174,7 +300,7 @@ describe('mergeImport', () => {
   };
 
   it('appends the days with fresh ids and the chosen type, keeping existing ones', () => {
-    const days = toDays(parsed(), new Map([['Kraft', 'kraft']]));
+    const days = toDays(parsed(), new Map([['Kraft', 'kraft']]), new Map());
     const plan = mergeImport(existing, days, []);
     expect(plan.days.map((d) => d.title)).toEqual(['Alt', 'Unterkörper']);
     expect(days[0]).toMatchObject({ sessionTypeId: 'kraft', short: 'A' });

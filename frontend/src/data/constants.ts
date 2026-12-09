@@ -78,6 +78,10 @@ export const MAX_LEN = {
   note: 2000,
   desc: 20000,
   warmup: 500,
+  /** A progression step's name, its hint and its target value. */
+  stepName: 32,
+  stepText: 500,
+  stepTarget: 64,
   /** A logged set's value; mirrors `StateService.MAX_VALUE_LENGTH`. */
   value: 64,
   sessionTypeLabel: 64,
