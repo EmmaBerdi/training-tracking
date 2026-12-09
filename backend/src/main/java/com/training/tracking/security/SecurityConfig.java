@@ -36,6 +36,7 @@ public class SecurityConfig {
     private static final String LOGIN_LIMIT = "login";
     private static final String PASSWORD_RESET_LIMIT = "password-reset";
     private static final String INVITATION_LIMIT = "invitation";
+    private static final String ACCOUNT_RESTORE_LIMIT = "account-restore";
 
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
@@ -60,6 +61,12 @@ public class SecurityConfig {
 
     @Value("${app.rate-limit.invitation.window}")
     private Duration invitationWindow;
+
+    @Value("${app.rate-limit.account-restore.max-attempts}")
+    private int accountRestoreMaxAttempts;
+
+    @Value("${app.rate-limit.account-restore.window}")
+    private Duration accountRestoreWindow;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -109,17 +116,20 @@ public class SecurityConfig {
 
     /**
      * Both reset steps share one limit, so asking for fresh codes doesn't buy more guesses; the two
-     * invitation steps likewise.
+     * invitation steps likewise, and the two account-restore steps.
      */
     private AuthRateLimitFilter authRateLimitFilter(AuthRateLimiter rateLimiter, MeterRegistry meterRegistry) {
         Limit passwordReset = new Limit(PASSWORD_RESET_LIMIT, passwordResetMaxAttempts, passwordResetWindow);
         Limit invitation = new Limit(INVITATION_LIMIT, invitationMaxAttempts, invitationWindow);
+        Limit accountRestore = new Limit(ACCOUNT_RESTORE_LIMIT, accountRestoreMaxAttempts, accountRestoreWindow);
         Map<String, Limit> limitsByPath = Map.of(
                 "/api/auth/login", new Limit(LOGIN_LIMIT, loginMaxAttempts, loginWindow),
                 "/api/auth/password-reset/request", passwordReset,
                 "/api/auth/password-reset/confirm", passwordReset,
                 "/api/auth/invitation/lookup", invitation,
-                "/api/auth/invitation/accept", invitation);
+                "/api/auth/invitation/accept", invitation,
+                "/api/auth/account-restore/lookup", accountRestore,
+                "/api/auth/account-restore/confirm", accountRestore);
         return new AuthRateLimitFilter(rateLimiter, limitsByPath, clientIpHeader, meterRegistry);
     }
 

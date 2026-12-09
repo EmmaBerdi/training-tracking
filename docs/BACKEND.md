@@ -38,7 +38,7 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `JWT_REFRESH_TTL` | `P30D` | How long a refresh token is valid after each refresh; see [Sessions](#sessions) |
 | `REFRESH_COOKIE_SECURE` | `true` | `Secure` flag on the refresh cookie. Off only for a local stack on plain http: not every browser keeps a `Secure` cookie from `http://localhost` — `docker-compose.yml` turns it off |
 | `JWT_MAX_SESSION` | `P90D` | Longest a login lasts (ISO-8601 duration), however often it refreshes; see [Sessions](#sessions). `deploy/docker-compose.pi.yml` doesn't pass it on, so the Pi uses the default |
-| `MAIL_HOST` | *(empty)* | SMTP host for password reset codes, invitations and email-change codes and notices; empty means no mail is sent |
+| `MAIL_HOST` | *(empty)* | SMTP host for password reset codes, invitations, email-change codes and notices, and account-deletion notices; empty means no mail is sent |
 | `MAIL_PORT` | `587` | SMTP port (STARTTLS) |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP login |
 | `MAIL_FROM` | *(empty)* | Sender address of every mail the app sends |
@@ -47,6 +47,7 @@ createdb training_tracking   # or point DB_* env vars at an existing instance
 | `PASSWORD_RESET_LOG_CODE` | `false` | Logs the reset code when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
 | `INVITATION_LOG_LINK` | `false` | Logs the invitation link when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
 | `EMAIL_CHANGE_LOG_CODE` | `false` | Logs the code confirming a new email address when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
+| `ACCOUNT_DELETION_LOG_LINK` | `false` | Logs the link restoring a deleted account when `MAIL_HOST` is empty. Local development only — `docker-compose.yml` turns it on |
 | `APP_PUBLIC_URL` | `http://localhost:5500` | Where the app is opened in a browser; invitation links and calendar-feed links (`APP_PUBLIC_URL/api/calendar/<token>.ics`) point here |
 | `ADMIN_EMAILS` | *(empty)* | Comma-separated addresses made admins on startup — see [Accounts and admins](#accounts-and-admins) |
 | `RATE_LIMIT_CLIENT_IP_HEADER` | *(empty)* | Header holding the real client address for the auth rate limit; empty uses the socket address. Set only behind a proxy that always overwrites it — the Pi deploy uses `CF-Connecting-IP` |
@@ -109,6 +110,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/025-exercise-rest.sql` | Rest after each set of an exercise on its own: `exercise.rest_sec` (0–600, 0 = none) |
 | `db/changelog/changes/026-block-kind.sql` | Block kinds as rows (`block_kind`): the six defaults plus each account's own; `block.kind` becomes `block.block_kind_id`, backfilled — see [Block kinds](#block-kinds) |
 | `db/changelog/changes/027-recurring-rule-interval-weeks.sql` | Weekly series every N weeks: `recurring_rule.interval_weeks` (1–52) and `week_anchor`, the Monday of a week the series trains in, so a split never flips the rhythm; backfilled from `start_date` |
+| `db/changelog/changes/028-account-sessions-deletion.sql` | `refresh_token.user_agent` for the session list; status `deletion_pending` with `user.deletion_due_at`, and the hashed restore links in `account_restore_token` — see [Deleting your own account](#deleting-your-own-account) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -133,7 +135,7 @@ dialect's quote character.
 - `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`. Later: progression steps (`exercise_step`, 007), photos (`exercise_image`, `exercise_image_link`, 002/005) interval timers (`interval_timer`, `interval_timer_step`, 009/010) and supersets/circuits (`exercise_group`, 023).
 - `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items and per-set logged values hanging off it. Later: per-exercise effort ratings (`session_rating`, 007) and warm-up sets told apart from working sets by `session_value.kind` (019).
 - `session_type`, `recurring_rule`, `recurring_rule_plan`, `recurring_rule_exception`, `planned_session` — the calendar: activity kinds, repeating series and the sessions they generate.
-- Added later: `password_reset_token` (004), `invitation` (013), `email_change_request` (014), `calendar_feed` (015), `library_exercise` and `library_exercise_image` (018/020), `block_kind` (026).
+- Added later: `password_reset_token` (004), `invitation` (013), `email_change_request` (014), `calendar_feed` (015), `library_exercise` and `library_exercise_image` (018/020), `block_kind` (026), `account_restore_token` (028).
 
 ### Adding a change
 
@@ -232,6 +234,8 @@ anonymous callers.
 | `POST /api/auth/refresh` (refresh cookie) | `200` with a new access token and a rotated cookie, or `401` |
 | `POST /api/auth/logout` (refresh cookie) | `204`, revokes the token and clears the cookie |
 | `POST /api/account/logout-all` (bearer token) | `204` |
+| `GET /api/account/sessions` (bearer token) | `200 [{id, userAgent, startedAt, lastActiveAt, current}]`, newest activity first |
+| `DELETE /api/account/sessions/{id}` (bearer token) | `204`; `404` for a session that isn't the caller's or has ended, `409` for the caller's own |
 
 The refresh token never appears in a response body: it is the `refreshToken` cookie,
 `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`, so no script on the page can read it and only
@@ -242,6 +246,15 @@ origins).
 
 Logging out everywhere revokes every refresh token of the account, the calling device's included;
 as after a password change, an access token already issued stays valid until it expires.
+
+A session is a token family, listed by its one live token: `id` is the family id, `startedAt` the
+login, `lastActiveAt` the last refresh. `userAgent` is the request's `User-Agent` header, stored
+with every issued token (`refresh_token.user_agent`, trimmed and cut to 256 characters) for display
+only; sessions from before changeset 028 get theirs at their next refresh. Calls outside
+`/api/auth` never see the refresh cookie, so the access token names its family in a `sid` claim,
+which marks the caller's own session as `current`. An access token from before that claim marks
+none. Ending a session revokes its family, so that device is signed out at its next refresh; the
+caller's own session ends by logging out, which also clears the cookie.
 
 Each refresh swaps the token for a new one of the same family — the chain one login rotates
 through. A rotated token that comes back means a copy exists, so the refresh is refused and the
@@ -259,7 +272,8 @@ does — the case reuse detection never sees. The device then gets a `401` and a
 password again.
 
 `TokenCleanup` runs daily at 04:15 Europe/Zurich (`app.token-cleanup.cron` and `.zone`). It deletes
-refresh tokens past their expiry, and reset codes and email-change requests older than a day. A
+refresh tokens past their expiry, reset codes and email-change requests older than a day, and the
+accounts whose [deletion](#deleting-your-own-account) grace period is over. A
 revoked refresh token is kept until it expires, so a rotated token presented again is still recognised;
 a code is kept well past the hour the per-account request limit counts. Invitations aren't touched: the admin list shows
 each account's newest one, expired or not.
@@ -274,6 +288,7 @@ password or code is hashed. Over the limit the answer is `429` with a `Retry-Aft
 | `POST /api/auth/login` | 10 per 15 minutes |
 | `POST /api/auth/password-reset/request` and `/confirm` | 10 per hour, together |
 | `POST /api/auth/invitation/lookup` and `/accept` | 10 per hour, together |
+| `POST /api/auth/account-restore/lookup` and `/confirm` | 10 per hour, together |
 
 Every attempt counts, successful or not. Refresh and logout aren't limited, so an ordinary session
 is never locked out. The counts live in memory, so a restart resets them. The limits are under
@@ -361,8 +376,9 @@ rendering holds no database connection. The date on it and in the file name is t
 
 ## Accounts and admins
 
-An account is `invited`, `active` or `deactivated` (`user.status`). Only an `active` one can log in,
-refresh or ask for a reset code; the others get the same `401` as a wrong password.
+An account is `invited`, `active`, `deactivated` or `deletion_pending` (`user.status`). Only an
+`active` one can log in, refresh or ask for a reset code; the others get the same `401` as a wrong
+password.
 
 There is no public registration: admins (`user.is_admin`) create accounts by email, in the app
 under "Benutzer verwalten" in the user menu. The accounts in `ADMIN_EMAILS` become admins on
@@ -374,11 +390,11 @@ change it in `ADMIN_EMAILS` too, or the next start creates a new invited admin f
 
 | Call (admin bearer token) | Answer |
 |---|---|
-| `GET /api/admin/users` | every account: email, display name, status, admin, created, last login, invitation expiry |
+| `GET /api/admin/users` | every account: email, display name, status, admin, created, last login, invitation expiry, deletion date |
 | `POST /api/admin/users {email, displayName?}` | `201 {user, invitationUrl}`, or `409` for a known address |
 | `POST /api/admin/users/{id}/invitation` | a fresh invitation, `409` unless the account is invited |
 | `POST /api/admin/users/{id}/deactivate` / `reactivate` | the account, `409` from the wrong state or on your own account |
-| `DELETE /api/admin/users/{id} {confirmEmail}` | `204`; `400` unless `confirmEmail` repeats the address, `409` on your own account |
+| `DELETE /api/admin/users/{id} {confirmEmail}` | `204`; `400` unless `confirmEmail` repeats the address, `409` on your own account. Also removes a `deletion_pending` account at once |
 
 `/api/admin/**` is checked against the database on every call (`AdminAccess`), not against the
 access token, so taking the flag away or deactivating an admin takes effect at once: anonymous
@@ -405,6 +421,29 @@ log instead.
 
 Both answer `400` for any unknown, used, expired or retired link. The token goes in the body, not
 the path, so it stays out of access logs.
+
+### Deleting your own account
+
+| Call | Answer |
+|---|---|
+| `DELETE /api/account {password}` (bearer token) | `204`, clears the refresh cookie; `400` for a wrong password, `409` for the last active admin or an account already being deleted |
+| `POST /api/auth/account-restore/lookup {token}` | `{email, deletionDueAt}` for the restore screen |
+| `POST /api/auth/account-restore/confirm {token, newPassword}` | `200` with tokens like a login; the account is `active` again |
+
+Deleting doesn't remove anything yet: the account turns `deletion_pending`, `deletion_due_at` is set
+7 days ahead (`app.account-deletion.grace`), and every refresh token is revoked, so the account can't
+log in and every device is signed out at its next refresh. The nightly `TokenCleanup` then removes
+it with all its data, the same way an admin's delete does (`AccountDataService`, where a new table
+holding a user's rows has to be added), each account in a transaction of its own.
+
+Until then a link mailed to the account's address (`AccountDeletionMailer`, after the commit)
+restores it — in case whoever deleted it only knew the password. That is also why restoring takes a
+new password. The link is `APP_PUBLIC_URL/#restore=<token>`, a 32-byte token stored as a SHA-256
+hash in `account_restore_token` like an invitation, valid until `deletion_due_at` and used up by the
+restore. It is never in an answer; without a mail host nobody can restore the account, so an admin
+can still delete it at once. Locally, with `ACCOUNT_DELETION_LOG_LINK` on and no mail host, the link
+is in the backend log. The last active admin can't delete their account: nobody would be left to
+manage accounts.
 
 ## Exercise setup photos
 
@@ -567,11 +606,11 @@ constants next to the code that records them. `outcome` reads the same on every 
 |---|---|---|
 | `auth_login_total` | `outcome`: `success`, `invalid_credentials`, `inactive_account` | Logins that reached the password check. `inactive_account` is a correct password for an invited or deactivated account; the caller still gets the same `401`, after the same single bcrypt check, as for a wrong password or an unknown address. A throttled login isn't counted here. |
 | `auth_refresh_total` | `outcome`: `success`, `invalid_token`, `reuse_detected`, `inactive_account` | Refresh-token exchanges. `invalid_token` covers a missing, unknown, revoked or expired token alike (one conditional `UPDATE` can't tell them apart). `reuse_detected` is a rotated token presented again, which revokes its family: a stolen token, or a client bug. |
-| `auth_rate_limited_total` | `limit`: `login`, `password-reset`, `invitation` | Requests refused with `429` by [the rate limits](#rate-limits) |
-| `mail_send_seconds_{count,sum}`, `mail_send_max_seconds` | `kind`: `reset`, `invitation`, `email_change`, `email_change_notice`; `outcome`: `success`, `error` | SMTP round trips. Without a mail host nothing is sent and nothing is counted. |
+| `auth_rate_limited_total` | `limit`: `login`, `password-reset`, `invitation`, `account-restore` | Requests refused with `429` by [the rate limits](#rate-limits) |
+| `mail_send_seconds_{count,sum}`, `mail_send_max_seconds` | `kind`: `reset`, `invitation`, `email_change`, `email_change_notice`, `account_deletion`; `outcome`: `success`, `error` | SMTP round trips. Without a mail host nothing is sent and nothing is counted. |
 | `state_save_seconds_{count,sum}`, `state_save_max_seconds` | `outcome`: `success`, `conflict`, `invalid`, `error` | `PUT /api/state`. `conflict` is the `409` of a save another device beat; `invalid` is any other `4xx`, including a body refused by `@Valid` before the controller runs; `error` is a `5xx`. A span of the same name holds the save's JDBC spans. |
 | `images_upload_total` | `outcome`: `success`, `too_large`, `invalid`, `quota`, `error` | Photo uploads, own and library ones. `too_large` is `413`, from the service's 2 MB check or from the 3 MB multipart limit. |
-| `token_cleanup_deleted_total` | `kind`: `refresh_token`, `reset_code`, `email_change` | Rows the nightly `TokenCleanup` deleted |
+| `token_cleanup_deleted_total` | `kind`: `refresh_token`, `reset_code`, `email_change`, `account` | Rows the nightly `TokenCleanup` deleted; `account` counts accounts removed after their deletion grace period |
 
 Micrometer's `error` label is dropped from every timer with an `outcome`, which already says it;
 the spans keep the exception.

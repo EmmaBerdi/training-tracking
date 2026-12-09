@@ -118,7 +118,7 @@ class AuthServiceTest {
         when(userRepository.findByNormalizedEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "real-hash")).thenReturn(true);
 
-        AuthSession session = service.login(new LoginRequest("user@example.com", "secret"));
+        AuthSession session = service.login(new LoginRequest("user@example.com", "secret"), null);
 
         assertThat(session.response().email()).isEqualTo("user@example.com");
         assertThat(user.getLastLoginAt()).isNotNull();
@@ -166,12 +166,12 @@ class AuthServiceTest {
         when(refreshTokenRepository.findByTokenHash("token-hash"))
                 .thenReturn(Optional.of(token(user(User.STATUS_ACTIVE, "real-hash"))));
 
-        assertThat(service.refresh("raw-token").response().email()).isEqualTo("user@example.com");
+        assertThat(service.refresh("raw-token", null).response().email()).isEqualTo("user@example.com");
         assertOnlyRefresh(Outcomes.SUCCESS);
     }
 
     private void assertRejected(LoginRequest request) {
-        assertThatThrownBy(() -> service.login(request))
+        assertThatThrownBy(() -> service.login(request, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
                     assertThat(e.getReason()).isEqualTo("invalid email or password");
@@ -179,7 +179,7 @@ class AuthServiceTest {
     }
 
     private void assertRefreshRejected(String rawToken) {
-        assertThatThrownBy(() -> service.refresh(rawToken))
+        assertThatThrownBy(() -> service.refresh(rawToken, null))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
                     assertThat(e.getReason()).isEqualTo("invalid or expired refresh token");

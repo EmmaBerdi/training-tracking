@@ -154,6 +154,14 @@ app:
     # The same for the code confirming a new address: local development only, a logged code moves
     # the account to that address.
     log-code: ${EMAIL_CHANGE_LOG_CODE:false}
+  # A user deleting their own account: locked at once, removed by the token cleanup once the grace
+  # period is over. Until then a link mailed to its address restores it.
+  account-deletion:
+    grace: P7D
+    # The deletion date in that mail is in this zone.
+    zone: Europe/Zurich
+    # The same as invitation.log-link for the restore link: local development only.
+    log-link: ${ACCOUNT_DELETION_LOG_LINK:false}
   # Where the app is reached from a browser; invitation, calendar-feed and mail links point here.
   public-url: ${APP_PUBLIC_URL:http://localhost:5500}
   # Comma-separated. These accounts are made admins on startup (and created as invited accounts
@@ -177,7 +185,12 @@ app:
     invitation:
       max-attempts: 10
       window: PT1H
-  # Deletes expired refresh tokens, old reset codes and old email-change requests (TokenCleanup).
+    # Shared by looking a restore link up and restoring the account with it.
+    account-restore:
+      max-attempts: 10
+      window: PT1H
+  # Deletes expired refresh tokens, old reset codes and old email-change requests, and accounts
+  # whose deletion grace period is over (TokenCleanup).
   # Spring cron in the given zone: daily at 04:15, after the 03:30 backup.
   token-cleanup:
     cron: "0 15 4 * * *"

@@ -813,7 +813,8 @@ record.
    `MAIL_FROM_NAME` is the name the inbox shows instead of the bare address. `MAIL_CONTACT` is
    named in each mail's footer, since replies to `noreply@` go unread.
    The development switches that log codes and links instead (`PASSWORD_RESET_LOG_CODE`,
-   `INVITATION_LOG_LINK`, `EMAIL_CHANGE_LOG_CODE`) aren't passed on by `docker-compose.pi.yml`, so
+   `INVITATION_LOG_LINK`, `EMAIL_CHANGE_LOG_CODE`, `ACCOUNT_DELETION_LOG_LINK`) aren't passed on by
+   `docker-compose.pi.yml`, so
    they can't be switched on here by accident. Then `chmod 600 deploy/.env`.
 5. Recreate the backend and confirm the values reached the container:
 

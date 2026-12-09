@@ -47,7 +47,8 @@ public class Mailer {
         RESET("reset"),
         INVITATION("invitation"),
         EMAIL_CHANGE("email_change"),
-        EMAIL_CHANGE_NOTICE("email_change_notice");
+        EMAIL_CHANGE_NOTICE("email_change_notice"),
+        ACCOUNT_DELETION("account_deletion");
 
         private final String label;
 

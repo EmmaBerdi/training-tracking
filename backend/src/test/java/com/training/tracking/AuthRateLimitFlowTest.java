@@ -62,7 +62,7 @@ class AuthRateLimitFlowTest {
     void everyLimitHasARejectionSeriesFromTheStart() {
         assertThat(meterRegistry.find("auth.rate_limited").counters())
                 .extracting(counter -> counter.getId().getTag("limit"))
-                .containsExactlyInAnyOrder("login", "password-reset", "invitation");
+                .containsExactlyInAnyOrder("login", "password-reset", "invitation", "account-restore");
         assertThat(meterRegistry.find("auth.rate_limited").counters())
                 .allSatisfy(counter -> assertThat(counter.getId().getTags()).hasSize(1));
     }
