@@ -103,7 +103,10 @@
   padding: 0 5px;
 }
 
-/** The account's state at a glance: filled if active, grey if deactivated, a ring if invited. */
+/**
+ * The account's state at a glance: filled if active, grey if deactivated, a ring if invited, red
+ * while its owner's deletion runs.
+ */
 .dot {
   flex: none;
   width: 8px;
@@ -121,6 +124,10 @@
 
 .dotDeactivated {
   background: var(--faint);
+}
+
+.dotDeletionPending {
+  background: var(--kraft);
 }
 
 .invited {
@@ -150,11 +157,7 @@
 }
 
 .outline {
-  width: 100%;
-  padding: 13px;
-  border-radius: 11px;
-  border: 1px solid var(--line-strong);
-  font-size: 15px;
+  composes: outline from '../../styles/shared.module.scss';
 }
 
 .hint {

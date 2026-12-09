@@ -4,24 +4,29 @@ import { useAuth } from '../../auth/useAuth';
 import {
   AuthError,
   confirmPasswordReset,
+  lookupAccountRestore,
   lookupInvitation,
   requestPasswordReset,
+  type AccountRestoreInfo,
   type InvitationInfo,
 } from '../../auth/authClient';
 import { PASSWORD_TOO_LONG, passwordTooLong } from '../../auth/passwordLimit';
 import { MAX_LEN } from '../../data/constants';
+import { formatInstant } from '../../utils/date';
 import { CodeInput } from '../CodeInput/CodeInput';
 import styles from './AuthScreen.module.scss';
 
 /**
  * `forgot` asks for the address to mail a code to; `reset` takes that code and the new password.
- * `invite` sets the first password of an account an admin created, from its invitation link.
+ * `invite` sets the first password of an account an admin created, from its invitation link;
+ * `restore` brings back an account pending deletion under a new password, from the mailed link.
  */
-type Mode = 'login' | 'invite' | 'forgot' | 'reset';
+type Mode = 'login' | 'invite' | 'restore' | 'forgot' | 'reset';
 
 const TITLE: Record<Mode, string> = {
   login: 'Anmelden',
   invite: 'Willkommen',
+  restore: 'Konto wiederherstellen',
   forgot: 'Passwort vergessen',
   reset: 'Neues Passwort',
 };
@@ -29,6 +34,7 @@ const TITLE: Record<Mode, string> = {
 const SUBMIT: Record<Mode, string> = {
   login: 'Anmelden',
   invite: 'Passwort setzen und anmelden',
+  restore: 'Wiederherstellen und anmelden',
   forgot: 'Code senden',
   reset: 'Passwort speichern',
 };
@@ -36,19 +42,27 @@ const SUBMIT: Record<Mode, string> = {
 interface AuthScreenProps {
   /** From an invitation link: the screen opens in `invite` mode for it. */
   inviteToken?: string;
-  /** Leaves the invitation, once accepted or given up on. */
-  onInviteDone?: () => void;
+  /** From the link in the deletion mail: the screen opens in `restore` mode for it. */
+  restoreToken?: string;
+  /** Leaves the link's mode, once it did its job or was given up on. */
+  onLinkDone?: () => void;
 }
 
-export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
-  const { status, login, acceptInvitation, notice: logoutNotice } = useAuth();
-  const [mode, setMode] = useState<Mode>(inviteToken ? 'invite' : 'login');
+function initialMode(inviteToken?: string, restoreToken?: string): Mode {
+  if (inviteToken) return 'invite';
+  return restoreToken ? 'restore' : 'login';
+}
+
+export function AuthScreen({ inviteToken, restoreToken, onLinkDone }: AuthScreenProps) {
+  const { status, login, acceptInvitation, restoreAccount, notice: logoutNotice } = useAuth();
+  const [mode, setMode] = useState<Mode>(() => initialMode(inviteToken, restoreToken));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordRepeat, setPasswordRepeat] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [code, setCode] = useState('');
   const [invitation, setInvitation] = useState<InvitationInfo | null>(null);
+  const [restore, setRestore] = useState<AccountRestoreInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(logoutNotice);
   const [busy, setBusy] = useState(false);
@@ -72,6 +86,24 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
     };
   }, [inviteToken]);
 
+  useEffect(() => {
+    if (!restoreToken) return;
+    let cancelled = false;
+    lookupAccountRestore(restoreToken)
+      .then((info) => {
+        if (cancelled) return;
+        setRestore(info);
+        setEmail(info.email);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(err instanceof AuthError ? err.message : 'Etwas ist schiefgelaufen.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [restoreToken]);
+
   const switchTo = (next: Mode) => {
     setMode(next);
     setError(null);
@@ -81,7 +113,7 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (mode === 'invite' && password !== passwordRepeat) {
+    if ((mode === 'invite' || mode === 'restore') && password !== passwordRepeat) {
       setError('Die Passwörter stimmen nicht überein.');
       return;
     }
@@ -90,7 +122,10 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
       if (mode === 'login') await login(email, password);
       else if (mode === 'invite' && inviteToken) {
         await acceptInvitation(inviteToken, password, displayName.trim());
-        onInviteDone?.();
+        onLinkDone?.();
+      } else if (mode === 'restore' && restoreToken) {
+        await restoreAccount(restoreToken, password);
+        onLinkDone?.();
       } else if (mode === 'forgot') {
         await requestPasswordReset(email);
         switchTo('reset');
@@ -109,9 +144,11 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
   };
 
   // Until the lookup answers there is no account to show; if it fails, only the way out is left.
-  const inviteUnusable = mode === 'invite' && !invitation;
+  const linkUnusable = (mode === 'invite' && !invitation) || (mode === 'restore' && !restore);
+  const setsNewPassword = mode === 'invite' || mode === 'restore' || mode === 'reset';
   // Only where a password is set: one from before the limit still has to log in.
-  const newPasswordTooLong = (mode === 'invite' || mode === 'reset') && passwordTooLong(password);
+  const newPasswordTooLong = setsNewPassword && passwordTooLong(password);
+  const fromLink = mode === 'invite' || mode === 'restore';
 
   return (
     <div className={styles.wrap}>
@@ -120,6 +157,12 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
       {mode === 'invite' && invitation && (
         <p className={styles.sub}>
           Du wurdest zu Training eingeladen. Setz ein Passwort, dann geht&apos;s los.
+        </p>
+      )}
+      {mode === 'restore' && restore && (
+        <p className={styles.sub}>
+          Dein Konto wird ab dem {formatInstant(restore.deletionDueAt)} gelöscht. Setz ein neues
+          Passwort, dann ist es wieder da — wer es gelöscht hat, kennt vielleicht dein altes.
         </p>
       )}
       {mode === 'forgot' && (
@@ -138,11 +181,13 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
       )}
       {notice && <p className={styles.sub}>{notice}</p>}
 
-      {inviteUnusable ? (
+      {linkUnusable ? (
         error ? (
           <div className={styles.error}>{error}</div>
         ) : (
-          <p className={styles.sub}>Einladung wird geladen …</p>
+          <p className={styles.sub}>
+            {mode === 'invite' ? 'Einladung wird geladen …' : 'Konto wird geladen …'}
+          </p>
         )
       ) : (
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -150,12 +195,12 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
             className={styles.input}
             type="email"
             placeholder="E-Mail"
-            autoComplete={mode === 'invite' ? 'username' : 'email'}
+            autoComplete={fromLink ? 'username' : 'email'}
             autoCapitalize="none"
             maxLength={MAX_LEN.account}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            readOnly={mode === 'invite'}
+            readOnly={fromLink}
             required
           />
           {mode === 'invite' && (
@@ -189,7 +234,7 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
               required
             />
           )}
-          {mode === 'invite' && (
+          {fromLink && (
             <input
               className={styles.input}
               type="password"
@@ -222,8 +267,8 @@ export function AuthScreen({ inviteToken, onInviteDone }: AuthScreenProps) {
         </button>
       )}
 
-      {mode === 'invite' ? (
-        <button type="button" className={styles.toggle} onClick={onInviteDone}>
+      {fromLink ? (
+        <button type="button" className={styles.toggle} onClick={onLinkDone}>
           {status === 'authenticated' ? 'Zurück zur App' : 'Zur Anmeldung'}
         </button>
       ) : (

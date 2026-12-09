@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WeekdayMask } from '../types';
 import {
   addMonths,
   shiftDays,
   weekStart,
   formatInstant,
+  formatRecentInstant,
   formatTabDate,
   isoDate,
   isoWeek,
@@ -121,5 +122,19 @@ describe('formatInstant', () => {
   it('shows a server timestamp as a German date', () => {
     // Midday UTC, so the day is the same in any time zone the test runs in.
     expect(formatInstant('2026-11-18T12:00:00Z')).toBe('18.11.2026');
+  });
+});
+
+describe('formatRecentInstant', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('names today and yesterday, and dates anything older', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-20T12:00:00Z'));
+    expect(formatRecentInstant('2026-11-20T11:00:00Z')).toBe('heute');
+    expect(formatRecentInstant('2026-11-19T12:00:00Z')).toBe('gestern');
+    expect(formatRecentInstant('2026-11-18T12:00:00Z')).toBe('18.11.2026');
   });
 });

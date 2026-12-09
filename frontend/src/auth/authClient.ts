@@ -16,6 +16,12 @@ export interface InvitationInfo {
   displayName: string | null;
 }
 
+/** The account a restore link is for, and when it will be gone for good. */
+export interface AccountRestoreInfo {
+  email: string;
+  deletionDueAt: string;
+}
+
 export class AuthError extends Error {}
 
 const TOO_MANY_ATTEMPTS = 'Zu viele Versuche — bitte später erneut versuchen.';
@@ -115,4 +121,24 @@ export async function acceptInvitation(
   if (res.status === 400) throw new AuthError(INVALID_INVITATION);
   if (res.status === 429) throw new AuthError(TOO_MANY_ATTEMPTS);
   throw new AuthError('Passwort setzen fehlgeschlagen — Backend erreichbar?');
+}
+
+/** One answer for an unknown, used or expired link, like for invitations. */
+const INVALID_RESTORE_LINK = 'Dieser Link ist nicht mehr gültig — schon benutzt oder abgelaufen.';
+
+export async function lookupAccountRestore(token: string): Promise<AccountRestoreInfo> {
+  const res = await post('/auth/account-restore/lookup', { token });
+  if (res.ok) return (await res.json()) as AccountRestoreInfo;
+  if (res.status === 400) throw new AuthError(INVALID_RESTORE_LINK);
+  if (res.status === 429) throw new AuthError(TOO_MANY_ATTEMPTS);
+  throw new AuthError('Link konnte nicht geladen werden — Backend erreichbar?');
+}
+
+/** A new password is required: whoever deleted the account may have known the old one. */
+export async function restoreAccount(token: string, newPassword: string): Promise<AuthResult> {
+  const res = await post('/auth/account-restore/confirm', { token, newPassword });
+  if (res.ok) return (await res.json()) as AuthResult;
+  if (res.status === 400) throw new AuthError(INVALID_RESTORE_LINK);
+  if (res.status === 429) throw new AuthError(TOO_MANY_ATTEMPTS);
+  throw new AuthError('Wiederherstellen fehlgeschlagen — Backend erreichbar?');
 }

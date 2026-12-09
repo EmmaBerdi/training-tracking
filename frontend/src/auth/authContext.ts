@@ -19,6 +19,8 @@ export interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   /** Replaces any session already open in this browser with the invited account's. */
   acceptInvitation: (token: string, password: string, displayName?: string) => Promise<void>;
+  /** Brings back an account pending deletion under a new password, and signs in with it. */
+  restoreAccount: (token: string, newPassword: string) => Promise<void>;
   logout: (notice?: string) => void;
   /** After a confirmed change of address or name: the session stays, only what's shown moves on. */
   updateUser: (changes: AccountChanges) => void;

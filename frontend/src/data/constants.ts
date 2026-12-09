@@ -191,6 +191,7 @@ export const USER_STATUS = {
   invited: 'invited',
   active: 'active',
   deactivated: 'deactivated',
-} as const satisfies Record<UserStatus, UserStatus>;
+  deletionPending: 'deletion_pending',
+} as const satisfies Record<string, UserStatus>;
 
 export const BLOCK_KINDS = Object.keys(BLOCK_KIND_LABEL) as BlockKindKey[];
