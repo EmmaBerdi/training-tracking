@@ -37,6 +37,7 @@ export type SheetState =
   | { type: 'account' }
   | { type: 'logout' }
   | { type: 'calendarFeed' }
+  | { type: 'planExport' }
   | { type: 'adminUsers' }
   /** With `link`, opened from an exercise's picker: a new timer goes straight onto that exercise. */
   | { type: 'timers'; link?: { ref: BlockRef; exId: string } }

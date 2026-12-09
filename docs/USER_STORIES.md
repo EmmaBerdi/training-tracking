@@ -418,13 +418,15 @@ Members share one set count; interval exercises can't be grouped. A group can ca
 10 minutes, which starts as a bar (`RestTimer`) once every member has the round logged, or by hand.
 Logging stays per exercise: the entry sheet does not move through the rotation by itself.
 
-### US-4.11 Take my plans along on paper 🟡
+### US-4.11 Take my plans along on paper ✅
 
 > Emma's coach wants to see her plans, and at the hotel gym she'd rather tick sets off on paper.
 
-Backend built (#151): `POST /api/plans/export` returns the chosen plans as one PDF, a page per plan,
-with the warm-up list, notes and empty boxes per set as options. The sheet in the user menu that
-picks the plans and saves the file comes next.
+Built (#151): „Pläne als PDF“ in the user menu opens `PlanExportSheet`, which picks the plans and
+the options (warm-up list, notes, empty boxes per set) and asks `POST /api/plans/export` for one
+PDF, a page per plan. It waits for pending edits to be saved first (`StateSync.settled()`), and
+hands the file over through the share sheet where the device has one for files, else as a
+download.
 
 ---
 
@@ -668,6 +670,7 @@ What the neighbours do, and what this app should take from them.
 21. **Log out everywhere** (US-1.3) — from the logout dialog.
 22. **Records while logging** (US-5.10) — message and PR badge on a record set.
 23. **A different workout today** (US-2.10) — `rotation` on a single-occurrence plan change.
+24. **Plans as PDF** (US-4.11) — built on the server with openhtmltopdf, from the user menu.
 
 ## Still open
 

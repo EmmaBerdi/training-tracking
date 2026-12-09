@@ -178,6 +178,8 @@ export function useTrainingState(
     };
   }, [syncStatus]);
 
+  const settled = useCallback(() => sync.current?.settled() ?? Promise.resolve(false), []);
+
   const changeDraft = useCallback(
     (next: PlanDraft | null) => {
       draftRef.current = next;
@@ -518,6 +520,7 @@ export function useTrainingState(
     open,
     ready,
     syncStatus,
+    settled,
     day: planOps.curDay(plan, dayId),
     log,
     /** The plan being edited, if any; null while the plans are only shown. */

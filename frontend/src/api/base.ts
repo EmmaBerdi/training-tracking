@@ -85,7 +85,7 @@ export type ApiFailure = (typeof API_FAILURE)[keyof typeof API_FAILURE];
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; kind: ApiFailure; status?: number };
 
-function failureKind(status: number): ApiFailure {
+export function failureKind(status: number): ApiFailure {
   switch (status) {
     case 400:
       return API_FAILURE.invalid;

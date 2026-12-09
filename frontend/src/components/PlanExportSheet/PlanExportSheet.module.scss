@@ -1,0 +1,44 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.group {
+  margin-bottom: 14px;
+}
+
+.overline {
+  composes: overline from '../../styles/shared.module.scss';
+}
+
+.checkRow {
+  composes: checkRow from '../../styles/shared.module.scss';
+  margin: 0 0 12px;
+}
+
+.all {
+  font-weight: 600;
+}
+
+.emptyNote {
+  composes: emptyNote from '../../styles/shared.module.scss';
+}
+
+.hint {
+  composes: formHint from '../../styles/shared.module.scss';
+}
+
+.error {
+  composes: formError from '../../styles/shared.module.scss';
+}
+
+.solid {
+  composes: solid from '../../styles/shared.module.scss';
+}
+
+.ghost {
+  composes: ghost from '../../styles/shared.module.scss';
+}
