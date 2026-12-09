@@ -224,7 +224,7 @@ export type View = 'training' | 'calendar' | 'stats';
 export type PlannedSessionStatus = 'planned' | 'done' | 'skipped';
 
 /** The account states the backend stores (`user.status`), mirrored from its CHECK constraint. */
-export type UserStatus = 'invited' | 'active' | 'deactivated';
+export type UserStatus = 'invited' | 'active' | 'deactivated' | 'deletion_pending';
 
 export interface SessionType {
   id: string;

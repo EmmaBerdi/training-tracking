@@ -117,17 +117,16 @@ Built (#150): the top of the user menu shows her name (or her address, without o
 Konto page (`AccountSheet`). There she edits her name in place (`PUT /api/account/display-name`);
 address and password open their forms (US-1.5, US-1.6) and come back to the page.
 
-### US-1.9 See where I am signed in 🟡
+### US-1.9 See where I am signed in ✅
 
 > Jonas logged in on a friend's laptop once and wants to sign that one out, not his phone too.
 
 "Angemeldete Geräte" on the Konto page lists every signed-in device with its browser, when it was
 last active and since when it is signed in; this device is marked and has no button. "Abmelden"
 signs another device out at its next refresh, while "Überall abmelden" (US-1.3) stays for all at
-once. Backend built (#30): `GET`/`DELETE /api/account/sessions`; the Konto page entry is still to
-come.
+once. Built (#30): `SessionsForm`, `GET`/`DELETE /api/account/sessions`.
 
-### US-1.10 Delete my account 🟡
+### US-1.10 Delete my account ✅
 
 > Emma stops using the app and wants her data gone, without asking anyone.
 
@@ -135,8 +134,8 @@ come.
 plans as a PDF first (US-4.11). The account is locked and every device signed out at once; 7 days
 later it is removed with all its plans, logs and photos. Until then a mail to her address has a link
 that brings it back under a new password, in case it wasn't her. The last admin can't delete their
-account. Backend built (#30): `DELETE /api/account` and the restore link; the Konto page entry and
-the restore screen are still to come.
+account. Built (#30): `DeleteAccountForm`, `DELETE /api/account`, and the restore screen behind
+`#restore=` (`AuthScreen`).
 
 ---
 
@@ -693,6 +692,8 @@ What the neighbours do, and what this app should take from them.
 22. **Records while logging** (US-5.10) — message and PR badge on a record set.
 23. **A different workout today** (US-2.10) — `rotation` on a single-occurrence plan change.
 24. **Plans as PDF** (US-4.11) — built on the server with openhtmltopdf, from the user menu.
+25. **Signed-in devices and deleting the account** (US-1.9, 1.10) — changeset `028`; deletion waits
+    7 days, with a mailed restore link.
 
 ## Still open
 

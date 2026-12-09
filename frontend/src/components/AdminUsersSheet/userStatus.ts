@@ -7,6 +7,7 @@ export const STATUS_LABEL: Record<UserStatus, string> = {
   [USER_STATUS.invited]: 'Eingeladen',
   [USER_STATUS.active]: 'Aktiv',
   [USER_STATUS.deactivated]: 'Deaktiviert',
+  [USER_STATUS.deletionPending]: 'Gelöscht',
 };
 
 /** When the user's newest invitation link runs out, or `null` once it has (or there is none). */
@@ -22,6 +23,9 @@ export function userSummary(user: AdminUser): string {
     return validUntil
       ? `Eingeladen · gültig bis ${formatInstant(validUntil)}`
       : 'Eingeladen · Link abgelaufen';
+  }
+  if (user.status === USER_STATUS.deletionPending && user.deletionDueAt) {
+    return `Löschung am ${formatInstant(user.deletionDueAt)}`;
   }
   const parts = [user.displayName, STATUS_LABEL[user.status]];
   if (user.lastLoginAt) parts.push(`zuletzt ${formatInstant(user.lastLoginAt)}`);

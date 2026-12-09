@@ -21,6 +21,7 @@ const STATUS_DOT: Record<UserStatus, string> = {
   [USER_STATUS.invited]: styles.dotInvited,
   [USER_STATUS.active]: styles.dotActive,
   [USER_STATUS.deactivated]: styles.dotDeactivated,
+  [USER_STATUS.deletionPending]: styles.dotDeletionPending,
 };
 
 export function AdminUsersSheet({ currentUserId, onError, onClose }: AdminUsersSheetProps) {

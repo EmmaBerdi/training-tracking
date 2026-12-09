@@ -20,6 +20,41 @@ export function logoutAll(): Promise<boolean> {
   return requestOk('/account/logout-all', { method: 'POST' });
 }
 
+/** A device the account is signed in on: one login, however often it has refreshed since. */
+export interface AccountSession {
+  id: string;
+  /** What the browser said it was at its last refresh; `null` if it said nothing. */
+  userAgent: string | null;
+  startedAt: string;
+  lastActiveAt: string;
+  /** The session this device is using. */
+  current: boolean;
+}
+
+/** Newest activity first. */
+export function listSessions(): Promise<AccountSession[] | null> {
+  return request<AccountSession[]>('/account/sessions');
+}
+
+/** Signs that device out at its next refresh; this device's own session ends by logging out. */
+export function revokeSession(id: string): Promise<boolean> {
+  return requestOk(`/account/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export type DeleteAccountResult = 'ok' | 'wrong-password' | 'last-admin' | 'failed';
+
+/**
+ * Locks the account and signs every device out; the server removes it after 7 days, until when a
+ * mailed link brings it back. A 409 is the last active admin, the one refusal the user can act on.
+ */
+export async function deleteAccount(password: string): Promise<DeleteAccountResult> {
+  const result = await call('/account', { method: 'DELETE', body: { password } });
+  if (result.ok) return 'ok';
+  if (result.kind === API_FAILURE.invalid) return 'wrong-password';
+  if (result.kind === API_FAILURE.conflict) return 'last-admin';
+  return 'failed';
+}
+
 export type RequestEmailChangeResult = 'ok' | 'wrong-password' | 'taken' | 'too-many' | 'failed';
 
 /** Mails a code to `newEmail`; the address only changes once that code is confirmed. */

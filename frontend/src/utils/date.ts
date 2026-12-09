@@ -108,6 +108,14 @@ export function formatInstant(instant: string): string {
   return DATE_FORMAT.format(new Date(instant));
 }
 
+/** Like `formatInstant`, but "heute" or "gestern" for those two days. */
+export function formatRecentInstant(instant: string): string {
+  const day = isoDate(new Date(instant));
+  if (day === today()) return 'heute';
+  if (day === shiftDays(today(), -1)) return 'gestern';
+  return formatInstant(instant);
+}
+
 /** z.B. "Mo" */
 export function formatWeekday(iso: string): string {
   return WEEKDAY_SHORT[mondayIndex(parseIso(iso))];

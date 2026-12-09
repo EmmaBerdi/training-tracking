@@ -42,6 +42,15 @@
   margin-top: 2px;
 }
 
+/** A full-width secondary action: outlined, so the form's `.solid` stays the main one. */
+.outline {
+  width: 100%;
+  padding: 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  font-size: 15px;
+}
+
 /** An outlined button sized to sit next to its siblings in a row. */
 .rowButton {
   flex: 1;

@@ -86,6 +86,14 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
   `POST /api/plans/export` span shows how long the Pi took to render; note it and the backend's
   memory afterwards (`ps -o rss= …` as above) in `measurements/backend.md`. The backend log has no
   `com.openhtmltopdf` or `FileSystemFontProvider` line.
+- [ ] Angemeldete Geräte: Konto → "Angemeldete Geräte" shows the iPhone as "Dieses Gerät". The
+  other devices show their browser once they have opened the app after the deploy. "Abmelden" on
+  the Mac: within 15 minutes it asks for the password.
+- [ ] Konto löschen, with a second account made for it: delete it under Konto → "Konto löschen".
+  The mail "Konto wird gelöscht" arrives, and logging in with the old password fails. The link in
+  the mail opens "Konto wiederherstellen"; a new password signs in with the data still there. Delete
+  it again and leave it: Benutzer verwalten shows "Löschung am …", and a week later the account is
+  gone (or delete it there right away).
 
 ### Observability
 

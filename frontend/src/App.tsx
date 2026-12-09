@@ -66,6 +66,7 @@ import {
 } from './utils/date';
 import { isOnboarded, markOnboarded } from './utils/onboarding';
 import { readInviteToken } from './utils/inviteLink';
+import { readRestoreToken } from './utils/restoreLink';
 import {
   currentVersion,
   lastSeenVersion,
@@ -97,30 +98,43 @@ const FREE_TODAY_TAB = 'today';
 export function App() {
   const { status, user, logout, updateUser } = useAuth();
   const [inviteToken, setInviteToken] = useState(() => readInviteToken(window.location.hash));
+  const [restoreToken, setRestoreToken] = useState(() => readRestoreToken(window.location.hash));
 
   // Also on `hashchange`: a link opened in a tab that already runs the app doesn't reload the page.
   // The token leaves the address bar at once, so the one-time link isn't kept in history or a
   // bookmark.
   useEffect(() => {
-    const takeInviteToken = () => {
-      const token = readInviteToken(window.location.hash);
-      if (!token) return;
-      setInviteToken(token);
+    const takeLinkToken = () => {
+      const invite = readInviteToken(window.location.hash);
+      const restore = readRestoreToken(window.location.hash);
+      if (!invite && !restore) return;
+      if (invite) setInviteToken(invite);
+      if (restore) setRestoreToken(restore);
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     };
-    takeInviteToken();
-    window.addEventListener('hashchange', takeInviteToken);
-    return () => window.removeEventListener('hashchange', takeInviteToken);
+    takeLinkToken();
+    window.addEventListener('hashchange', takeLinkToken);
+    return () => window.removeEventListener('hashchange', takeLinkToken);
   }, []);
 
-  // Ahead of any session in this browser: accepting replaces it with the invited account. Keyed so
-  // a login screen already showing starts over in invite mode instead of keeping its state.
+  // Ahead of any session in this browser: accepting or restoring replaces it with that account.
+  // Keyed so a login screen already showing starts over in the link's mode instead of keeping its
+  // state.
   if (inviteToken) {
     return (
       <AuthScreen
         key={inviteToken}
         inviteToken={inviteToken}
-        onInviteDone={() => setInviteToken(null)}
+        onLinkDone={() => setInviteToken(null)}
+      />
+    );
+  }
+  if (restoreToken) {
+    return (
+      <AuthScreen
+        key={restoreToken}
+        restoreToken={restoreToken}
+        onLinkDone={() => setRestoreToken(null)}
       />
     );
   }
@@ -952,6 +966,15 @@ function TrainingApp({
               onPasswordChanged={() =>
                 signOut('Passwort geändert — bitte mit dem neuen Passwort anmelden.')
               }
+              settled={t.settled}
+              onExportPlans={() => setSheet({ type: 'planExport' })}
+              onDeleted={() => {
+                // Unlike signOut, always: the form waited for every edit to reach the server.
+                void forgetUser(userId);
+                onLogout(
+                  'Konto gelöscht. Mit dem Link aus der E-Mail kannst du es 7 Tage lang wiederherstellen.',
+                );
+              }}
               onClose={closeSheet}
             />
           )}

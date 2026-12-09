@@ -140,6 +140,12 @@ export function UserDetail({
           <div className={styles.hint}>{name} kann sich danach wieder anmelden.</div>
         </>
       )}
+      {user.status === USER_STATUS.deletionPending && user.deletionDueAt && (
+        <div className={styles.hint}>
+          {name} hat das Konto selbst gelöscht. Ab dem {formatInstant(user.deletionDueAt)} ist es
+          endgültig weg; bis dahin lässt es sich über den Link in der E-Mail wiederherstellen.
+        </div>
+      )}
 
       <form className={styles.danger} onSubmit={handleDelete}>
         <div className={styles.dangerTitle}>Konto endgültig löschen</div>

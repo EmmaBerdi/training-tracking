@@ -1,0 +1,32 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.outline {
+  composes: outline from '../../styles/shared.module.scss';
+  margin-bottom: 18px;
+}
+
+.field {
+  composes: field from '../../styles/shared.module.scss';
+}
+
+.checkRow {
+  composes: checkRow from '../../styles/shared.module.scss';
+}
+
+.error {
+  composes: formError from '../../styles/shared.module.scss';
+}
+
+.dangerSolid {
+  composes: dangerSolid from '../../styles/shared.module.scss';
+}
+
+.ghost {
+  composes: ghost from '../../styles/shared.module.scss';
+}
