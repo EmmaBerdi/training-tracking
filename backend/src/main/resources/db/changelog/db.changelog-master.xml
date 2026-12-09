@@ -40,5 +40,6 @@
     <include file="changes/025-exercise-rest.sql" relativeToChangelogFile="true"/>
     <include file="changes/026-block-kind.sql" relativeToChangelogFile="true"/>
     <include file="changes/027-recurring-rule-interval-weeks.sql" relativeToChangelogFile="true"/>
+    <include file="changes/028-account-sessions-deletion.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
