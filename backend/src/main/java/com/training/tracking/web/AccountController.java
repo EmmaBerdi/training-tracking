@@ -1,11 +1,14 @@
 package com.training.tracking.web;
 
 import com.training.tracking.dto.CalendarFeedDto;
+import com.training.tracking.dto.auth.ChangeDisplayNameRequest;
+import com.training.tracking.dto.auth.ChangeDisplayNameResponse;
 import com.training.tracking.dto.auth.ChangeEmailRequest;
 import com.training.tracking.dto.auth.ChangeEmailResponse;
 import com.training.tracking.dto.auth.ChangePasswordRequest;
 import com.training.tracking.dto.auth.ConfirmEmailChangeRequest;
 import com.training.tracking.security.UserPrincipal;
+import com.training.tracking.service.AccountService;
 import com.training.tracking.service.AuthService;
 import com.training.tracking.service.CalendarFeedService;
 import com.training.tracking.service.EmailChangeService;
@@ -16,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,15 +36,25 @@ public class AccountController {
     private final AuthService authService;
     private final EmailChangeService emailChangeService;
     private final CalendarFeedService calendarFeedService;
+    private final AccountService accountService;
 
     public AccountController(PasswordService passwordService,
                              AuthService authService,
                              EmailChangeService emailChangeService,
-                             CalendarFeedService calendarFeedService) {
+                             CalendarFeedService calendarFeedService,
+                             AccountService accountService) {
         this.passwordService = passwordService;
         this.authService = authService;
         this.emailChangeService = emailChangeService;
         this.calendarFeedService = calendarFeedService;
+        this.accountService = accountService;
+    }
+
+    @PutMapping("/display-name")
+    public ChangeDisplayNameResponse changeDisplayName(@AuthenticationPrincipal UserPrincipal principal,
+                                                       @Valid @RequestBody ChangeDisplayNameRequest request) {
+        return new ChangeDisplayNameResponse(
+                accountService.changeDisplayName(principal.id(), request.displayName()));
     }
 
     @PostMapping("/password")

@@ -1,0 +1,73 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+  margin-bottom: 18px;
+}
+
+.section {
+  composes: overline from '../../styles/shared.module.scss';
+  margin: 18px 0 8px;
+}
+
+.field {
+  composes: field from '../../styles/shared.module.scss';
+}
+
+.error {
+  composes: formError from '../../styles/shared.module.scss';
+  margin: -4px 0 12px;
+}
+
+.ghost {
+  composes: ghost from '../../styles/shared.module.scss';
+}
+
+.nameRow {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.save {
+  composes: copyButton from '../../styles/shared.module.scss';
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.row {
+  composes: listRow from '../../styles/shared.module.scss';
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 12px 14px;
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowLabel {
+  font-weight: 600;
+}
+
+.rowValue {
+  color: var(--mute);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: var(--faint);
+  font-size: 20px;
+  line-height: 1;
+}

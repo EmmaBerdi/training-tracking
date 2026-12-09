@@ -292,6 +292,15 @@ to the **new** address after the commit (`EmailChangeMailer`). The new address i
 login, and checked again on confirm, since an admin may have invited it in between. Unlike the
 anonymous reset request, these answers say what went wrong: only the logged-in owner sees them.
 
+## Display name
+
+| Call (bearer token) | Answer |
+|---|---|
+| `PUT /api/account/display-name {displayName}` | `200 {displayName}`; `400` for more than 255 characters |
+
+The name is trimmed, and a blank or missing one is stored as `null`, so the app shows the address
+instead. Other devices get the new name with their next refresh, whose answer carries it.
+
 Confirming changes `user.email`, then mails a notice to the **old** address naming the new one, so a
 change made from a hijacked session doesn't go unnoticed. The session stays open: refresh tokens are
 kept, and the next refresh hands out an access token with the new address.
