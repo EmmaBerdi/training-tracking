@@ -88,14 +88,14 @@ device is logged out. The code arrives as an HTML mail sent through Proton SMTP 
 
 > Emma wants a new password without going through her mail.
 
-"Passwort ändern" in the user menu asks for the current and the new password, then logs out every
+"Passwort ändern" on the Konto page asks for the current and the new password, then logs out every
 device, this one included.
 
 ### US-1.6 Change my email address ✅
 
 > Jonas switches mail providers and wants to log in with his new address from now on.
 
-"E-Mail-Adresse ändern" in the user menu asks for the new address and the current password, then
+"E-Mail-Adresse" on the Konto page asks for the new address and the current password, then
 for the 6-digit code mailed to the new address (`EmailChangeService`, `email_change_request`). He
 stays logged in, the menu shows the new address, and the old address gets a notice that it was
 replaced. Without the code nothing changes; an address another account uses is refused.
@@ -108,6 +108,14 @@ Built (#8, #9): after a release the app opens once on its GitHub release notes (
 `utils/whatsNew.ts`, fed from the `whats-new.json` the Pi fetches on deploy). „Neuigkeiten“ in the
 user menu shows the last few releases again, and the menu shows the running version. A brand-new
 account starts current and sees no news.
+
+### US-1.8 My account in one place ✅
+
+> Emma wants to see and change her name, address and password without hunting through the menu.
+
+Built (#150): the top of the user menu shows her name (or her address, without one) and opens the
+Konto page (`AccountSheet`). There she edits her name in place (`PUT /api/account/display-name`);
+address and password open their forms (US-1.5, US-1.6) and come back to the page.
 
 ---
 
@@ -409,6 +417,14 @@ Built (#36): neighbouring exercises in a block can be linked into a group — tw
 Members share one set count; interval exercises can't be grouped. A group can carry a rest of up to
 10 minutes, which starts as a bar (`RestTimer`) once every member has the round logged, or by hand.
 Logging stays per exercise: the entry sheet does not move through the rotation by itself.
+
+### US-4.11 Take my plans along on paper 🟡
+
+> Emma's coach wants to see her plans, and at the hotel gym she'd rather tick sets off on paper.
+
+Backend built (#151): `POST /api/plans/export` returns the chosen plans as one PDF, a page per plan,
+with the warm-up list, notes and empty boxes per set as options. The sheet in the user menu that
+picks the plans and saves the file comes next.
 
 ---
 

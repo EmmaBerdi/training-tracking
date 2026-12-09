@@ -38,5 +38,6 @@
     <include file="changes/023-exercise-group.sql" relativeToChangelogFile="true"/>
     <include file="changes/024-external-ids.sql" relativeToChangelogFile="true"/>
     <include file="changes/025-exercise-rest.sql" relativeToChangelogFile="true"/>
+    <include file="changes/026-block-kind.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

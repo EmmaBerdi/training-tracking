@@ -3,19 +3,19 @@ import type { FormEvent } from 'react';
 import { confirmEmailChange, requestEmailChange } from '../../api/account';
 import { MAX_LEN } from '../../data/constants';
 import { CodeInput } from '../CodeInput/CodeInput';
-import styles from './ChangeEmailSheet.module.scss';
+import styles from './ChangeEmailForm.module.scss';
 
-interface ChangeEmailSheetProps {
+interface ChangeEmailFormProps {
   currentEmail: string;
   /** Called with the address the server now has; the session stays open. */
   onChanged: (email: string) => void;
-  onClose: () => void;
+  onBack: () => void;
 }
 
 /** `address` asks for the new address and the password; `code` takes the code mailed there. */
 type Step = 'address' | 'code';
 
-export function ChangeEmailSheet({ currentEmail, onChanged, onClose }: ChangeEmailSheetProps) {
+export function ChangeEmailForm({ currentEmail, onChanged, onBack }: ChangeEmailFormProps) {
   const [step, setStep] = useState<Step>('address');
   const [newEmail, setNewEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -116,8 +116,8 @@ export function ChangeEmailSheet({ currentEmail, onChanged, onClose }: ChangeEma
         {step === 'address' ? 'Code senden' : 'Adresse ändern'}
       </button>
       {step === 'address' ? (
-        <button type="button" className={styles.ghost} onClick={onClose}>
-          Abbrechen
+        <button type="button" className={styles.ghost} onClick={onBack}>
+          Zurück
         </button>
       ) : (
         <button type="button" className={styles.ghost} onClick={back}>

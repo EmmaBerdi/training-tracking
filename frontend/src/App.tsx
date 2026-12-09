@@ -11,8 +11,7 @@ import { SessionDetailSheet } from './components/SessionDetailSheet/SessionDetai
 import { TodayPlanSheet } from './components/TodayPlanSheet/TodayPlanSheet';
 import { PlanSheet } from './components/PlanSheet/PlanSheet';
 import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
-import { ChangePasswordSheet } from './components/ChangePasswordSheet/ChangePasswordSheet';
-import { ChangeEmailSheet } from './components/ChangeEmailSheet/ChangeEmailSheet';
+import { AccountSheet } from './components/AccountSheet/AccountSheet';
 import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
@@ -37,6 +36,7 @@ import { useTrainingState } from './hooks/useTrainingState';
 import { usePlannedSessions } from './hooks/usePlannedSessions';
 import { useTimers } from './hooks/useTimers';
 import { useToast } from './hooks/useToast';
+import type { AccountChanges } from './auth/authContext';
 import { useAuth } from './auth/useAuth';
 import { forgetUser } from './api/offlineStore';
 import { pickLibraryEntry } from './api/library';
@@ -91,7 +91,7 @@ import { NAV, SET_KIND } from './data/constants';
 const FREE_TODAY_TAB = 'today';
 
 export function App() {
-  const { status, user, logout, updateEmail } = useAuth();
+  const { status, user, logout, updateUser } = useAuth();
   const [inviteToken, setInviteToken] = useState(() => readInviteToken(window.location.hash));
 
   // Also on `hashchange`: a link opened in a tab that already runs the app doesn't reload the page.
@@ -127,9 +127,10 @@ export function App() {
     <TrainingApp
       userId={user.id}
       userEmail={user.email}
+      userDisplayName={user.displayName}
       admin={user.admin}
       onLogout={logout}
-      onEmailChanged={updateEmail}
+      onAccountChanged={updateUser}
     />
   );
 }
@@ -137,15 +138,17 @@ export function App() {
 function TrainingApp({
   userId,
   userEmail,
+  userDisplayName,
   admin,
   onLogout,
-  onEmailChanged,
+  onAccountChanged,
 }: {
   userId: string;
   userEmail: string;
+  userDisplayName: string | null;
   admin: boolean;
   onLogout: (notice?: string) => void;
-  onEmailChanged: (email: string) => void;
+  onAccountChanged: (changes: AccountChanges) => void;
 }) {
   const toast = useToast();
   const sessions = usePlannedSessions(toast.show, userId);
@@ -480,8 +483,7 @@ function TrainingApp({
     if (isOnboarded(userEmail)) markOnboarded(email);
     const seen = lastSeenVersion(userEmail);
     if (seen) markSeen(email, seen);
-    onEmailChanged(email);
-    closeSheet();
+    onAccountChanged({ email });
     toast.show(`E-Mail-Adresse geändert — ab jetzt meldest du dich mit ${email} an.`);
   };
 
@@ -558,10 +560,10 @@ function TrainingApp({
         }
         onOpenTimers={mode === 'edit' ? () => setSheet({ type: 'timers' }) : undefined}
         userEmail={userEmail}
+        userDisplayName={userDisplayName}
+        onOpenAccount={() => setSheet({ type: 'account' })}
         onReopenIntro={() => leaveEditing(() => setIntroStage('welcome'))}
         onOpenWhatsNew={openWhatsNew}
-        onChangePassword={() => setSheet({ type: 'changePassword' })}
-        onChangeEmail={() => setSheet({ type: 'changeEmail' })}
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
@@ -931,19 +933,18 @@ function TrainingApp({
               );
             })()}
 
-          {sheet.type === 'changePassword' && (
-            <ChangePasswordSheet
-              onChanged={() =>
+          {sheet.type === 'account' && (
+            <AccountSheet
+              email={userEmail}
+              displayName={userDisplayName}
+              onNameChanged={(displayName) => {
+                onAccountChanged({ displayName });
+                toast.show(displayName ? 'Name gespeichert.' : 'Name entfernt.');
+              }}
+              onEmailChanged={handleEmailChanged}
+              onPasswordChanged={() =>
                 signOut('Passwort geändert — bitte mit dem neuen Passwort anmelden.')
               }
-              onClose={closeSheet}
-            />
-          )}
-
-          {sheet.type === 'changeEmail' && (
-            <ChangeEmailSheet
-              currentEmail={userEmail}
-              onChanged={handleEmailChanged}
               onClose={closeSheet}
             />
           )}

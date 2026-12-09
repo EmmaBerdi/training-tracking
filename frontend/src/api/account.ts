@@ -51,6 +51,15 @@ export async function confirmEmailChange(code: string): Promise<ConfirmEmailChan
   return 'failed';
 }
 
+/** Blank removes the name; the result is the name as the server stored it. */
+export async function changeDisplayName(displayName: string): Promise<string | null | 'failed'> {
+  const result = await call<{ displayName: string | null }>('/account/display-name', {
+    method: 'PUT',
+    body: { displayName },
+  });
+  return result.ok ? result.data.displayName : 'failed';
+}
+
 export interface CalendarFeed {
   /** Only right after the link was made: the server keeps it hashed and can't show it again. */
   url: string | null;

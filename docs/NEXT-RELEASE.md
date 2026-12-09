@@ -40,7 +40,7 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
 
 ### The app
 
-- [ ] The backend log of the deploy shows changesets `018` to `025` ran, and
+- [ ] The backend log of the deploy shows changesets `018` to `026` ran, and
   `Exercise library: 876 added, 0 updated, 0 removed` with no `Exercise library import failed`.
   The next restart logs no `Exercise library:` line at all.
 - [ ] `$COMPOSE ps` shows backend, otel-collector and log-agent `(healthy)`.
@@ -67,8 +67,14 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
 - [ ] Warm-up sets: give an exercise two warm-up sets, log them and a working set, then reload on
   another device. The warm-up chips keep their values, and the statistics show only the working
   set.
+- [ ] Block kinds (changeset `026`): every block of every plan still shows its kind and colour,
+  and editing a plan's block and saving works on a device that hasn't reloaded the app yet.
 - [ ] Rest timer: give an exercise "Pause nach jedem Satz" of 60 s and log its first set on the
   iPhone. The rest bar counts down and beeps; after its last set it does not start.
+- [ ] Plan PDF: export every plan with all options once. In Explore → Tempo the
+  `POST /api/plans/export` span shows how long the Pi took to render; note it and the backend's
+  memory afterwards (`ps -o rss= …` as above) in `measurements/backend.md`. The backend log has no
+  `com.openhtmltopdf` or `FileSystemFontProvider` line.
 
 ### Observability
 

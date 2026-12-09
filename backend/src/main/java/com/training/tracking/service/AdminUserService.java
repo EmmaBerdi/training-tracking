@@ -141,8 +141,8 @@ public class AdminUserService {
     /**
      * Children before parents, explicit rather than left to ON DELETE CASCADE, like StateService's
      * wipe: in Postgres a cascade from "user" can reach session_type before the rows that RESTRICT
-     * it, and the H2 test schema has no cascades at all. A new table holding a user's rows has to be
-     * added here, or deleting an account that has some fails on the foreign key.
+     * it. A new table holding a user's rows has to be added here, or deleting an account that has
+     * some fails on the foreign key.
      */
     private void deleteAccountData(Long userId) {
         bulkDelete("DELETE FROM PlannedSession p WHERE p.userId = :userId", userId);
@@ -152,6 +152,7 @@ public class AdminUserService {
                 + "(SELECT r.id FROM RecurringRule r WHERE r.userId = :userId)", userId);
         bulkDelete("DELETE FROM RecurringRule r WHERE r.userId = :userId", userId);
         stateService.wipe(userId);
+        bulkDelete("DELETE FROM BlockKind k WHERE k.userId = :userId", userId);
         // Before the images: library_exercise_image references both the entry and the image.
         nativeDelete("DELETE FROM library_exercise_image WHERE library_exercise_id IN "
                 + "(SELECT id FROM library_exercise WHERE user_id = :userId)", userId);

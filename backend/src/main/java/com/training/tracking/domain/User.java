@@ -11,8 +11,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-// Backtick-quoted because `user` is a reserved word in PostgreSQL and in H2 (the test
-// profile); Hibernate rewrites the backticks into whichever quote character the dialect uses.
+// Backtick-quoted because `user` is a reserved word in PostgreSQL; Hibernate rewrites the backticks
+// into the dialect's quote character.
 @Table(name = "`user`")
 public class User {
 

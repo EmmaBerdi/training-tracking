@@ -29,8 +29,7 @@ public class SessionValue {
     @JoinColumn(name = "exercise_id")
     private Exercise exercise;
 
-    /** Backtick-quoted because `value` is a reserved word in H2 (used by the test profile). */
-    @Column(name = "`value`", nullable = false, length = 64)
+    @Column(name = "value", nullable = false, length = 64)
     private String value;
 
     /** The reps done in this set, or null when they weren't logged. */

@@ -1,6 +1,7 @@
 package com.training.tracking.service;
 
 import com.training.tracking.domain.Block;
+import com.training.tracking.domain.BlockKind;
 import com.training.tracking.domain.Day;
 import com.training.tracking.domain.Exercise;
 import com.training.tracking.domain.ExerciseGroup;
@@ -86,6 +87,7 @@ public class StateService {
     private final ExerciseImageService exerciseImageService;
     private final IntervalTimerService intervalTimerService;
     private final ScheduleRefs scheduleRefs;
+    private final BlockKindService blockKindService;
     private final UserRepository userRepository;
 
     public StateService(DayRepository dayRepository,
@@ -99,6 +101,7 @@ public class StateService {
                          ExerciseImageService exerciseImageService,
                          IntervalTimerService intervalTimerService,
                          ScheduleRefs scheduleRefs,
+                         BlockKindService blockKindService,
                          UserRepository userRepository) {
         this.dayRepository = dayRepository;
         this.blockRepository = blockRepository;
@@ -111,6 +114,7 @@ public class StateService {
         this.exerciseImageService = exerciseImageService;
         this.intervalTimerService = intervalTimerService;
         this.scheduleRefs = scheduleRefs;
+        this.blockKindService = blockKindService;
         this.userRepository = userRepository;
     }
 
@@ -131,6 +135,7 @@ public class StateService {
         List<Exercise> exercises = exerciseRepository.findAllByBlock_UserIdOrderByPosition(userId);
         Map<Long, UUID> typeExternalIds = scheduleRefs.sessionTypeExternalIds(userId);
         Map<Long, UUID> timerExternalIds = intervalTimerService.externalIds(userId);
+        BlockKindService.Visible kinds = blockKindService.visible(userId);
 
         Map<Long, List<ExerciseDto>> exercisesByBlock = new LinkedHashMap<>();
         Map<Long, String> clientIdByExerciseId = new LinkedHashMap<>();
@@ -142,8 +147,9 @@ public class StateService {
 
         Map<Long, List<BlockDto>> blocksByDay = new LinkedHashMap<>();
         for (Block b : blocks) {
+            BlockKind kind = kinds.byId(b.getBlockKindId());
             blocksByDay.computeIfAbsent(b.getDay().getId(), k -> new ArrayList<>())
-                    .add(new BlockDto(b.getKind(), b.getName(),
+                    .add(new BlockDto(kind.getKindKey(), kind.getExternalId(), b.getName(),
                             exercisesByBlock.getOrDefault(b.getId(), List.of()), groupDtos(b)));
         }
 
@@ -280,6 +286,9 @@ public class StateService {
         Map<UUID, Long> typeIds = new HashMap<>();
         dayDtos.stream().map(DayDto::sessionTypeId).distinct()
                 .forEach(typeId -> typeIds.put(typeId, scheduleRefs.sessionType(userId, typeId).getId()));
+        // And a block only under a default kind or one of this user's own.
+        BlockKindService.Visible kinds = blockKindService.visible(userId);
+        dayDtos.stream().flatMap(d -> nullToEmpty(d.blocks()).stream()).forEach(kinds::of);
         // Only the user's own pictures are kept: a stranger's id must not read their photo back out,
         // and one swept since the device picked it up must not refuse the whole save, which the
         // device would then send again and again.
@@ -318,7 +327,7 @@ public class StateService {
         }
         dayRepository.saveAllAndFlush(days);
 
-        Map<String, Exercise> exerciseByClientId = saveBlocksAndExercises(userId, dayDtos, days, timerIds,
+        Map<String, Exercise> exerciseByClientId = saveBlocksAndExercises(userId, dayDtos, days, kinds, timerIds,
                 imageIds, carriedSteps, carriedWarmupSets, carriedRestSec, carriedGroups);
         saveLogs(userId, logDtos, exerciseByClientId, carriedReps, carriedRatings, carriedWarmups);
 
@@ -392,6 +401,7 @@ public class StateService {
     }
 
     private Map<String, Exercise> saveBlocksAndExercises(Long userId, List<DayDto> dayDtos, List<Day> days,
+                                                         BlockKindService.Visible kinds,
                                                          Map<UUID, Long> timerIds, Set<UUID> imageIds,
                                                          Map<String, StoredSteps> carriedSteps,
                                                          Map<String, Short> carriedWarmupSets,
@@ -410,7 +420,7 @@ public class StateService {
                 Block block = new Block();
                 block.setUserId(userId);
                 block.setDay(dayByKey.get(d.id()));
-                block.setKind(bDto.kind());
+                block.setBlockKindId(kinds.of(bDto).getId());
                 block.setName(bDto.name());
                 block.setPosition(i);
                 BlockGroups groups = bDto.groups() != null

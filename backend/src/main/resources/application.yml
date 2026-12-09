@@ -48,6 +48,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+logging:
+  level:
+    # The PDF renderer logs its timings and font loads at INFO on every export.
+    com.openhtmltopdf: WARN
+
 # Traces and metrics over OTLP, configured with the standard OTEL_* variables (docs/BACKEND.md).
 # Both exports are off here, and each needs its own switch: OTEL_SDK_DISABLED=false for traces,
 # OTEL_METRICS_EXPORTER=otlp for the Micrometer metrics registry, which isn't part of the SDK.
@@ -179,6 +184,9 @@ app:
     zone: Europe/Zurich
   # Session times are stored without a zone; the calendar feed reads them in this one and writes UTC.
   calendar-feed:
+    zone: Europe/Zurich
+  # The plan PDF's date ("Stand …") and file name are today in this zone.
+  plan-export:
     zone: Europe/Zurich
   # Per user. Pictures not (yet) referenced by the plan count too; they are swept before an upload
   # is refused.

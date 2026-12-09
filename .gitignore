@@ -9,3 +9,5 @@ dev-dist/
 deploy/.env
 deploy/.deployed-version
 frontend/public/whats-new.json
+frontend/test-results/
+frontend/playwright-report/

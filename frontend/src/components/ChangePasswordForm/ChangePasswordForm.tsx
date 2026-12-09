@@ -2,15 +2,15 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { changePassword } from '../../api/account';
 import { PASSWORD_TOO_LONG, passwordTooLong } from '../../auth/passwordLimit';
-import styles from './ChangePasswordSheet.module.scss';
+import styles from './ChangePasswordForm.module.scss';
 
-interface ChangePasswordSheetProps {
+interface ChangePasswordFormProps {
   /** Called once the server took the new password; every session, this one too, has ended. */
   onChanged: () => void;
-  onClose: () => void;
+  onBack: () => void;
 }
 
-export function ChangePasswordSheet({ onChanged, onClose }: ChangePasswordSheetProps) {
+export function ChangePasswordForm({ onChanged, onBack }: ChangePasswordFormProps) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -80,8 +80,8 @@ export function ChangePasswordSheet({ onChanged, onClose }: ChangePasswordSheetP
       <button type="submit" className={styles.solid} disabled={busy || tooLong}>
         Passwort ändern
       </button>
-      <button type="button" className={styles.ghost} onClick={onClose}>
-        Abbrechen
+      <button type="button" className={styles.ghost} onClick={onBack}>
+        Zurück
       </button>
     </form>
   );
