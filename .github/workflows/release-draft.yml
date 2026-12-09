@@ -1,0 +1,70 @@
+name: Release draft
+
+# Merging a release pull request (main → release) drafts the GitHub release for it, named after
+# the vX.Y.Z in the pull request's title. A draft creates no tag, so the Pi doesn't deploy until
+# the release notes are written and the draft is published by hand.
+on:
+  pull_request:
+    types: [closed]
+    branches: [release]
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    if: >-
+      github.event.pull_request.merged
+      && github.event.pull_request.head.ref == 'main'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: read
+    steps:
+      # The release gate ruleset already blocks a red merge; this holds even if the ruleset is
+      # loosened. Every check on the pull request's last commit must have passed (or been skipped),
+      # and ci.yml's four jobs must have run and passed.
+      - name: Check the pipeline is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          runs=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?filter=latest&per_page=100" \
+            --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv')
+          printf '%s\n' "$runs"
+          red=$(printf '%s\n' "$runs" | awk -F'\t' 'NF && ($2 != "completed" || ($3 != "success" && $3 != "skipped" && $3 != "neutral"))')
+          if [ -n "$red" ]; then
+            echo "::error::Not drafting: checks on $HEAD_SHA didn't pass: $(printf '%s' "$red" | cut -f1 | paste -sd, -)"
+            exit 1
+          fi
+          for job in frontend backend e2e telemetry-config; do
+            if ! printf '%s\n' "$runs" | awk -F'\t' -v job="$job" '$1 == job && $3 == "success" { found = 1 } END { exit !found }'; then
+              echo "::error::Not drafting: $job didn't run and pass on $HEAD_SHA"
+              exit 1
+            fi
+          done
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Through env, never inline: the title is free text.
+          TITLE: ${{ github.event.pull_request.title }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          manual="gh release create vX.Y.Z --draft --target $MERGE_SHA --generate-notes"
+          # A plain version at the end only, as auto-deploy.sh deploys: v2.0.0-rc1 must not
+          # draft v2.0.0.
+          if [[ ! $TITLE =~ (^|[[:space:]])(v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::The pull request title \"$TITLE\" doesn't end in vX.Y.Z. Draft it by hand: $manual"
+            exit 1
+          fi
+          TAG=${BASH_REMATCH[2]}
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG already exists as a release or tag. Draft it by hand: $manual"
+            exit 1
+          fi
+          gh release create "$TAG" --draft --target "$MERGE_SHA" --title "$TAG" --generate-notes
+          echo "Drafted $TAG on $MERGE_SHA: $(gh release view "$TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
