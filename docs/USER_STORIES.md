@@ -553,11 +553,13 @@ a set filled in for a past date counts against the workouts after it too.
 
 ## E6 — Looking back
 
-### US-6.1 Review a past session 🟡
+### US-6.1 Review a past session ✅
 
-`HistorySheet` was removed together with the data sheet (commit `c8505f3`). A past session can
-still be opened from the tab strip or the calendar, and shows the values logged for it; there is
-no list of all logged workouts any more.
+A past session can be opened from the tab strip or the calendar, and shows the values logged for
+it. "Verlauf" in the user menu (`HistorySheet`, `state/history.ts`) lists every logged workout,
+newest first and grouped by month; tapping one shows its sets per exercise, warm-up sets and
+effort included. A workout whose plan was deleted stays in the list without values: the server
+drops a deleted exercise's values with it.
 
 ### US-6.2 See whether I actually did what I planned ✅
 
@@ -694,11 +696,12 @@ What the neighbours do, and what this app should take from them.
 24. **Plans as PDF** (US-4.11) — built on the server with openhtmltopdf, from the user menu.
 25. **Signed-in devices and deleting the account** (US-1.9, 1.10) — changeset `028`; deletion waits
     7 days, with a mailed restore link.
+26. **History list** (US-6.1) — "Verlauf" in the user menu.
 
 ## Still open
 
-1. **History list, export, start over** (US-6.1, 7.1, 7.2) — removed with the data sheet in
-   `c8505f3`; decide whether they come back, in the user menu.
+1. **Export, start over** (US-7.1, 7.2) — removed with the data sheet in `c8505f3`; coming back
+   in the user menu (#26).
 2. **Calendar writes offline** (US-5.9) — planning or ticking off a session still needs a
    connection.
 3. **Extra warm-up sets while logging** (US-5.7) — only the planned count can be logged.

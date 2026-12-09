@@ -37,6 +37,7 @@ export type SheetState =
   | { type: 'editSeries'; rule: RecurringRule; from: string }
   | { type: 'account' }
   | { type: 'logout' }
+  | { type: 'history' }
   | { type: 'calendarFeed' }
   | { type: 'planExport' }
   /** Picking the kind of the block at `ref`, and managing the user's own kinds. */
