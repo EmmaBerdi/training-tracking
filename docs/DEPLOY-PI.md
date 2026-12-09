@@ -415,8 +415,8 @@ Every published release goes live on its own; merges to `main` alone don't. Code
 in `.github/workflows/ci.yml`:
 
 - **Into `main`:** work happens on feature branches, and a pull request into `main` has to pass
-  `frontend` (lint, unit tests, build) and `backend` (backend tests). The `e2e` and
-  `telemetry-config` jobs run too, as an early warning, but don't block the merge.
+  `frontend` (lint, unit tests, build) and `backend` (backend tests). `telemetry-config` runs too
+  but doesn't block the merge; the slower `e2e` job is skipped.
 - **Into `release`:** when a release is due, a pull request from `main` into `release` has to pass
   every job, the end-to-end smoke test included. Release tags are cut from `release` only.
 

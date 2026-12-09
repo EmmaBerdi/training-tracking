@@ -1,8 +1,8 @@
 name: CI
 
 # Two gates. A feature branch needs frontend and backend to merge into main. main reaches the Pi
-# through a pull request into release, which every job here must pass; releases are tagged on
-# release and deployed by deploy/auto-deploy.sh. Rulesets on both branches enforce this.
+# through a pull request into release, which every job here must pass, e2e included; releases are
+# tagged on release and deployed by deploy/auto-deploy.sh. Rulesets on both branches enforce this.
 on:
   pull_request:
     branches: [main, release]
@@ -48,9 +48,10 @@ jobs:
       - run: ./mvnw -B test
 
   # Invites an account, plans and logs a set in Chromium, then reads it back from a fresh session,
-  # against the Pi stack (nginx proxy and security headers included). Runs on every pull request for
-  # early warning, but only the ruleset on release requires it.
+  # against the Pi stack (nginx proxy and security headers included). Only gates releases, so pull
+  # requests into main skip it.
   e2e:
+    if: github.base_ref == 'release' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
