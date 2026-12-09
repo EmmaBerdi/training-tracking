@@ -9,7 +9,11 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e:up": "docker compose -p training-e2e -f ../deploy/docker-compose.pi.yml -f ../deploy/docker-compose.e2e.yml --env-file ../deploy/e2e.env up --build --force-recreate --wait postgres backend frontend",
+    "e2e:logs": "docker compose -p training-e2e -f ../deploy/docker-compose.pi.yml -f ../deploy/docker-compose.e2e.yml --env-file ../deploy/e2e.env logs postgres backend frontend",
+    "e2e:down": "docker compose -p training-e2e -f ../deploy/docker-compose.pi.yml -f ../deploy/docker-compose.e2e.yml --env-file ../deploy/e2e.env down",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
@@ -30,6 +34,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

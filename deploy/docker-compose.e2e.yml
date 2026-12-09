@@ -1,0 +1,33 @@
+# The Pi stack for the end-to-end smoke test (frontend/e2e): Postgres, the backend and nginx with its
+# /api proxy and security headers, as deployed. Layered on docker-compose.pi.yml and started without
+# the tunnel and the telemetry services:
+#
+#   docker compose -p training-e2e -f deploy/docker-compose.pi.yml -f deploy/docker-compose.e2e.yml \
+#     --env-file deploy/e2e.env up --build --wait postgres backend frontend
+#
+# Its own project name, so it never touches the volumes of a real stack.
+
+services:
+  postgres:
+    # A fresh database on every start: the test account is invited on startup, and a second run
+    # needs the invitation again.
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  backend:
+    environment:
+      # The page is served from http://localhost, and nginx passes the Host without its port, so
+      # Spring sees the API calls as cross-origin. On the Pi the allowed origin is the page's too.
+      CORS_ALLOWED_ORIGINS: http://localhost:${HOST_PORT}
+      APP_PUBLIC_URL: http://localhost:${HOST_PORT}
+      # No mail host: the test reads the test account's invitation link from the backend log.
+      INVITATION_LOG_LINK: 'true'
+      OTEL_SDK_DISABLED: 'true'
+      OTEL_METRICS_EXPORTER: none
+
+  frontend:
+    build:
+      args:
+        # Built without browser telemetry: the collector isn't started.
+        VITE_OTLP_ENDPOINT: ''

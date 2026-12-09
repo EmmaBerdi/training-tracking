@@ -61,6 +61,8 @@ npm run dev          # dev server, http://localhost:5500
 npm run build         # tsc -b && vite build
 npm run lint          # eslint .
 npm test              # vitest run (every src/**/*.test.ts)
+npm run e2e:up        # throwaway Pi stack on :8095 for the smoke test (needs Docker)
+npm run test:e2e      # Playwright smoke test (e2e/) against it; npm run e2e:down stops it
 ```
 
 Format with Prettier (`frontend/.prettierrc.json`: single quotes, 100 col width) before finishing frontend work.
