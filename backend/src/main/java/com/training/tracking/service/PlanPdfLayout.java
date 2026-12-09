@@ -26,15 +26,6 @@ import static com.training.tracking.service.Templates.load;
 @Component
 public class PlanPdfLayout {
 
-    /** The block-kind colours of the app's stylesheet (global.scss). */
-    private static final Map<String, String> KIND_COLOR = Map.of(
-            "huefte", "#f2c14e",
-            "skill", "#5b9bc9",
-            "kraft", "#c6493e",
-            "explosiv", "#4e9e6a",
-            "core", "#8a8a94",
-            "ausdauer", "#c08040");
-
     /** Characters XML 1.0 can't hold at all, not even escaped; one in a note would fail the whole export. */
     private static final Pattern NOT_XML = Pattern.compile("[^\\x09\\x0A\\x0D\\x20-\\uD7FF\\uE000-\\uFFFD\\x{10000}-\\x{10FFFF}]");
 
@@ -89,11 +80,11 @@ public class PlanPdfLayout {
     }
 
     private static void section(StringBuilder out, Section section, Document doc, Set<String> units) {
-        String color = KIND_COLOR.getOrDefault(section.kind(), "#8a8a94");
-        String kind = PlanPdfRows.BLOCK_KIND.getOrDefault(section.kind(), section.kind());
-        out.append("<div class=\"block\" style=\"border-left-color: ").append(color).append(";\">\n");
+        // A #rrggbb by block_kind's CHECK, escaped all the same since it lands in an attribute.
+        out.append("<div class=\"block\" style=\"border-left-color: ").append(escape(section.kindColor()))
+                .append(";\">\n");
         out.append("<h2>").append(escape(section.name()))
-                .append(" <span class=\"kind\">· ").append(escape(kind)).append("</span></h2>\n");
+                .append(" <span class=\"kind\">· ").append(escape(section.kindLabel())).append("</span></h2>\n");
         if (section.rows().isEmpty()) {
             out.append("</div>\n");
             return;

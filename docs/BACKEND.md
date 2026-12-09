@@ -107,6 +107,7 @@ startup (`spring.liquibase` in `application.yml`):
 | `db/changelog/changes/023-exercise-group.sql` | Supersets and circuits: `exercise_group` per block (client key, rest after each round), `exercise.group_key` pointing at it within the same block |
 | `db/changelog/changes/024-external-ids.sql` | A random `external_id` UUID on `user`, `session_type`, `planned_session`, `recurring_rule`, `interval_timer` and `library_exercise` — see [External ids](#external-ids) |
 | `db/changelog/changes/025-exercise-rest.sql` | Rest after each set of an exercise on its own: `exercise.rest_sec` (0–600, 0 = none) |
+| `db/changelog/changes/026-block-kind.sql` | Block kinds as rows (`block_kind`): the six defaults plus each account's own; `block.kind` becomes `block.block_kind_id`, backfilled — see [Block kinds](#block-kinds) |
 | `liquibase.properties` | Datasource for the `liquibase-maven-plugin` only; the app itself uses `application.yml` |
 
 `001-init-schema.sql` is the flattened end state of the eight incremental Flyway migrations that
@@ -131,7 +132,7 @@ dialect's quote character.
 - `day`, `block`, `exercise`, `warmup_item` — the training plan; every block belongs to exactly one day, and every day (a plan) to one `session_type`. Later: progression steps (`exercise_step`, 007), photos (`exercise_image`, `exercise_image_link`, 002/005) interval timers (`interval_timer`, `interval_timer_step`, 009/010) and supersets/circuits (`exercise_group`, 023).
 - `session`, `session_warmup`, `session_value` — logged workouts: one `session` row per date+day, with checked-off warmup items and per-set logged values hanging off it. Later: per-exercise effort ratings (`session_rating`, 007) and warm-up sets told apart from working sets by `session_value.kind` (019).
 - `session_type`, `recurring_rule`, `recurring_rule_plan`, `recurring_rule_exception`, `planned_session` — the calendar: activity kinds, repeating series and the sessions they generate.
-- Added later: `password_reset_token` (004), `invitation` (013), `email_change_request` (014), `calendar_feed` (015), `library_exercise` and `library_exercise_image` (018/020).
+- Added later: `password_reset_token` (004), `invitation` (013), `email_change_request` (014), `calendar_feed` (015), `library_exercise` and `library_exercise_image` (018/020), `block_kind` (026).
 
 ### Adding a change
 
@@ -170,7 +171,7 @@ Every `PUT /api/state` call replaces the user's plan and logs — `day`, `block`
 
 `revision` counts the user's saves (`user.state_revision`). A save names the revision it was read at, and a device that was offline while another one saved gets `409` instead of overwriting that save. The app then reads the newer state, puts its own edits on top — per workout (date and plan) and per plan, its own version where it changed one — and saves again. A save without `revision` skips the check, for an installed app still running code from before it. Saves of one user run one after another, since each locks the user's row first.
 
-Each plan in the payload names its `sessionTypeId`. A type that is neither a seeded global nor one of the caller's own is rejected with `404`, the same answer the planned-session endpoints give, and `DELETE /api/session-types/{id}` answers `409` while a plan, a planned session or a series still uses the type. An exercise's `timerId` must name one of the caller's own timers, or the save is rejected with `400`.
+Each plan in the payload names its `sessionTypeId`. A type that is neither a seeded global nor one of the caller's own is rejected with `404`, the same answer the planned-session endpoints give, and `DELETE /api/session-types/{id}` answers `409` while a plan, a planned session or a series still uses the type. An exercise's `timerId` must name one of the caller's own timers, or the save is rejected with `400`. A block names its kind by `kindId`, a default or one of the caller's own; anything else is rejected with `400` (see [Block kinds](#block-kinds)).
 
 ### External ids
 
@@ -180,6 +181,25 @@ many users or rows exist and invite guessing; they stay inside the backend, as d
 as `day.session_type_id`, which `StateService` translates in both directions. Each request looks up
 the account behind the token's `sub`. An id that isn't a UUID answers `400`; one that belongs to
 someone else answers `404`, like one that doesn't exist.
+
+### Block kinds
+
+A block's kind (Hüfte, Kraft, …) works like an activity: the six defaults are everyone's and can't
+be changed, and every account can add up to 50 kinds of its own, each with a label and a colour.
+
+| Call | Answer |
+|---|---|
+| `GET /api/block-kinds` | `200 [{id, key, label, color, custom}]`, the defaults first |
+| `POST /api/block-kinds {label, color}` | `201`; `409` for a label already in the list, a default's included (any case); `422` past 50 own kinds |
+| `PUT /api/block-kinds/{id} {label, color}` | `200`, renames and recolours an own kind; `404` for a default or someone else's |
+| `DELETE /api/block-kinds/{id}` | `204`; `409` while a block uses it; `404` for a default or someone else's |
+
+`color` is `#rrggbb` (stored lower-case), since the app and the plan PDF put it into a style.
+`key` is set only on the defaults (`huefte`, `skill`, `kraft`, `explosiv`, `core`, `ausdauer`): a
+block in `/api/state` carries `kindId` and, for a default, also that `key` as `kind`. That keeps an
+installed app running code from before kind ids working: it reads and sends `kind`, and a save that
+names a block's kind only by `kind` is taken as that default. The exercise library's `blockKind`
+suggestion stays one of the six keys, since a shared entry can't point at one account's own kind.
 
 The calendar (`/api/session-types`, `/api/planned-sessions`, `/api/recurring-rules`) and the interval timers (`/api/timers`, see [`INTERVAL_TIMER.md`](INTERVAL_TIMER.md)) have their own endpoints; [`USER_STORIES.md`](USER_STORIES.md) (E2) describes how series, scopes and rotations behave.
 
@@ -328,7 +348,8 @@ for logging by hand; all are off unless sent. Photos are left out.
 
 `PlanPdfRows` words each exercise the way the app shows it (sets per side, warm-up sets, the current
 progression step and the next, groups lettered A1/A2 with the group's rest, the timer of an
-interval). `PlanPdfLayout` writes XHTML from `pdf/plans.html` like the mails, with every user
+interval). Each block is headed by its kind's label and marked with its colour from `block_kind`,
+own kinds included. `PlanPdfLayout` writes XHTML from `pdf/plans.html` like the mails, with every user
 string escaped and characters XML can't hold dropped. `PlanPdfRenderer` renders it with
 openhtmltopdf (LGPL, the maintained `io.github.openhtmltopdf` fork) and embeds Inter (SIL OFL,
 `pdf/fonts/LICENSE.txt`) subset to the characters used. It has no other font, so a character Inter

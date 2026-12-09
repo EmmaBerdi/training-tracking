@@ -45,6 +45,7 @@ public class PlanExportService {
     private final IntervalTimerRepository timerRepository;
     private final WarmupItemRepository warmupItemRepository;
     private final UserRepository userRepository;
+    private final BlockKindService blockKindService;
     private final ZoneId zone;
 
     public PlanExportService(DayRepository dayRepository,
@@ -54,6 +55,7 @@ public class PlanExportService {
                              IntervalTimerRepository timerRepository,
                              WarmupItemRepository warmupItemRepository,
                              UserRepository userRepository,
+                             BlockKindService blockKindService,
                              @Value("${app.plan-export.zone}") ZoneId zone) {
         this.dayRepository = dayRepository;
         this.blockRepository = blockRepository;
@@ -62,6 +64,7 @@ public class PlanExportService {
         this.timerRepository = timerRepository;
         this.warmupItemRepository = warmupItemRepository;
         this.userRepository = userRepository;
+        this.blockKindService = blockKindService;
         this.zone = zone;
     }
 
@@ -92,10 +95,12 @@ public class PlanExportService {
         Map<Long, String> timerNames = timerRepository.findAllByUserIdOrderById(userId).stream()
                 .collect(Collectors.toMap(IntervalTimer::getId, IntervalTimer::getName));
         Map<Long, List<PlanPdfRows.Section>> sectionsByDay = new LinkedHashMap<>();
+        BlockKindService.Visible kinds = blockKindService.visible(userId);
         for (Block b : blockRepository.findAllByUserIdOrderByPosition(userId)) {
             if (dayIds.contains(b.getDay().getId())) {
                 sectionsByDay.computeIfAbsent(b.getDay().getId(), k -> new ArrayList<>())
-                        .add(PlanPdfRows.section(b, exercisesByBlock.getOrDefault(b.getId(), List.of()), timerNames));
+                        .add(PlanPdfRows.section(b, kinds.byId(b.getBlockKindId()),
+                                exercisesByBlock.getOrDefault(b.getId(), List.of()), timerNames));
             }
         }
 

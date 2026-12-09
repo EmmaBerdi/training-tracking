@@ -43,7 +43,7 @@ class PlanPdfRendererTest {
 
     private byte[] render(String name, String note) {
         ExerciseRow row = new ExerciseRow("", name, "", "", "", "3 × 8", "", "kg", "", note, "", List.of());
-        Section section = new Section("kraft", "Hauptteil", List.of(row));
+        Section section = new Section("Kraft", "#c6493e", "Hauptteil", List.of(row));
         PlanPdfLayout.Plan plan = new PlanPdfLayout.Plan("Oberkörper", "OK", "Kraft", List.of(section));
         return renderer.render(layout.xhtml(
                 new PlanPdfLayout.Document(List.of(plan), List.of(), true, false, "08.12.2026", null)));

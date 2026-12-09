@@ -152,6 +152,7 @@ public class AdminUserService {
                 + "(SELECT r.id FROM RecurringRule r WHERE r.userId = :userId)", userId);
         bulkDelete("DELETE FROM RecurringRule r WHERE r.userId = :userId", userId);
         stateService.wipe(userId);
+        bulkDelete("DELETE FROM BlockKind k WHERE k.userId = :userId", userId);
         // Before the images: library_exercise_image references both the entry and the image.
         nativeDelete("DELETE FROM library_exercise_image WHERE library_exercise_id IN "
                 + "(SELECT id FROM library_exercise WHERE user_id = :userId)", userId);

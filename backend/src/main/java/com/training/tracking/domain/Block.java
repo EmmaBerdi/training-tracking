@@ -32,9 +32,12 @@ public class Block {
     @JoinColumn(name = "day_id", nullable = false)
     private Day day;
 
-    /** One of the BlockKind values the client offers; DB CHECK enforces valid values. */
-    @Column(nullable = false, length = 32)
-    private String kind;
+    /**
+     * The {@link BlockKind}, by id rather than as an association like {@link Day#getSessionTypeId()}:
+     * kinds outlive the delete-and-recreate of {@code PUT /api/state}.
+     */
+    @Column(name = "block_kind_id", nullable = false)
+    private Long blockKindId;
 
     @Column(nullable = false)
     private String name;
@@ -58,8 +61,8 @@ public class Block {
     public Day getDay() { return day; }
     public void setDay(Day day) { this.day = day; }
 
-    public String getKind() { return kind; }
-    public void setKind(String kind) { this.kind = kind; }
+    public Long getBlockKindId() { return blockKindId; }
+    public void setBlockKindId(Long blockKindId) { this.blockKindId = blockKindId; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
