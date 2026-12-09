@@ -20,10 +20,11 @@ The Pi redeploys as soon as the release is published, so these come first.
 - [ ] Add the `release gate` ruleset from `docs/DEPLOY-PI.md` Step 7: target `release`, restrict
   deletions, block force pushes, require a pull request with merge commits only, and require the
   status checks `frontend`, `backend`, `e2e` and `telemetry-config`.
-- [ ] Ship through `release`, not `main`: open the pull request `main` → `release`, check that all
-  four checks ran and passed, merge it with a merge commit, and tag the release on `release`
-  (`--target release`). This release is still deployed by the old script; the one after it is the
-  first that only deploys tags on `release`.
+- [ ] Ship through `release`, not `main`: open the pull request `main` → `release` titled
+  `chore: release vX.Y.Z`, check that all four checks ran and passed, and merge it with a merge
+  commit. The merge drafts the release on `release`; check under Releases that the draft is there,
+  write its notes, and publish it last. This release is still deployed by the old script; the one
+  after it is the first that only deploys tags on `release`.
 - [x] Create the Docker network the telemetry uses: `docker network create telemetry`, once, from
   any directory. Without it the app stack refuses to start and the deploy fails.
 - [x] Note the running backend's startup time in `measurements/backend.md`:
