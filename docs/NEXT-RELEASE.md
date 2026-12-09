@@ -69,6 +69,10 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
   set.
 - [ ] Rest timer: give an exercise "Pause nach jedem Satz" of 60 s and log its first set on the
   iPhone. The rest bar counts down and beeps; after its last set it does not start.
+- [ ] Plan PDF: export every plan with all options once. In Explore → Tempo the
+  `POST /api/plans/export` span shows how long the Pi took to render; note it and the backend's
+  memory afterwards (`ps -o rss= …` as above) in `measurements/backend.md`. The backend log has no
+  `com.openhtmltopdf` or `FileSystemFontProvider` line.
 
 ### Observability
 

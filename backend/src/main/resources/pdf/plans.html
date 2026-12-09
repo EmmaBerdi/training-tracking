@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="UTF-8"/>
+<title>Trainingspläne</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 16mm 14mm 18mm 14mm;
+    @bottom-left {
+      content: "Training · Stand {{date}}";
+      font-family: Inter;
+      font-size: 7.5pt;
+      color: #777777;
+    }
+    @bottom-right {
+      content: "Seite " counter(page) " / " counter(pages);
+      font-family: Inter;
+      font-size: 7.5pt;
+      color: #777777;
+    }
+  }
+  /* On the root too: a family left at its default makes PDFBox scan the system's fonts for one. */
+  html, body {
+    font-family: Inter;
+    font-size: 9.5pt;
+    line-height: 1.35;
+    color: #1d1d1f;
+    margin: 0;
+  }
+  .plan { page-break-before: always; }
+  .plan.first { page-break-before: auto; }
+  h1 { font-size: 18pt; font-weight: 600; margin: 0; }
+  h2 { font-size: 11pt; font-weight: 600; margin: 0 0 4pt 0; }
+  .meta { color: #555555; font-size: 9pt; margin: 2pt 0 12pt 0; }
+  .warmup { margin: 0 0 12pt 0; }
+  .warmup ul { margin: 0; padding: 0; list-style: none; }
+  .warmup li { margin: 0 0 3pt 0; }
+  .check {
+    display: inline-block;
+    width: 3.2mm;
+    height: 3.2mm;
+    margin: 0 5pt 0 0;
+    border: 0.75pt solid #888888;
+    vertical-align: middle;
+  }
+  /* The kind's colour as a bar, and its name in the heading, so a black-and-white print still tells them apart. */
+  .block { margin: 0 0 12pt 0; padding: 0 0 0 7pt; border-left: 3pt solid #8a8a94; }
+  .kind { color: #555555; font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; -fs-table-paginate: paginate; }
+  th {
+    text-align: left;
+    font-weight: 600;
+    font-size: 7.5pt;
+    color: #555555;
+    padding: 2pt 4pt;
+    border-bottom: 0.75pt solid #999999;
+  }
+  td { vertical-align: top; padding: 3pt 4pt; border-bottom: 0.5pt solid #dddddd; }
+  tr { page-break-inside: avoid; }
+  tr.cont td { border-bottom: none; padding-bottom: 0; }
+  tr.group td { background-color: #f0f0f2; font-weight: 600; }
+  .group-spec { font-weight: 400; color: #555555; }
+  .label { width: 7mm; font-weight: 600; }
+  .spec { width: 36mm; }
+  .unit { width: 15mm; }
+  .rest { width: 13mm; }
+  .note { width: 45mm; }
+  .small { font-size: 7.5pt; color: #666666; }
+  .text { white-space: pre-line; }
+  .side {
+    display: inline-block;
+    width: 4mm;
+    font-size: 7.5pt;
+    color: #555555;
+    vertical-align: middle;
+  }
+  .box {
+    display: inline-block;
+    width: 10mm;
+    height: 6mm;
+    margin: 0 2pt 2pt 0;
+    border: 0.75pt solid #888888;
+    vertical-align: middle;
+  }
+  .legend { margin: 14pt 0 0 0; font-size: 8pt; color: #555555; page-break-inside: avoid; }
+  .legend b { font-weight: 600; color: #1d1d1f; }
+</style>
+</head>
+<body>
+{{plans}}
+{{legend}}
+</body>
+</html>
