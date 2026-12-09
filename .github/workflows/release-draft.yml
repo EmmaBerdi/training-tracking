@@ -30,9 +30,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        # This job is itself a check on the same commit, still running; leave it out.
         run: |
           runs=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?filter=latest&per_page=100" \
-            --jq '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv')
+            --jq '.check_runs[] | select(.details_url | contains("/actions/runs/\(env.RUN_ID)/") | not)
+              | [.name, .status, (.conclusion // "")] | @tsv')
           printf '%s\n' "$runs"
           red=$(printf '%s\n' "$runs" | awk -F'\t' 'NF && ($2 != "completed" || ($3 != "success" && $3 != "skipped" && $3 != "neutral"))')
           if [ -n "$red" ]; then
