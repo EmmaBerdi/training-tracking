@@ -55,6 +55,18 @@ export async function deleteAccount(password: string): Promise<DeleteAccountResu
   return 'failed';
 }
 
+export type ResetAccountDataResult = 'ok' | 'wrong-password' | 'failed';
+
+/**
+ * Deletes everything the account trained with, at once and for good. The account stays, and so do
+ * its sessions and calendar feed link.
+ */
+export async function resetAccountData(password: string): Promise<ResetAccountDataResult> {
+  const result = await call('/account/reset', { method: 'POST', body: { password } });
+  if (result.ok) return 'ok';
+  return result.kind === API_FAILURE.invalid ? 'wrong-password' : 'failed';
+}
+
 export type RequestEmailChangeResult = 'ok' | 'wrong-password' | 'taken' | 'too-many' | 'failed';
 
 /** Mails a code to `newEmail`; the address only changes once that code is confirmed. */

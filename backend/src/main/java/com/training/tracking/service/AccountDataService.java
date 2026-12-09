@@ -9,7 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Removes an account with all its data, without looking at any of it: for an admin deleting an
- * account, and for the cleanup ending a deletion's grace period.
+ * account, and for the cleanup ending a deletion's grace period. Or only what it trained with, for
+ * a user starting over.
  */
 @Service
 public class AccountDataService {
@@ -31,17 +32,22 @@ public class AccountDataService {
 
     @Transactional
     public void deleteAccount(User user) {
-        deleteAccountData(user.getId());
+        deleteTrainingData(user.getId());
+        deleteSignInData(user.getId());
         userRepository.delete(user);
     }
 
     /**
-     * Children before parents, explicit rather than left to ON DELETE CASCADE, like StateService's
+     * Plans, logs, calendar, timers, the user's own activities, block kinds and library entries, and
+     * every photo. The account itself, its sessions and its calendar feed link stay.
+     *
+     * <p>Children before parents, explicit rather than left to ON DELETE CASCADE, like StateService's
      * wipe: in Postgres a cascade from "user" can reach session_type before the rows that RESTRICT
-     * it. A new table holding a user's rows has to be added here, or deleting an account that has
-     * some fails on the foreign key.
+     * it. A new table holding a user's rows has to be added here or to {@link #deleteSignInData},
+     * or deleting an account that has some fails on the foreign key.
      */
-    private void deleteAccountData(Long userId) {
+    @Transactional
+    public void deleteTrainingData(Long userId) {
         bulkDelete("DELETE FROM PlannedSession p WHERE p.userId = :userId", userId);
         bulkDelete("DELETE FROM RecurringRuleException e WHERE e.id.ruleId IN "
                 + "(SELECT r.id FROM RecurringRule r WHERE r.userId = :userId)", userId);
@@ -59,6 +65,10 @@ public class AccountDataService {
                 + "(SELECT id FROM interval_timer WHERE user_id = :userId)", userId);
         bulkDelete("DELETE FROM IntervalTimer t WHERE t.userId = :userId", userId);
         bulkDelete("DELETE FROM SessionType t WHERE t.userId = :userId", userId);
+    }
+
+    /** What signs the user in or reaches them: tokens, invitations and the calendar feed. */
+    private void deleteSignInData(Long userId) {
         bulkDelete("DELETE FROM PasswordResetToken t WHERE t.userId = :userId", userId);
         bulkDelete("DELETE FROM EmailChangeRequest r WHERE r.userId = :userId", userId);
         bulkDelete("DELETE FROM RefreshToken t WHERE t.user.id = :userId", userId);

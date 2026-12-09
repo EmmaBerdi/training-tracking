@@ -980,6 +980,12 @@ function TrainingApp({
               }
               settled={t.settled}
               onExportPlans={() => setSheet({ type: 'planExport' })}
+              onExportData={() => setSheet({ type: 'dataExport' })}
+              onReset={() => {
+                // Plans, calendar, timers, kinds and library each sit in a hook of their own and in
+                // the device's copy; starting the app afresh empties them all at once.
+                void forgetUser(userId).then(() => window.location.reload());
+              }}
               onDeleted={() => {
                 // Unlike signOut, always: the form waited for every edit to reach the server.
                 void forgetUser(userId);

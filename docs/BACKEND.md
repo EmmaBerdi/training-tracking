@@ -422,6 +422,19 @@ log instead.
 Both answer `400` for any unknown, used, expired or retired link. The token goes in the body, not
 the path, so it stays out of access logs.
 
+### Starting over
+
+| Call | Answer |
+|---|---|
+| `POST /api/account/reset {password}` (bearer token) | `204`; `400` for a wrong password, `409` for an account being deleted |
+
+Deletes, at once and for good, everything the account trained with: plans and logs, planned
+sessions and series, timers, its own activities, block kinds and library entries, and every photo
+(`AccountDataService.deleteTrainingData`, the training half of what deleting an account removes).
+The account, its sessions and its calendar feed link stay. It runs under the user's row lock like
+a plan save and moves `state_revision` on, so another device's next save gets `409` and reads the
+empty state before merging its own edits in.
+
 ### Deleting your own account
 
 | Call | Answer |
@@ -434,7 +447,8 @@ Deleting doesn't remove anything yet: the account turns `deletion_pending`, `del
 7 days ahead (`app.account-deletion.grace`), and every refresh token is revoked, so the account can't
 log in and every device is signed out at its next refresh. The nightly `TokenCleanup` then removes
 it with all its data, the same way an admin's delete does (`AccountDataService`, where a new table
-holding a user's rows has to be added), each account in a transaction of its own.
+holding a user's rows has to be added: to `deleteTrainingData` if starting over should empty it
+too, else to `deleteSignInData`), each account in a transaction of its own.
 
 Until then a link mailed to the account's address (`AccountDeletionMailer`, after the commit)
 restores it — in case whoever deleted it only knew the password. That is also why restoring takes a
