@@ -963,7 +963,12 @@ function TrainingApp({
           {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}
 
           {sheet.type === 'planExport' && (
-            <PlanExportSheet days={t.plan.days} settled={t.settled} onClose={closeSheet} />
+            <PlanExportSheet
+              days={t.plan.days}
+              settled={t.settled}
+              unsavedDraft={t.draftChanged}
+              onClose={closeSheet}
+            />
           )}
 
           {sheet.type === 'adminUsers' && (

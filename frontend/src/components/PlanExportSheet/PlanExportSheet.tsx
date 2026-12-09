@@ -10,6 +10,8 @@ interface PlanExportSheetProps {
   days: Day[];
   /** Resolves once the plan's edits are saved: `false` when some are still only on the device. */
   settled: () => Promise<boolean>;
+  /** A plan is being edited and differs from what is saved, which is all the server can print. */
+  unsavedDraft: boolean;
   onClose: () => void;
 }
 
@@ -22,7 +24,7 @@ function failureMessage(kind: ApiFailure): string {
 }
 
 /** The chosen plans as one PDF, built by the server so it is a real file on every device. */
-export function PlanExportSheet({ days, settled, onClose }: PlanExportSheetProps) {
+export function PlanExportSheet({ days, settled, unsavedDraft, onClose }: PlanExportSheetProps) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(days.map((d) => d.id)));
   const [warmup, setWarmup] = useState(true);
   const [notes, setNotes] = useState(true);
@@ -150,6 +152,11 @@ export function PlanExportSheet({ days, settled, onClose }: PlanExportSheetProps
         </>
       )}
 
+      {unsavedDraft && (
+        <div className={styles.error}>
+          Speichere oder verwirf zuerst deine Änderungen am Plan — die PDF zeigt nur Gespeichertes.
+        </div>
+      )}
       {error && <div className={styles.error}>{error}</div>}
 
       {days.length > 0 && (
@@ -157,7 +164,7 @@ export function PlanExportSheet({ days, settled, onClose }: PlanExportSheetProps
           type="button"
           className={styles.solid}
           onClick={download}
-          disabled={busy || picked.size === 0 || tooMany}
+          disabled={busy || unsavedDraft || picked.size === 0 || tooMany}
         >
           {busy ? 'PDF wird erstellt …' : 'PDF herunterladen'}
         </button>
