@@ -22,6 +22,7 @@ interface HeaderProps {
   onOpenAccount: () => void;
   onReopenIntro: () => void;
   onOpenWhatsNew: () => void;
+  onOpenHistory: () => void;
   onOpenCalendarFeed: () => void;
   onExportPlans: () => void;
   onManageUsers?: () => void;
@@ -45,6 +46,7 @@ export function Header({
   onOpenAccount,
   onReopenIntro,
   onOpenWhatsNew,
+  onOpenHistory,
   onOpenCalendarFeed,
   onExportPlans,
   onManageUsers,
@@ -72,6 +74,7 @@ export function Header({
             onOpenAccount={onOpenAccount}
             onReopenIntro={onReopenIntro}
             onOpenWhatsNew={onOpenWhatsNew}
+            onOpenHistory={onOpenHistory}
             onOpenCalendarFeed={onOpenCalendarFeed}
             onExportPlans={onExportPlans}
             onManageUsers={onManageUsers}

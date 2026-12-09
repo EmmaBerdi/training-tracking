@@ -8,6 +8,7 @@ interface UserMenuProps {
   onOpenAccount: () => void;
   onReopenIntro: () => void;
   onOpenWhatsNew: () => void;
+  onOpenHistory: () => void;
   onOpenCalendarFeed: () => void;
   onExportPlans: () => void;
   /** Only given to admins; without it the entry doesn't show. */
@@ -21,6 +22,7 @@ export function UserMenu({
   onOpenAccount,
   onReopenIntro,
   onOpenWhatsNew,
+  onOpenHistory,
   onOpenCalendarFeed,
   onExportPlans,
   onManageUsers,
@@ -86,6 +88,14 @@ export function UserMenu({
             </span>
           </button>
           <div className={styles.divider} role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
+            onClick={run(onOpenHistory)}
+          >
+            Verlauf
+          </button>
           <button
             type="button"
             role="menuitem"

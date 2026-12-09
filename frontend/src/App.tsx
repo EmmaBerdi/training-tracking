@@ -14,6 +14,7 @@ import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { AccountSheet } from './components/AccountSheet/AccountSheet';
 import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
+import { HistorySheet } from './components/HistorySheet/HistorySheet';
 import { PlanExportSheet } from './components/PlanExportSheet/PlanExportSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
@@ -583,6 +584,7 @@ function TrainingApp({
         onOpenAccount={() => setSheet({ type: 'account' })}
         onReopenIntro={() => leaveEditing(() => setIntroStage('welcome'))}
         onOpenWhatsNew={openWhatsNew}
+        onOpenHistory={() => setSheet({ type: 'history' })}
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onExportPlans={() => setSheet({ type: 'planExport' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
@@ -992,6 +994,10 @@ function TrainingApp({
               }
               onClose={closeSheet}
             />
+          )}
+
+          {sheet.type === 'history' && (
+            <HistorySheet plan={t.plan} logs={t.logs} types={sessions.types} />
           )}
 
           {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}

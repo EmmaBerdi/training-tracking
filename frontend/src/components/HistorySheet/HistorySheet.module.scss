@@ -1,0 +1,89 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.emptyNote {
+  composes: emptyNote from '../../styles/shared.module.scss';
+}
+
+.overline {
+  composes: overline from '../../styles/shared.module.scss';
+  margin: 14px 0 6px;
+}
+
+.row {
+  composes: listRow from '../../styles/shared.module.scss';
+  padding: 12px 14px;
+}
+
+.dot {
+  composes: accentDot from '../../styles/shared.module.scss';
+  flex: none;
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.meta {
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
+.chevron {
+  color: var(--faint);
+  font-size: 18px;
+}
+
+.detail {
+  margin: -2px 0 10px;
+  padding: 4px 14px 6px 34px;
+}
+
+.exercise {
+  margin-bottom: 10px;
+}
+
+.exName {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.unit {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.line {
+  color: var(--mute);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.lineTag {
+  color: var(--faint);
+  font-size: 12px;
+  margin-right: 6px;
+}
+
+.ghost {
+  composes: ghost from '../../styles/shared.module.scss';
+}
