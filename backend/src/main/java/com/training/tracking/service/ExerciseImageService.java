@@ -45,8 +45,15 @@ public class ExerciseImageService {
     private static final Map<String, String> CONTENT_TYPE_BY_FORMAT =
             Map.of("jpeg", "image/jpeg", "jpg", "image/jpeg", "png", "image/png");
 
-    /** How long a freshly uploaded image is spared by the orphan sweep. */
-    private static final Duration UPLOAD_GRACE = Duration.ofHours(1);
+    /**
+     * How long a user's freshly uploaded image is spared by the orphan sweep. A plan being edited
+     * holds its new pictures on the device until it is saved, which can be days later when the app
+     * was closed or offline in between.
+     */
+    private static final Duration UPLOAD_GRACE = Duration.ofDays(7);
+
+    /** The same for a library photo, which the admin assigns to an entry right after uploading. */
+    private static final Duration LIBRARY_UPLOAD_GRACE = Duration.ofHours(1);
 
     private final ExerciseImageRepository repository;
     private final ImageUploadMetrics uploadMetrics;
@@ -171,15 +178,17 @@ public class ExerciseImageService {
      * picture back through its own {@code GET /api/state}.
      */
     public void requireOwnership(Long userId, Collection<UUID> ids) {
-        if (ids.isEmpty()) {
-            return;
-        }
-        Set<UUID> owned = new HashSet<>(repository.findOwnedIds(userId, ids));
+        Set<UUID> owned = ownedIds(userId, ids);
         for (UUID id : ids) {
             if (!owned.contains(id)) {
                 throw badRequest("unknown image " + id);
             }
         }
+    }
+
+    /** The ids among {@code ids} that are this user's own pictures. */
+    public Set<UUID> ownedIds(Long userId, Collection<UUID> ids) {
+        return ids.isEmpty() ? Set.of() : new HashSet<>(repository.findOwnedIds(userId, ids));
     }
 
     /** Called after a plan save has re-inserted the exercises that hold the surviving references. */
@@ -189,7 +198,7 @@ public class ExerciseImageService {
 
     /** Called once built-in entries have changed which library photos they show. */
     public void collectLibraryOrphans() {
-        repository.deleteUnreferencedLibraryPhotos(Instant.now().minus(UPLOAD_GRACE));
+        repository.deleteUnreferencedLibraryPhotos(Instant.now().minus(LIBRARY_UPLOAD_GRACE));
     }
 
     /**

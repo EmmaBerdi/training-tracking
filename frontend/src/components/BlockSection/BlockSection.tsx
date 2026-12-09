@@ -25,6 +25,8 @@ interface BlockSectionProps {
   isFirst: boolean;
   isLast: boolean;
   editing: boolean;
+  /** Neither on: the plan is only shown. */
+  logging: boolean;
   getVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
@@ -50,6 +52,7 @@ interface GroupHeadProps {
   group: ExerciseGroup;
   members: Exercise[];
   editing: boolean;
+  logging: boolean;
   onSetRest: (seconds: number) => void;
   onStartRest: (seconds: number) => void;
 }
@@ -58,7 +61,7 @@ interface GroupHeadProps {
  * What a group is and how it runs: two exercises done in turns are a superset, more a circuit. In
  * the editor it takes the rest after each round; in the log it can start that rest by hand.
  */
-function GroupHead({ group, members, editing, onSetRest, onStartRest }: GroupHeadProps) {
+function GroupHead({ group, members, editing, logging, onSetRest, onStartRest }: GroupHeadProps) {
   const label = members.length === 2 ? 'Supersatz' : 'Zirkel';
   const rounds = Math.max(0, ...members.flatMap((x) => exerciseTracks(x).map((t) => t.count)));
   const rest = group.restSec;
@@ -85,7 +88,7 @@ function GroupHead({ group, members, editing, onSetRest, onStartRest }: GroupHea
       <span className={styles.groupSpec}>
         {`${rounds} Runden${rest ? `  ·  ${formatClock(rest)} Pause` : ''}`}
       </span>
-      {rest ? (
+      {logging && rest ? (
         <button type="button" className={styles.smallButton} onClick={() => onStartRest(rest)}>
           Pause starten
         </button>
@@ -100,6 +103,7 @@ export function BlockSection({
   isFirst,
   isLast,
   editing,
+  logging,
   getVal,
   lastVal,
   getReps,
@@ -193,6 +197,7 @@ export function BlockSection({
               ) : (
                 <ExerciseCard
                   exercise={x}
+                  logging={logging}
                   getVal={getVal}
                   lastVal={lastVal}
                   getReps={getReps}
@@ -228,6 +233,7 @@ export function BlockSection({
                     group={group}
                     members={ex}
                     editing={editing}
+                    logging={logging}
                     onSetRest={(sec) => blockActions.setGroupRest(blockRef, group.id, sec)}
                     onStartRest={onStartRest}
                   />

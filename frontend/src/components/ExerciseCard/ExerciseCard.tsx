@@ -11,6 +11,8 @@ import styles from './ExerciseCard.module.scss';
 
 interface ExerciseCardProps {
   exercise: Exercise;
+  /** Off, the card only shows the plan: no sets to log, nothing to rate, no timer to run. */
+  logging: boolean;
   getVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   lastVal: (exId: string, side: Side, i: number, kind: SetKind) => string;
   getReps: (exId: string, side: Side, i: number, kind: SetKind) => string;
@@ -58,6 +60,7 @@ function lastSummary(
 
 export function ExerciseCard({
   exercise: x,
+  logging,
   getVal,
   lastVal,
   getReps,
@@ -76,7 +79,7 @@ export function ExerciseCard({
   const [kept, setKept] = useState(false);
   const step = currentStep(x);
   const stepCount = x.steps?.length ?? 0;
-  const last = lastSummary(x, lastVal, lastReps);
+  const last = logging ? lastSummary(x, lastVal, lastReps) : null;
   // The card has room for one picture; the info sheet behind it shows them all.
   const firstImage = x.imageIds?.[0];
   const thumb = useExerciseImage(firstImage);
@@ -134,7 +137,7 @@ export function ExerciseCard({
         </div>
       )}
 
-      {suggestion && !kept && (
+      {logging && suggestion && !kept && (
         <div className={styles.suggestion}>
           <div>
             Neue Woche — weiter zu <strong>{suggestion.step.name}</strong>?
@@ -160,25 +163,27 @@ export function ExerciseCard({
         </div>
       )}
 
-      {exerciseTracks(x).map(({ side, count }) => (
-        <ExerciseTrack
-          key={side}
-          exId={x.id}
-          name={x.name}
-          type={x.type}
-          side={side}
-          count={count}
-          warmupCount={warmupCount(x)}
-          getVal={getVal}
-          lastVal={lastVal}
-          getReps={getReps}
-          lastReps={lastReps}
-          isRecord={isRecord}
-          onOpenEntry={onOpenEntry}
-        />
-      ))}
+      {logging &&
+        exerciseTracks(x).map(({ side, count }) => (
+          <ExerciseTrack
+            key={side}
+            exId={x.id}
+            name={x.name}
+            type={x.type}
+            side={side}
+            count={count}
+            warmupCount={warmupCount(x)}
+            getVal={getVal}
+            lastVal={lastVal}
+            getReps={getReps}
+            lastReps={lastReps}
+            isRecord={isRecord}
+            onOpenEntry={onOpenEntry}
+          />
+        ))}
 
-      {interval &&
+      {logging &&
+        interval &&
         (timer ? (
           <button type="button" className={styles.runTimer} onClick={onRunTimer}>
             ▶ Timer starten
@@ -188,7 +193,7 @@ export function ExerciseCard({
         ))}
 
       {/* An interval exercise logs nothing else, so how hard it felt is always asked. */}
-      {(stepCount > 0 || rating || interval) && (
+      {logging && (stepCount > 0 || rating || interval) && (
         <div className={styles.effort} role="group" aria-label={`Belastung ${x.name}`}>
           <span className={styles.effortLabel}>Belastung</span>
           {EFFORTS.map((effort) => {

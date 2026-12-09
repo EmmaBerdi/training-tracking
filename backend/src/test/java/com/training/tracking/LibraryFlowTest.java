@@ -327,7 +327,7 @@ class LibraryFlowTest {
                 LibraryExerciseDto.class).getBody().id();
         // Past the upload grace, so only the library's reference keeps it.
         ExerciseImage stored = exerciseImageRepository.findById(photo).orElseThrow();
-        stored.setCreatedAt(Instant.now().minus(Duration.ofDays(1)));
+        stored.setCreatedAt(Instant.now().minus(Duration.ofDays(8)));
         exerciseImageRepository.save(stored);
 
         transactionTemplate.executeWithoutResult(status -> exerciseImageService.collectOrphans(ownerId));

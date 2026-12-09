@@ -208,6 +208,16 @@ function TrainingApp({
     userId,
   );
 
+  // An edit kept from last time opens where it was left, once the device's copy is read.
+  const [draftReopened, setDraftReopened] = useState(false);
+  if (t.ready && !draftReopened) {
+    setDraftReopened(true);
+    if (t.draft) {
+      setEditDayId(t.draft.day.id);
+      setMode('edit');
+    }
+  }
+
   // A brand-new account has nothing to look at, so the introduction opens by itself — once.
   const empty = t.plan.days.length === 0 && sessions.sessions.length === 0;
   const firstRun = t.ready && sessions.ready && empty && !introDone && !isOnboarded(userEmail);
@@ -286,18 +296,43 @@ function TrainingApp({
     });
   }
 
+  /** Anything that takes the plan being edited off screen ends the edit, asking first if it changed. */
+  const leaveEditing = (then: () => void) => {
+    if (t.draft) {
+      if (t.draftChanged && !window.confirm('Änderungen verwerfen?')) return;
+      t.discardDraft();
+    }
+    then();
+  };
+
+  /** A plan made in the edit is gone with it, so the first other plan is shown instead. */
+  const cancelEditing = () => {
+    const made = t.draft?.original.day === null ? t.draft.day.id : null;
+    leaveEditing(() => {
+      if (made) setEditDayId(t.plan.days.find((d) => d.id !== made)?.id ?? '');
+    });
+  };
+
   const handleSelectTab = (id: string) => {
-    if (mode === 'edit') setEditDayId(id);
-    else setSelectedSessionId(id);
-    t.setOpen(null);
+    const select = () => {
+      if (mode === 'edit') setEditDayId(id);
+      else setSelectedSessionId(id);
+      t.setOpen(null);
+    };
+    if (mode === 'edit' && id === editDayId) select();
+    else leaveEditing(select);
   };
 
   const handleModeChange = (next: Mode) => {
-    // Entering edit mode: start on the plan the selected day uses, if it has one.
-    if (next === 'edit' && !editDayId) setEditDayId(t.dayId || t.plan.days[0]?.id || '');
-    setMode(next);
-    setView('training');
-    t.setOpen(null);
+    const change = () => {
+      // Entering edit mode: start on the plan the selected day uses, if it has one.
+      if (next === 'edit' && !editDayId) setEditDayId(t.dayId || t.plan.days[0]?.id || '');
+      setMode(next);
+      setView('training');
+      t.setOpen(null);
+    };
+    if (next === mode && view === 'training') change();
+    else leaveEditing(change);
   };
 
   // Only while today's month is on screen: the sessions of any other month don't include today's.
@@ -484,7 +519,7 @@ function TrainingApp({
     {
       target: TOUR_TARGET.edit,
       title: NAV.edit.label,
-      text: 'Workout-Pläne aus Blöcken und Übungen, mit Sätzen und Wiederholungen. Oben mit „+ Plan“ legst du einen an; Laufen oder Bouldern kommen auch ohne Plan aus.',
+      text: 'Workout-Pläne aus Blöcken und Übungen, mit Sätzen und Wiederholungen. Oben mit „+ Plan“ legst du einen an, mit „Bearbeiten“ änderst du ihn; Laufen oder Bouldern kommen auch ohne Plan aus.',
       show: () => handleModeChange('edit'),
     },
     {
@@ -520,17 +555,19 @@ function TrainingApp({
         onSelectTab={handleSelectTab}
         onPrevMonth={mode === 'log' ? () => setMonth(addMonths(month, -1)) : undefined}
         onNextMonth={mode === 'log' ? () => setMonth(addMonths(month, 1)) : undefined}
-        onAddPlan={mode === 'edit' ? () => setSheet({ type: 'newPlan' }) : undefined}
+        onAddPlan={
+          mode === 'edit' ? () => leaveEditing(() => setSheet({ type: 'newPlan' })) : undefined
+        }
         onOpenTimers={mode === 'edit' ? () => setSheet({ type: 'timers' }) : undefined}
         userEmail={userEmail}
         userDisplayName={userDisplayName}
         onOpenAccount={() => setSheet({ type: 'account' })}
-        onReopenIntro={() => setIntroStage('welcome')}
+        onReopenIntro={() => leaveEditing(() => setIntroStage('welcome'))}
         onOpenWhatsNew={openWhatsNew}
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
-        onLogout={() => setSheet({ type: 'logout' })}
+        onLogout={() => leaveEditing(() => setSheet({ type: 'logout' }))}
       />
 
       <main>
@@ -551,6 +588,7 @@ function TrainingApp({
             day={t.day}
             type={typeById.get(t.day.sessionTypeId)}
             mode={mode}
+            editing={t.draft !== null}
             warmup={t.plan.warmup}
             log={t.log}
             warmOpen={t.open === 'warm'}
@@ -569,6 +607,9 @@ function TrainingApp({
             timerActions={timerActions}
             blockActions={blockActions}
             onStartRest={startRest}
+            onStartEditing={() => t.startEditing(t.dayId)}
+            onSaveEditing={t.saveDraft}
+            onCancelEditing={cancelEditing}
             onEditPlan={() => t.day && setSheet({ type: 'editPlan', day: t.day })}
             onOpenSession={
               mode === 'log' && activeSession
@@ -601,8 +642,8 @@ function TrainingApp({
         view={view}
         mode={mode}
         onModeChange={handleModeChange}
-        onOpenCalendar={() => setView('calendar')}
-        onOpenStats={() => setView('stats')}
+        onOpenCalendar={() => leaveEditing(() => setView('calendar'))}
+        onOpenStats={() => leaveEditing(() => setView('stats'))}
       />
 
       {sheet && (
@@ -654,7 +695,7 @@ function TrainingApp({
             <PlanSheet
               types={sessions.types}
               onSubmit={(input) => {
-                const day = t.addDay(input);
+                const day = t.startNewPlan(input);
                 setEditDayId(day.id);
                 setMode('edit');
                 closeSheet();

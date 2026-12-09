@@ -44,8 +44,9 @@ test('a set logged on a new plan is still there in a fresh session', async ({
   await page.getByRole('button', { name: 'Plan anlegen' }).click();
 
   await page.getByRole('button', { name: '+ Block hinzufügen' }).click();
-  const planSaved = stateSaved(page);
   await page.getByRole('button', { name: '+ Übung' }).click();
+  const planSaved = stateSaved(page);
+  await page.getByRole('button', { name: 'Speichern' }).click();
   await planSaved;
 
   await page.getByRole('button', { name: '◉ Protokoll' }).click();
