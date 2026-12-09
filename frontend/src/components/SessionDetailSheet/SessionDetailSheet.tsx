@@ -16,6 +16,8 @@ interface SessionDetailSheetProps {
   type: SessionType | undefined;
   day: Day | undefined;
   days: Day[];
+  /** Opened by dropping the pill on this day: it is filled in, and the series question asked. */
+  moveTo?: string;
   onReschedule: (date: string, time: string | undefined, scope: EditScope) => void;
   onChangePlan: (dayId: string | undefined, scope: EditScope) => void;
   onMarkStatus: (status: PlannedSessionStatus, rotation?: Rotation) => void;
@@ -52,6 +54,7 @@ export function SessionDetailSheet({
   type,
   day,
   days,
+  moveTo,
   onReschedule,
   onChangePlan,
   onMarkStatus,
@@ -59,10 +62,12 @@ export function SessionDetailSheet({
   onStartWorkout,
   onEditSeries,
 }: SessionDetailSheetProps) {
-  const [date, setDate] = useState(session.date);
+  const [date, setDate] = useState(moveTo ?? session.date);
   const [time, setTime] = useState(session.time ?? '');
   const [dayId, setDayId] = useState(session.dayId ?? '');
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPending] = useState<Pending | null>(
+    moveTo ? { action: 'move', ask: 'scope' } : null,
+  );
 
   // The session's own type decides which plans fit; the one it carries now stays pickable.
   const planOptions = plansForType(days, session.sessionTypeId, [session.dayId ?? '']);

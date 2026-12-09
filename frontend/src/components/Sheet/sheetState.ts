@@ -27,7 +27,8 @@ export type SheetState =
   | { type: 'importPlan' }
   | { type: 'editPlan'; day: Day }
   | { type: 'addSession'; date: string }
-  | { type: 'sessionDetail'; session: PlannedSession }
+  /** `moveTo` is the day a series occurrence was dragged to, still waiting for its scope. */
+  | { type: 'sessionDetail'; session: PlannedSession; moveTo?: string }
   | { type: 'todayPlan' }
   /**
    * The rule is loaded before the sheet opens, so the form can start out filled in. `from` is the
