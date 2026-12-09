@@ -41,7 +41,7 @@ function mergeUnits<T>(base: T[], local: T[], remote: T[], key: (unit: T) => str
  * Structural equality for JSON-shaped data. A key holding `undefined` counts as absent: the server
  * leaves such fields out, while an edit on the device may spell them out.
  */
-function sameData(a: unknown, b: unknown): boolean {
+export function sameData(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;

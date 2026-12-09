@@ -9,6 +9,8 @@ interface WarmupSectionProps {
   log: WorkoutLog | undefined;
   open: boolean;
   editing: boolean;
+  /** Ticking items off belongs to a workout; the plan only lists them. */
+  logging: boolean;
   onToggleOpen: () => void;
   onToggleItem: (index: number) => void;
   actions: WarmupActions;
@@ -19,6 +21,7 @@ export function WarmupSection({
   log,
   open,
   editing,
+  logging,
   onToggleOpen,
   onToggleItem,
   actions,
@@ -32,7 +35,7 @@ export function WarmupSection({
         <span className={styles.accentBar} style={blockAccent('explosiv')} />
         <span className={styles.blockTitle}>Aufwärmen</span>
         <span className={styles.blockMeta}>
-          {editing ? items.length : `${doneCount}/${items.length}`}
+          {logging ? `${doneCount}/${items.length}` : items.length}
           {open ? '  ▲' : '  ▼'}
         </span>
       </button>
@@ -77,18 +80,24 @@ export function WarmupSection({
                   </button>
                 </div>
               ))
-            : items.map((item, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={`${styles.item} ${done[i] ? styles.itemDone : ''}`}
-                  aria-pressed={Boolean(done[i])}
-                  onClick={() => onToggleItem(i)}
-                >
-                  <span className={styles.checkbox} />
-                  <span>{item}</span>
-                </button>
-              ))}
+            : logging
+              ? items.map((item, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`${styles.item} ${done[i] ? styles.itemDone : ''}`}
+                    aria-pressed={Boolean(done[i])}
+                    onClick={() => onToggleItem(i)}
+                  >
+                    <span className={styles.checkbox} />
+                    <span>{item}</span>
+                  </button>
+                ))
+              : items.map((item, i) => (
+                  <div key={i} className={styles.item}>
+                    {item}
+                  </div>
+                ))}
           {editing && (
             <button type="button" className={styles.addButton} onClick={actions.addWarmupItem}>
               + Punkt

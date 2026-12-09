@@ -30,6 +30,8 @@ import {
 } from '../utils/stateSync';
 import type { ExerciseSetsField, ExerciseTextField, StepField } from '../state/planOps';
 import * as planOps from '../state/planOps';
+import * as planDraft from '../state/planDraft';
+import type { PlanDraft } from '../state/planDraft';
 import * as logOps from '../state/logOps';
 import { mergeImport } from '../state/planImport';
 import { suggestNextStep } from '../state/progression';
@@ -38,6 +40,9 @@ import { mergeOfflineEdits } from '../state/syncMerge';
 
 /** The device's copy of plan and logs, under the account's key in the offline store. */
 const STATE_CACHE = 'state';
+
+/** The plan being edited, so an edit survives the app being closed before it was saved. */
+const DRAFT_CACHE = 'planDraft';
 
 /** How often edits kept on the device are tried again; `online` alone misses a weak signal. */
 const RETRY_MS = 30_000;
@@ -70,6 +75,8 @@ export interface DayInput {
 /**
  * Plan and logs for the selected day. The selection itself is controlled by the caller, because in
  * log mode it follows what the calendar has scheduled and in edit mode it follows the plan list.
+ *
+ * Plan edits made while a draft is open stay in the draft; saving it sends them all at once.
  */
 export function useTrainingState(
   notify: (message: string) => void,
@@ -81,6 +88,9 @@ export function useTrainingState(
   const [ready, setReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(SYNC_STATUS.synced);
   const sync = useRef<StateSync<AppState> | null>(null);
+  const [draft, setDraft] = useState<PlanDraft | null>(null);
+  // Read by the edits as they come, so two in a row build on each other without waiting for a render.
+  const draftRef = useRef<PlanDraft | null>(null);
   const { date: selectedDate, dayId } = selection;
 
   // `notify` is stable and the account doesn't change while this is mounted, so this runs once.
@@ -91,6 +101,7 @@ export function useTrainingState(
     let started: StateSync<AppState> | null = null;
     (async () => {
       const kept = await readCache<SyncSnapshot<AppState>>(userId, STATE_CACHE);
+      const keptDraft = await readCache<PlanDraft | null>(userId, DRAFT_CACHE);
       let snapshot = kept?.local ? kept : undefined;
       if (!snapshot) {
         const remote = await loadState();
@@ -117,6 +128,11 @@ export function useTrainingState(
       };
       let hadPending = initial.local !== null;
       setState(initial.local ?? initial.base);
+      if (keptDraft) {
+        draftRef.current = keptDraft;
+        setDraft(keptDraft);
+        notify('Ungespeicherte Änderungen wiederhergestellt');
+      }
       started = createStateSync(
         {
           push: async (value, revision) => toSyncResult(await saveState(value, revision)),
@@ -162,13 +178,56 @@ export function useTrainingState(
     };
   }, [syncStatus]);
 
-  const updatePlan = useCallback((updater: (p: AppState['plan']) => AppState['plan']) => {
+  const changeDraft = useCallback(
+    (next: PlanDraft | null) => {
+      draftRef.current = next;
+      setDraft(next);
+      void writeCache(userId, DRAFT_CACHE, next);
+    },
+    [userId],
+  );
+
+  /** Changes the plan and sends it, whether or not a draft is open. */
+  const savePlan = useCallback((updater: (p: AppState['plan']) => AppState['plan']) => {
     setState((prev) => {
       const next = { ...prev, plan: updater(prev.plan) };
       sync.current?.edit(next);
       return next;
     });
   }, []);
+
+  const updatePlan = useCallback(
+    (updater: (p: AppState['plan']) => AppState['plan']) => {
+      const open = draftRef.current;
+      if (open) changeDraft(planDraft.editDraft(open, updater));
+      else savePlan(updater);
+    },
+    [changeDraft, savePlan],
+  );
+
+  const startEditing = useCallback(
+    (editDayId: string) => changeDraft(planDraft.startDraft(state.plan, editDayId)),
+    [changeDraft, state.plan],
+  );
+
+  /** A new plan only exists in its draft until that is saved. Returns it so the caller can select it. */
+  const startNewPlan = useCallback(
+    (input: DayInput) => {
+      const day: Day = { id: uid(), ...input, blocks: [] };
+      changeDraft(planDraft.newPlanDraft(state.plan, day));
+      return day;
+    },
+    [changeDraft, state.plan],
+  );
+
+  const saveDraft = useCallback(() => {
+    const open = draftRef.current;
+    if (!open) return;
+    if (planDraft.draftChanged(open)) savePlan((p) => planDraft.saveDraft(p, open));
+    changeDraft(null);
+  }, [changeDraft, savePlan]);
+
+  const discardDraft = useCallback(() => changeDraft(null), [changeDraft]);
 
   const updateLogs = useCallback((updater: (l: AppState['logs']) => AppState['logs']) => {
     setState((prev) => {
@@ -178,27 +237,29 @@ export function useTrainingState(
     });
   }, []);
 
-  /** Returns the new plan so the caller can select it. */
-  const addDay = useCallback(
-    (input: DayInput) => {
-      const day: Day = { id: uid(), ...input, blocks: [] };
-      updatePlan((p) => planOps.addDay(p, day));
-      return day;
-    },
-    [updatePlan],
-  );
   const updateDay = useCallback(
     (targetDayId: string, input: DayInput) =>
       updatePlan((p) => planOps.updateDay(p, targetDayId, input)),
     [updatePlan],
   );
+  /** The import has a confirmation of its own, so it is saved straight away. */
   const importDays = useCallback(
-    (days: Day[], warmup: string[]) => updatePlan((p) => mergeImport(p, days, warmup)),
-    [updatePlan],
+    (days: Day[], warmup: string[]) => savePlan((p) => mergeImport(p, days, warmup)),
+    [savePlan],
   );
+  /** Also confirmed on its own; ends the edit of that plan, which a new one only existed in. */
   const deleteDay = useCallback(
-    (targetDayId: string) => updatePlan((p) => planOps.deleteDay(p, targetDayId)),
-    [updatePlan],
+    (targetDayId: string) => {
+      const open = draftRef.current;
+      const remove = (p: AppState['plan']) => planOps.deleteDay(p, targetDayId);
+      if (open?.day.id !== targetDayId) {
+        savePlan(remove);
+        return;
+      }
+      changeDraft(null);
+      if (open.original.day) savePlan(remove);
+    },
+    [changeDraft, savePlan],
   );
 
   const addBlock = useCallback(
@@ -268,9 +329,15 @@ export function useTrainingState(
       updatePlan((p) => planOps.setExerciseTimer(p, ref, exId, timerId)),
     [updatePlan],
   );
+  /** The timer is already gone on the server, so this is saved even while a draft is open. */
   const clearTimer = useCallback(
-    (timerId: string) => updatePlan((p) => planOps.clearTimer(p, timerId)),
-    [updatePlan],
+    (timerId: string) => {
+      const clear = (p: AppState['plan']) => planOps.clearTimer(p, timerId);
+      savePlan(clear);
+      const open = draftRef.current;
+      if (open) changeDraft(planDraft.editDraftAndOriginal(open, clear));
+    },
+    [changeDraft, savePlan],
   );
   const setExerciseText = useCallback(
     (ref: BlockRef, exId: string, field: ExerciseTextField, value: string) =>
@@ -347,7 +414,10 @@ export function useTrainingState(
             : `${failed} Bilder konnten nicht hochgeladen werden`,
         );
       }
-      if (ids.length) updatePlan((p) => planOps.addExerciseImages(p, ref, exId, ids));
+      // An edit that ended during the upload doesn't get them; the server sweeps them up later.
+      if (ids.length && draftRef.current) {
+        updatePlan((p) => planOps.addExerciseImages(p, ref, exId, ids));
+      }
     },
     [notify, updatePlan],
   );
@@ -435,17 +505,29 @@ export function useTrainingState(
     [state.logs, selectedDate],
   );
 
+  const plan = useMemo(
+    () => (draft ? planDraft.showDraft(state.plan, draft) : state.plan),
+    [state.plan, draft],
+  );
+
   return {
-    plan: state.plan,
+    plan,
     logs: state.logs,
     dayId,
     selectedDate,
     open,
     ready,
     syncStatus,
-    day: planOps.curDay(state.plan, dayId),
+    day: planOps.curDay(plan, dayId),
     log,
-    findExercise: (id: string) => planOps.findExercise(state.plan, id),
+    /** The plan being edited, if any; null while the plans are only shown. */
+    draft,
+    draftChanged: draft !== null && planDraft.draftChanged(draft),
+    startEditing,
+    startNewPlan,
+    saveDraft,
+    discardDraft,
+    findExercise: (id: string) => planOps.findExercise(plan, id),
     setOpen,
     getVal,
     getReps,
@@ -457,7 +539,6 @@ export function useTrainingState(
     setRating,
     suggestNext,
     toggleWarmupItem,
-    addDay,
     updateDay,
     importDays,
     deleteDay,
