@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import * as authClient from './authClient';
-import { AuthContext, type AuthStatus, type AuthUser } from './authContext';
+import { AuthContext, type AccountChanges, type AuthStatus, type AuthUser } from './authContext';
 import {
   setAccessToken,
   clearTokens,
@@ -88,10 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [signOut],
   );
 
-  const updateEmail = useCallback((email: string) => {
+  const updateUser = useCallback((changes: AccountChanges) => {
     setUser((current) => {
       if (!current) return current;
-      const updated = { ...current, email };
+      const updated = { ...current, ...changes };
       setStoredUser(updated);
       return updated;
     });
@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ status, user, notice, login, acceptInvitation, logout, updateEmail }}
+      value={{ status, user, notice, login, acceptInvitation, logout, updateUser }}
     >
       {children}
     </AuthContext.Provider>

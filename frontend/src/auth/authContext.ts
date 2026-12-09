@@ -20,9 +20,12 @@ export interface AuthContextValue {
   /** Replaces any session already open in this browser with the invited account's. */
   acceptInvitation: (token: string, password: string, displayName?: string) => Promise<void>;
   logout: (notice?: string) => void;
-  /** After a confirmed change of address: the session stays, only the shown address moves on. */
-  updateEmail: (email: string) => void;
+  /** After a confirmed change of address or name: the session stays, only what's shown moves on. */
+  updateUser: (changes: AccountChanges) => void;
 }
+
+/** What the user can change on their own account without logging in again. */
+export type AccountChanges = Partial<Pick<AuthUser, 'email' | 'displayName'>>;
 
 /** Split from AuthProvider so the provider module exports only its component (fast refresh). */
 export const AuthContext = createContext<AuthContextValue | null>(null);
