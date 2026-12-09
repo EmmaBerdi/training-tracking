@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,14 +41,16 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return withCookie(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+                                              @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return withCookie(authService.login(request, userAgent));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(
-            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
-        return withCookie(authService.refresh(refreshToken));
+            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return withCookie(authService.refresh(refreshToken, userAgent));
     }
 
     @PostMapping("/logout")
@@ -78,8 +81,9 @@ public class AuthController {
     @PostMapping("/invitation/accept")
     public ResponseEntity<AuthResponse> acceptInvitation(
             @Valid @RequestBody AcceptInvitationRequest request,
-            @CookieValue(name = RefreshCookie.NAME, required = false) String previousRefreshToken) {
-        AuthSession session = invitationService.accept(request);
+            @CookieValue(name = RefreshCookie.NAME, required = false) String previousRefreshToken,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        AuthSession session = invitationService.accept(request, userAgent);
         // The new account's cookie replaces the old one, so nothing could end that session later.
         authService.logout(previousRefreshToken);
         return withCookie(session);

@@ -1,6 +1,7 @@
 package com.training.tracking.web;
 
 import com.training.tracking.dto.CalendarFeedDto;
+import com.training.tracking.dto.auth.AccountSessionDto;
 import com.training.tracking.dto.auth.ChangeDisplayNameRequest;
 import com.training.tracking.dto.auth.ChangeDisplayNameResponse;
 import com.training.tracking.dto.auth.ChangeEmailRequest;
@@ -9,6 +10,7 @@ import com.training.tracking.dto.auth.ChangePasswordRequest;
 import com.training.tracking.dto.auth.ConfirmEmailChangeRequest;
 import com.training.tracking.security.UserPrincipal;
 import com.training.tracking.service.AccountService;
+import com.training.tracking.service.AccountSessionService;
 import com.training.tracking.service.AuthService;
 import com.training.tracking.service.CalendarFeedService;
 import com.training.tracking.service.EmailChangeService;
@@ -18,11 +20,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
 
 /**
  * Calls on the logged-in user's own account. Deliberately outside /api/auth, which is open to
@@ -37,17 +43,20 @@ public class AccountController {
     private final EmailChangeService emailChangeService;
     private final CalendarFeedService calendarFeedService;
     private final AccountService accountService;
+    private final AccountSessionService accountSessionService;
 
     public AccountController(PasswordService passwordService,
                              AuthService authService,
                              EmailChangeService emailChangeService,
                              CalendarFeedService calendarFeedService,
-                             AccountService accountService) {
+                             AccountService accountService,
+                             AccountSessionService accountSessionService) {
         this.passwordService = passwordService;
         this.authService = authService;
         this.emailChangeService = emailChangeService;
         this.calendarFeedService = calendarFeedService;
         this.accountService = accountService;
+        this.accountSessionService = accountSessionService;
     }
 
     @PutMapping("/display-name")
@@ -67,6 +76,18 @@ public class AccountController {
     @PostMapping("/logout-all")
     public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal UserPrincipal principal) {
         authService.logoutAll(principal.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/sessions")
+    public List<AccountSessionDto> sessions(@AuthenticationPrincipal UserPrincipal principal) {
+        return accountSessionService.list(principal.id(), principal.sessionId());
+    }
+
+    @DeleteMapping("/sessions/{id}")
+    public ResponseEntity<Void> revokeSession(@AuthenticationPrincipal UserPrincipal principal,
+                                              @PathVariable UUID id) {
+        accountSessionService.revoke(principal.id(), principal.sessionId(), id);
         return ResponseEntity.noContent().build();
     }
 

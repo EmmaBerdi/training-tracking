@@ -13,6 +13,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JwtServiceTest {
@@ -22,14 +23,32 @@ class JwtServiceTest {
     private final JwtService jwtService = new JwtService(SECRET, "PT15M", "P30D", "P90D");
 
     @Test
-    void accessTokenRoundTripsUserIdAndEmail() {
+    void accessTokenRoundTripsUserIdEmailAndSession() {
         UUID userId = UUID.randomUUID();
-        String token = jwtService.generateAccessToken(userId, "user@example.com");
+        UUID sessionId = UUID.randomUUID();
+        String token = jwtService.generateAccessToken(userId, "user@example.com", sessionId);
 
         var claims = jwtService.parseAccessToken(token).orElseThrow();
 
         assertEquals(userId, claims.userExternalId());
         assertEquals("user@example.com", claims.email());
+        assertEquals(sessionId, claims.sessionId());
+    }
+
+    @Test
+    void tokenFromBeforeSessionIdsStillAuthenticatesWithoutOne() {
+        UUID userId = UUID.randomUUID();
+        String token = Jwts.builder()
+                .subject(userId.toString())
+                .claim("email", "user@example.com")
+                .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(15))))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+
+        var claims = jwtService.parseAccessToken(token).orElseThrow();
+
+        assertEquals(userId, claims.userExternalId());
+        assertNull(claims.sessionId());
     }
 
     @Test
@@ -52,7 +71,7 @@ class JwtServiceTest {
     @Test
     void tokenSignedWithDifferentSecretIsRejected() {
         JwtService other = new JwtService("different-secret-different-secret-different", "PT15M", "P30D", "P90D");
-        String token = other.generateAccessToken(UUID.randomUUID(), "a@b.com");
+        String token = other.generateAccessToken(UUID.randomUUID(), "a@b.com", UUID.randomUUID());
 
         assertTrue(jwtService.parseAccessToken(token).isEmpty());
     }

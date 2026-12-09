@@ -107,7 +107,7 @@ public class InvitationService {
     }
 
     @Transactional
-    public AuthSession accept(AcceptInvitationRequest request) {
+    public AuthSession accept(AcceptInvitationRequest request, String userAgent) {
         OpenInvitation open = findOpen(request.token());
         Instant now = Instant.now();
         open.invitation().setUsedAt(now);
@@ -121,7 +121,7 @@ public class InvitationService {
         }
         user.setLastLoginAt(now);
         userRepository.save(user);
-        return authService.issueTokens(user);
+        return authService.issueTokens(user, userAgent);
     }
 
     private record OpenInvitation(Invitation invitation, User user) {

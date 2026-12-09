@@ -35,6 +35,8 @@ public class AuthService {
     /** Unknown, expired, revoked or missing. */
     static final String INVALID_TOKEN = "invalid_token";
     static final String REUSE_DETECTED = "reuse_detected";
+    /** The width of refresh_token.user_agent. */
+    static final int USER_AGENT_MAX_LENGTH = 256;
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -63,8 +65,9 @@ public class AuthService {
                 Outcomes.LABEL, List.of(Outcomes.SUCCESS, INVALID_TOKEN, REUSE_DETECTED, INACTIVE_ACCOUNT));
     }
 
+    /** {@code userAgent} is the request's User-Agent header, null when it had none. */
     @Transactional
-    public AuthSession login(LoginRequest request) {
+    public AuthSession login(LoginRequest request, String userAgent) {
         // The same answer, after the same single bcrypt check, for an unknown address, an invited
         // account (no hash yet), a deactivated one and a wrong password, so neither the response
         // nor its timing reveals whether or in which state the account exists.
@@ -81,7 +84,7 @@ public class AuthService {
         }
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
-        AuthSession session = issueTokens(user);
+        AuthSession session = issueTokens(user, userAgent);
         logins.increment(Outcomes.SUCCESS);
         return session;
     }
@@ -93,7 +96,7 @@ public class AuthService {
      * holds the newer token. No rollback for the 401, or that revocation would be undone with it.
      */
     @Transactional(noRollbackFor = ResponseStatusException.class)
-    public AuthSession refresh(String rawRefreshToken) {
+    public AuthSession refresh(String rawRefreshToken, String userAgent) {
         if (rawRefreshToken == null) {
             throw rejectedRefresh(INVALID_TOKEN);
         }
@@ -109,7 +112,8 @@ public class AuthService {
         if (!stored.getUser().isActive()) {
             throw rejectedRefresh(INACTIVE_ACCOUNT);
         }
-        AuthSession session = issueTokens(stored.getUser(), stored.getFamilyId(), stored.getFamilyStartedAt());
+        AuthSession session = issueTokens(stored.getUser(), stored.getFamilyId(), stored.getFamilyStartedAt(),
+                userAgent);
         refreshes.increment(Outcomes.SUCCESS);
         return session;
     }
@@ -142,13 +146,16 @@ public class AuthService {
         refreshTokenRepository.revokeAllForUser(userId);
     }
 
-    /** Starts a new session for an account that just proved itself: login, accepted invitation. */
-    AuthSession issueTokens(User user) {
-        return issueTokens(user, UUID.randomUUID(), Instant.now());
+    /**
+     * Starts a new session for an account that just proved itself: login, accepted invitation,
+     * restored account.
+     */
+    AuthSession issueTokens(User user, String userAgent) {
+        return issueTokens(user, UUID.randomUUID(), Instant.now(), userAgent);
     }
 
-    private AuthSession issueTokens(User user, UUID familyId, Instant familyStartedAt) {
-        String accessToken = jwtService.generateAccessToken(user.getExternalId(), user.getEmail());
+    private AuthSession issueTokens(User user, UUID familyId, Instant familyStartedAt, String userAgent) {
+        String accessToken = jwtService.generateAccessToken(user.getExternalId(), user.getEmail(), familyId);
         String rawRefreshToken = jwtService.generateOpaqueRefreshToken();
 
         RefreshToken refreshToken = new RefreshToken();
@@ -159,11 +166,21 @@ public class AuthService {
         refreshToken.setExpiresAt(jwtService.refreshTokenExpiry(familyStartedAt));
         refreshToken.setRevoked(false);
         refreshToken.setCreatedAt(Instant.now());
+        refreshToken.setUserAgent(displayUserAgent(userAgent));
         refreshTokenRepository.save(refreshToken);
 
         AuthResponse response = new AuthResponse(accessToken, jwtService.getAccessTokenTtlSeconds(),
                 user.getEmail(), user.getDisplayName(), user.isAdmin(), user.getExternalId());
         return new AuthSession(response, rawRefreshToken);
+    }
+
+    /** Only ever shown, so a blank one is dropped and an overlong one cut rather than refused. */
+    static String displayUserAgent(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) {
+            return null;
+        }
+        String trimmed = userAgent.strip();
+        return trimmed.length() > USER_AGENT_MAX_LENGTH ? trimmed.substring(0, USER_AGENT_MAX_LENGTH) : trimmed;
     }
 
     private ResponseStatusException rejectedLogin(String outcome) {
