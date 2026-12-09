@@ -1,7 +1,7 @@
 #!/bin/sh
-# Redeploys the stack when a new release (a vX.Y.Z tag) has been published. Run every few minutes
-# by deploy/training-deploy.timer; does nothing (one git fetch) when there is nothing new. Merges to
-# main alone never reach the Pi.
+# Redeploys the stack when a new release (a vX.Y.Z tag on the release branch) has been published.
+# Run every few minutes by deploy/training-deploy.timer; does nothing (one git fetch) when there is
+# nothing new. Merges to main alone never reach the Pi.
 #
 # Backs up first: the backend applies pending Liquibase changesets on startup, and a release is all
 # it takes to run them against the real database.
@@ -24,9 +24,11 @@ REPO_PROVISIONING="$REPO_DIR/deploy/observability/grafana/provisioning"
 exec 9>"${TMPDIR:-/tmp}/training-auto-deploy.lock"
 flock -n 9 || exit 0
 
-git -C "$REPO_DIR" fetch --quiet --tags --force origin
-# Plain vX.Y.Z only, so a pre-release tag like v2.0.0-rc1 is never deployed.
-NEW=$(git -C "$REPO_DIR" tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+# The explicit refspec keeps origin/release current whatever branches the clone tracks.
+git -C "$REPO_DIR" fetch --quiet --tags --force origin +refs/heads/release:refs/remotes/origin/release
+# Plain vX.Y.Z only, so a pre-release tag like v2.0.0-rc1 is never deployed. Only tags on release
+# have passed every check (e2e included), so one set on main by mistake is skipped.
+NEW=$(git -C "$REPO_DIR" tag -l 'v*' --merged origin/release --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
 OLD=$(cat "$DEPLOYED_FILE" 2>/dev/null || true)
 [ -z "$NEW" ] || [ "$OLD" = "$NEW" ] && exit 0
 

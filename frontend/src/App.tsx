@@ -14,6 +14,7 @@ import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { AccountSheet } from './components/AccountSheet/AccountSheet';
 import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
+import { PlanExportSheet } from './components/PlanExportSheet/PlanExportSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
 import { EmptyTraining } from './components/EmptyTraining/EmptyTraining';
@@ -569,6 +570,7 @@ function TrainingApp({
         onReopenIntro={() => leaveEditing(() => setIntroStage('welcome'))}
         onOpenWhatsNew={openWhatsNew}
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
+        onExportPlans={() => setSheet({ type: 'planExport' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
         onLogout={() => leaveEditing(() => setSheet({ type: 'logout' }))}
@@ -964,6 +966,15 @@ function TrainingApp({
           )}
 
           {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}
+
+          {sheet.type === 'planExport' && (
+            <PlanExportSheet
+              days={t.plan.days}
+              settled={t.settled}
+              unsavedDraft={t.draftChanged}
+              onClose={closeSheet}
+            />
+          )}
 
           {sheet.type === 'blockKind' &&
             (() => {

@@ -15,6 +15,15 @@ run from `~/training-tracking`.
 
 The Pi redeploys as soon as the release is published, so these come first.
 
+- [ ] Create the `release` branch from `main` on GitHub: `gh api repos/EmmaBerdi/training-tracking/git/refs -f ref=refs/heads/release -f sha="$(gh api repos/EmmaBerdi/training-tracking/commits/main --jq .sha)"`.
+  Once this release is deployed, the deploy script fails on every run while `release` is missing.
+- [ ] Add the `release gate` ruleset from `docs/DEPLOY-PI.md` Step 7: target `release`, restrict
+  deletions, block force pushes, require a pull request with merge commits only, and require the
+  status checks `frontend`, `backend`, `e2e` and `telemetry-config`.
+- [ ] Ship through `release`, not `main`: open the pull request `main` → `release`, check that all
+  four checks ran and passed, merge it with a merge commit, and tag the release on `release`
+  (`--target release`). This release is still deployed by the old script; the one after it is the
+  first that only deploys tags on `release`.
 - [x] Create the Docker network the telemetry uses: `docker network create telemetry`, once, from
   any directory. Without it the app stack refuses to start and the deploy fails.
 - [x] Note the running backend's startup time in `measurements/backend.md`:
@@ -165,6 +174,8 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
 
 ### With the deploy after this one
 
+- [ ] The release after this one is tagged on `release` and deployed; `journalctl -u training-deploy`
+  shows `deploying v…` for it and no `fatal: couldn't find remote ref release`.
 - [ ] `journalctl -u training-deploy` shows no `warning: … differs from the repo` line (if it does,
   the deploy user can't read `/etc/grafana/provisioning/` or a copy is stale), and `docker ps` shows
   the observability containers' uptime unchanged.

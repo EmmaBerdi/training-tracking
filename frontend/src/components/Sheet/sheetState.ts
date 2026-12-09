@@ -37,6 +37,7 @@ export type SheetState =
   | { type: 'account' }
   | { type: 'logout' }
   | { type: 'calendarFeed' }
+  | { type: 'planExport' }
   /** Picking the kind of the block at `ref`, and managing the user's own kinds. */
   | { type: 'blockKind'; ref: BlockRef }
   | { type: 'adminUsers' }
