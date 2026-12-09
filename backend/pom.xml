@@ -71,6 +71,20 @@
             <version>2.3.1</version>
         </dependency>
         <dependency>
+            <!-- Renders the plan export's XHTML to PDF (PlanPdfRenderer). The maintained fork on
+                 PDFBox 3; the original com.openhtmltopdf stopped at 1.0.10. LGPL, used unmodified. -->
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.1.129</version>
+        </dependency>
+        <dependency>
+            <!-- Sends its log through SLF4J instead of straight to the console, so the level set
+                 in application.yml applies. -->
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-slf4j</artifactId>
+            <version>1.1.129</version>
+        </dependency>
+        <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
             <version>0.13.0</version>

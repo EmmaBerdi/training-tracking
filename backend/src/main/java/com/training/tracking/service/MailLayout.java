@@ -1,19 +1,17 @@
 package com.training.tracking.service;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.HtmlUtils;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import static com.training.tracking.service.Templates.fill;
+import static com.training.tracking.service.Templates.load;
 
 /**
  * Renders a {@link MailContent} as the HTML part (from {@code mail/layout.html}, dark like the app)
@@ -22,7 +20,6 @@ import java.util.stream.Collectors;
 @Component
 public class MailLayout {
 
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{(\\w+)}}");
     private static final List<String> FOOTER = List.of(
             "Diese E-Mail wurde automatisch von Training versendet.",
             "Antworten an diese Adresse werden nicht gelesen.");
@@ -76,25 +73,6 @@ public class MailLayout {
             case MailContent.Button button -> fill(buttonTemplate,
                     Map.of("label", escape(button.label()), "url", escape(button.url())));
         };
-    }
-
-    /** One pass, so a value that happens to contain {{…}} is never substituted again. */
-    private static String fill(String template, Map<String, String> values) {
-        return PLACEHOLDER.matcher(template).replaceAll(match -> {
-            String value = values.get(match.group(1));
-            if (value == null) {
-                throw new IllegalStateException("mail template has no value for " + match.group());
-            }
-            return Matcher.quoteReplacement(value);
-        });
-    }
-
-    private static String load(String path) {
-        try {
-            return new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     private String htmlFooter() {
