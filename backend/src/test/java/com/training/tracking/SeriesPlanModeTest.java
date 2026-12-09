@@ -157,7 +157,7 @@ class SeriesPlanModeTest {
 
         PlannedSessionDto august6 = occurrenceOn(THURSDAY);
         put("/api/recurring-rules/" + august6.ruleId(),
-                new UpdateRecurringRuleRequest(gymTypeId, null, null, null, "weekly", MO_AND_DO, null,
+                new UpdateRecurringRuleRequest(gymTypeId, null, null, null, "weekly", MO_AND_DO, null, null,
                         THURSDAY, null, "rotation",
                         List.of(new RulePlanEntry(null, "beine"), new RulePlanEntry(null, "arme"),
                                 new RulePlanEntry(null, "push"))),
@@ -214,15 +214,57 @@ class SeriesPlanModeTest {
         });
     }
 
+    /**
+     * Every second week, edited twice: once from a date in an off week, which must not flip which
+     * weeks train, and once to every third week, which starts counting in the week it applies from.
+     */
+    @Test
+    void aWeekIntervalKeepsItsWeeksAcrossEditsUntilTheIntervalChanges() {
+        RecurringRuleDto created = post("/api/recurring-rules",
+                new CreateRecurringRuleRequest(gymTypeId, "beine", null, null, "weekly", MO_AND_DO, null, 2,
+                        MONDAY, null, "fixed", List.of()),
+                RecurringRuleDto.class).getBody();
+        assertThat(created.intervalWeeks()).isEqualTo(2);
+        assertThat(plansByDate()).containsOnlyKeys("2026-08-03", "2026-08-06", "2026-08-17", "2026-08-20",
+                "2026-08-31", "2026-09-03", "2026-09-14", "2026-09-17", "2026-09-28");
+
+        put("/api/recurring-rules/" + created.id(),
+                new UpdateRecurringRuleRequest(gymTypeId, "arme", null, null, "weekly", MO_AND_DO, null, 2,
+                        "2026-08-12", null, "fixed", List.of()),
+                RecurringRuleDto.class);
+        assertThat(plansByDate()).containsOnlyKeys("2026-08-03", "2026-08-06", "2026-08-17", "2026-08-20",
+                        "2026-08-31", "2026-09-03", "2026-09-14", "2026-09-17", "2026-09-28")
+                .containsEntry("2026-08-06", "beine")
+                .containsEntry("2026-08-17", "arme");
+
+        PlannedSessionDto august31 = occurrenceOn("2026-08-31");
+        put("/api/recurring-rules/" + august31.ruleId(),
+                new UpdateRecurringRuleRequest(gymTypeId, "arme", null, null, "weekly", MO_AND_DO, null, 3,
+                        "2026-08-31", null, "fixed", List.of()),
+                RecurringRuleDto.class);
+        assertThat(plansByDate()).containsOnlyKeys("2026-08-03", "2026-08-06", "2026-08-17", "2026-08-20",
+                "2026-08-31", "2026-09-03", "2026-09-21", "2026-09-24");
+    }
+
+    @Test
+    void aWeekIntervalLongerThanAYearIsRefused() {
+        ResponseEntity<String> refused = post("/api/recurring-rules",
+                new CreateRecurringRuleRequest(gymTypeId, null, null, null, "weekly", MO_AND_DO, null, 53,
+                        MONDAY, null, "fixed", List.of()),
+                String.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     private UpdateRecurringRuleRequest weekdayPlans(String from) {
-        return new UpdateRecurringRuleRequest(gymTypeId, null, null, null, "weekly", MO_AND_DO, null,
+        return new UpdateRecurringRuleRequest(gymTypeId, null, null, null, "weekly", MO_AND_DO, null, null,
                 from, null, "weekday",
                 List.of(new RulePlanEntry(0, "beine"), new RulePlanEntry(3, "arme")));
     }
 
     private RecurringRuleDto createSeries(String planMode, String dayId, List<RulePlanEntry> plans) {
         return post("/api/recurring-rules",
-                new CreateRecurringRuleRequest(gymTypeId, dayId, null, null, "weekly", MO_AND_DO, null,
+                new CreateRecurringRuleRequest(gymTypeId, dayId, null, null, "weekly", MO_AND_DO, null, null,
                         MONDAY, null, planMode, plans),
                 RecurringRuleDto.class).getBody();
     }

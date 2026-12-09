@@ -17,6 +17,7 @@ public record CreateRecurringRuleRequest(
         @NotBlank String pattern,
         Integer weekdays,
         Integer intervalDays,
+        Integer intervalWeeks,
         @NotBlank String startDate,
         String endDate,
         String planMode,

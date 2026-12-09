@@ -80,7 +80,7 @@ class ScheduleInputFlowTest {
                 new UpdatePlannedSessionRequest(typeId, null, tooLong, null, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(send(HttpMethod.POST, "/api/recurring-rules",
-                new CreateRecurringRuleRequest(typeId, null, null, tooLong, "weekly", 1, null,
+                new CreateRecurringRuleRequest(typeId, null, null, tooLong, "weekly", 1, null, null,
                         "2026-08-03", null, null, null), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }

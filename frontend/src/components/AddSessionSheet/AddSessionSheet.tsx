@@ -86,6 +86,7 @@ export function AddSessionSheet({
   // Starts on the weekday of the tapped date, which is what "jeden Montag" means from a Monday.
   const [weekdays, setWeekdays] = useState(rule?.weekdays ?? weekdayBit(date));
   const [intervalDays, setIntervalDays] = useState(rule?.intervalDays ?? DEFAULT_INTERVAL_DAYS);
+  const [intervalWeeks, setIntervalWeeks] = useState(rule?.intervalWeeks ?? 1);
   const [endDate, setEndDate] = useState(rule?.endDate ?? '');
   const [planMode, setPlanMode] = useState<PlanMode>(rule?.planMode ?? 'fixed');
   const [dayId, setDayId] = useState(rule?.dayId ?? '');
@@ -179,7 +180,7 @@ export function AddSessionSheet({
 
   const incomplete =
     sessionTypeId == null ||
-    (repeat === 'weekly' && weekdays === 0) ||
+    (repeat === 'weekly' && (weekdays === 0 || intervalWeeks < 1)) ||
     (repeat === 'interval' && intervalDays < 1) ||
     planIncomplete;
 
@@ -217,6 +218,7 @@ export function AddSessionSheet({
       pattern: repeat,
       weekdays: repeat === 'weekly' ? weekdays : undefined,
       intervalDays: repeat === 'interval' ? intervalDays : undefined,
+      intervalWeeks: repeat === 'weekly' ? intervalWeeks : undefined,
       startDate: selectedDate,
       endDate: endDate || undefined,
     });
@@ -380,6 +382,27 @@ export function AddSessionSheet({
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {repeat === 'weekly' && (
+        <div className={styles.field}>
+          <label htmlFor="session-interval-weeks">Alle … Wochen</label>
+          <NumberInput
+            id="session-interval-weeks"
+            min={1}
+            max={52}
+            value={intervalWeeks}
+            onChange={setIntervalWeeks}
+          />
+          {intervalWeeks > 1 && (
+            <div className={styles.hint}>
+              {/* The backend keeps a series' weeks across an edit unless the rhythm itself changes. */}
+              {editing && intervalWeeks === (rule.intervalWeeks ?? 1)
+                ? 'Die Serie bleibt in ihren Wochen.'
+                : `Die Woche des gewählten Datums ist die erste, danach jede ${intervalWeeks}. Woche.`}
+            </div>
+          )}
         </div>
       )}
 

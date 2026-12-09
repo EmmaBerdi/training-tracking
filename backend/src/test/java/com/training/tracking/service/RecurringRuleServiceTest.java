@@ -15,6 +15,8 @@ class RecurringRuleServiceTest {
 
     private static final short MO = 1;
     private static final short DO = 8;
+    private static final short FR = 16;
+    private static final short SO = 64;
 
     private static RecurringRule weekly(short weekdays, LocalDate start) {
         RecurringRule rule = new RecurringRule();
@@ -263,5 +265,63 @@ class RecurringRuleServiceTest {
         assertThat(RecurringRuleService.earlierOf(LocalDate.of(2026, 9, 30), lastDayBefore))
                 .isEqualTo(lastDayBefore);
         assertThat(RecurringRuleService.earlierOf(null, lastDayBefore)).isEqualTo(lastDayBefore);
+    }
+
+    /** Mo, Fr and So every second week, counted from the week of Monday 03.08.2026. */
+    private static RecurringRule everyOtherWeek(LocalDate start) {
+        RecurringRule rule = weekly((short) (MO | FR | SO), start);
+        rule.setIntervalWeeks((short) 2);
+        rule.setWeekAnchor(LocalDate.of(2026, 8, 3));
+        return rule;
+    }
+
+    @Test
+    void aWeekIntervalSkipsTheWeeksInBetween() {
+        RecurringRule rule = everyOtherWeek(LocalDate.of(2026, 8, 3));
+
+        List<LocalDate> dates = RecurringRuleService.occurrences(
+                rule, LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 30));
+
+        assertThat(dates).containsExactly(
+                LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 7), LocalDate.of(2026, 8, 9),
+                LocalDate.of(2026, 8, 17), LocalDate.of(2026, 8, 21), LocalDate.of(2026, 8, 23));
+    }
+
+    /** A half split off in an off week keeps the series' weeks rather than starting its own. */
+    @Test
+    void theAnchorWeekNotTheStartDecidesWhichWeeksCount() {
+        RecurringRule rule = everyOtherWeek(LocalDate.of(2026, 8, 12));
+
+        List<LocalDate> dates = RecurringRuleService.occurrences(
+                rule, LocalDate.of(2026, 8, 12), LocalDate.of(2026, 8, 23));
+
+        assertThat(dates).containsExactly(
+                LocalDate.of(2026, 8, 17), LocalDate.of(2026, 8, 21), LocalDate.of(2026, 8, 23));
+    }
+
+    @Test
+    void theNextDateOfAWeekIntervalJumpsTheOffWeek() {
+        RecurringRule rule = everyOtherWeek(LocalDate.of(2026, 8, 3));
+
+        assertThat(RecurringRuleService.nextOccurrenceAfter(rule, LocalDate.of(2026, 8, 9)))
+                .isEqualTo(LocalDate.of(2026, 8, 17));
+    }
+
+    /** slotIndex counts weeks in one go; it has to agree with walking the dates one by one. */
+    @Test
+    void slotIndexAgreesWithTheDatesAWeekIntervalGenerates() {
+        for (short every = 1; every <= 4; every++) {
+            for (int startShift = 0; startShift < 21; startShift++) {
+                RecurringRule rule = everyOtherWeek(LocalDate.of(2026, 8, 3).plusDays(startShift));
+                rule.setIntervalWeeks(every);
+                for (LocalDate date = rule.getStartDate(); date.isBefore(LocalDate.of(2026, 11, 1));
+                     date = date.plusDays(1)) {
+                    long walked = RecurringRuleService.occurrences(rule, rule.getStartDate(), date.minusDays(1)).size();
+                    assertThat(RecurringRuleService.slotIndex(rule, date))
+                            .as("every %d weeks from %s, at %s", every, rule.getStartDate(), date)
+                            .isEqualTo(walked);
+                }
+            }
+        }
     }
 }
