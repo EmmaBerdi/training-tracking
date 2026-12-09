@@ -38,6 +38,14 @@
   overflow-y: auto;
 }
 
+.kindError {
+  composes: formError from '../../styles/shared.module.scss';
+}
+
+.hint {
+  composes: formHint from '../../styles/shared.module.scss';
+}
+
 .days {
   list-style: none;
   margin: 0 0 16px;

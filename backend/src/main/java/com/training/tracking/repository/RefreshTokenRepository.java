@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,6 +26,20 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("UPDATE RefreshToken t SET t.revoked = true WHERE t.familyId = :familyId AND t.revoked = false")
     void revokeFamily(@Param("familyId") UUID familyId);
+
+    /**
+     * The account's sessions: rotation keeps exactly one live token per family, so each row is one
+     * signed-in device.
+     */
+    @Query("SELECT t FROM RefreshToken t WHERE t.user.id = :userId AND t.revoked = false AND t.expiresAt > :now "
+            + "ORDER BY t.createdAt DESC, t.id DESC")
+    List<RefreshToken> findLiveByUserId(@Param("userId") Long userId, @Param("now") Instant now);
+
+    /** Scoped to the account, so nobody can end another account's session by guessing its id. */
+    @Modifying
+    @Query("UPDATE RefreshToken t SET t.revoked = true "
+            + "WHERE t.familyId = :familyId AND t.user.id = :userId AND t.revoked = false")
+    int revokeFamilyOfUser(@Param("familyId") UUID familyId, @Param("userId") Long userId);
 
     @Modifying
     @Query("UPDATE RefreshToken t SET t.revoked = true WHERE t.user.id = :userId AND t.revoked = false")

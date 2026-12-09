@@ -1,5 +1,6 @@
 import type {
   Block,
+  BlockKind,
   BlockRef,
   Day,
   ExerciseType,
@@ -13,6 +14,7 @@ import { DayHeader } from '../DayHeader/DayHeader';
 import { WarmupSection } from '../WarmupSection/WarmupSection';
 import { BlockSection } from '../BlockSection/BlockSection';
 import { EditBar } from '../EditBar/EditBar';
+import { blockKindOf } from '../../state/blockKinds';
 import type {
   BlockActions,
   ExerciseActions,
@@ -30,6 +32,7 @@ interface DayViewProps {
   /** The plan is being edited; in edit mode otherwise, it is only shown. */
   editing: boolean;
   warmup: string[];
+  blockKinds: BlockKind[];
   log: WorkoutLog | undefined;
   warmOpen: boolean;
   onToggleWarmOpen: () => void;
@@ -78,6 +81,7 @@ export function DayView({
   mode,
   editing,
   warmup,
+  blockKinds,
   log,
   warmOpen,
   onToggleWarmOpen,
@@ -154,6 +158,7 @@ export function DayView({
         <BlockSection
           key={`${day.id}-${index}`}
           block={block}
+          kind={blockKindOf(block, blockKinds)}
           blockRef={refFor(day, index)}
           isFirst={index === 0}
           isLast={index === day.blocks.length - 1}

@@ -1,6 +1,24 @@
 export type ExerciseType = 'kg' | 'band' | 'sek' | 'bw' | 'cm' | 'm' | 'min' | 'kcal' | 'interval';
 
-export type BlockKind = 'huefte' | 'skill' | 'kraft' | 'explosiv' | 'core' | 'ausdauer';
+/** The six shared kinds; mirrors the CHECK on `block_kind.kind_key`. */
+export type BlockKindKey = 'huefte' | 'skill' | 'kraft' | 'explosiv' | 'core' | 'ausdauer';
+
+/** One of the six shared kinds, or one of the account's own, which it may rename, recolour and delete. */
+export interface BlockKind {
+  id: string;
+  /** Only on the shared kinds. */
+  key?: BlockKindKey;
+  label: string;
+  /** `#rrggbb`. */
+  color: string;
+  custom: boolean;
+}
+
+/** What creating an own kind, or renaming and recolouring one, sends. */
+export interface BlockKindInput {
+  label: string;
+  color: string;
+}
 
 export type Side = 'B' | 'L' | 'R';
 
@@ -65,7 +83,8 @@ export interface LibraryEntryInput {
   /** Never `interval`: a timer belongs to one account, so the library can't hand one out. */
   type: Exclude<ExerciseType, 'interval'>;
   uni: boolean;
-  blockKind?: BlockKind;
+  /** One of the shared kinds: an entry everyone may see can't point at one account's own. */
+  blockKind?: BlockKindKey;
   sets?: number;
   reps?: string;
   description?: string;
@@ -105,8 +124,14 @@ export interface ExerciseGroup {
   restSec?: number;
 }
 
+/**
+ * A block names its kind by `kindId`. `kind` is the shared kind's key, which the server still sends
+ * alongside and takes on its own — from a plan import, a new block, or an older copy on the device.
+ * A block of an own kind has no key.
+ */
 export interface Block {
-  kind: BlockKind;
+  kindId?: string;
+  kind?: BlockKindKey;
   name: string;
   ex: Exercise[];
   /** Sent as [] once edited, like `steps`, so the backend can tell a removed group apart. */
@@ -199,7 +224,7 @@ export type View = 'training' | 'calendar' | 'stats';
 export type PlannedSessionStatus = 'planned' | 'done' | 'skipped';
 
 /** The account states the backend stores (`user.status`), mirrored from its CHECK constraint. */
-export type UserStatus = 'invited' | 'active' | 'deactivated';
+export type UserStatus = 'invited' | 'active' | 'deactivated' | 'deletion_pending';
 
 export interface SessionType {
   id: string;
@@ -251,6 +276,8 @@ export interface RecurringRule {
   pattern: RecurrencePattern;
   weekdays?: WeekdayMask;
   intervalDays?: number;
+  /** 'weekly' only: its weekdays come round every this many weeks; absent means every week. */
+  intervalWeeks?: number;
   startDate: string;
   endDate?: string;
   planMode: PlanMode;

@@ -46,7 +46,13 @@
               "type": "kg",
               "sets": 4,
               "reps": "6–8",
-              "note": "2 min Pause, RPE 8"
+              "note": "2 min Pause, RPE 8",
+              "restSec": 120,
+              "steps": [
+                { "name": "W1", "reps": "8" },
+                { "name": "W2", "reps": "6" },
+                { "name": "W3", "sets": 5, "reps": "5" }
+              ]
             },
             {
               "name": "Bulgarian Split Squat",

@@ -42,6 +42,15 @@
   margin-top: 2px;
 }
 
+/** A full-width secondary action: outlined, so the form's `.solid` stays the main one. */
+.outline {
+  width: 100%;
+  padding: 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  font-size: 15px;
+}
+
 /** An outlined button sized to sit next to its siblings in a row. */
 .rowButton {
   flex: 1;
@@ -99,6 +108,22 @@
     color: var(--bg);
     font-weight: 650;
   }
+}
+
+/** The chip after a list of choices that adds a new one. */
+.chipAdd {
+  color: var(--mute);
+  border-style: dashed;
+  background: transparent;
+}
+
+/** A small red text button that deletes what the sheet is about. */
+.dangerLink {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 0;
+  color: var(--kraft);
+  font-size: 12.5px;
 }
 
 /** A selected chip for a choice with no activity colour of its own (a range, a measure). */

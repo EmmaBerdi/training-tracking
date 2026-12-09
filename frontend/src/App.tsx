@@ -14,6 +14,9 @@ import { ImportPlanSheet } from './components/ImportPlanSheet/ImportPlanSheet';
 import { AccountSheet } from './components/AccountSheet/AccountSheet';
 import { LogoutSheet } from './components/LogoutSheet/LogoutSheet';
 import { CalendarFeedSheet } from './components/CalendarFeedSheet/CalendarFeedSheet';
+import { HistorySheet } from './components/HistorySheet/HistorySheet';
+import { PlanExportSheet } from './components/PlanExportSheet/PlanExportSheet';
+import { DataExportSheet } from './components/DataExportSheet/DataExportSheet';
 import { AdminUsersSheet } from './components/AdminUsersSheet/AdminUsersSheet';
 import { WhatsNewSheet } from './components/WhatsNewSheet/WhatsNewSheet';
 import { EmptyTraining } from './components/EmptyTraining/EmptyTraining';
@@ -35,6 +38,9 @@ import type { TimerActions } from './components/actions';
 import { useTrainingState } from './hooks/useTrainingState';
 import { usePlannedSessions } from './hooks/usePlannedSessions';
 import { useTimers } from './hooks/useTimers';
+import { useBlockKinds } from './hooks/useBlockKinds';
+import { blockKindOf, kindUses } from './state/blockKinds';
+import { BlockKindSheet } from './components/BlockKindSheet/BlockKindSheet';
 import { useToast } from './hooks/useToast';
 import type { AccountChanges } from './auth/authContext';
 import { useAuth } from './auth/useAuth';
@@ -62,6 +68,7 @@ import {
 } from './utils/date';
 import { isOnboarded, markOnboarded } from './utils/onboarding';
 import { readInviteToken } from './utils/inviteLink';
+import { readRestoreToken } from './utils/restoreLink';
 import {
   currentVersion,
   lastSeenVersion,
@@ -93,30 +100,43 @@ const FREE_TODAY_TAB = 'today';
 export function App() {
   const { status, user, logout, updateUser } = useAuth();
   const [inviteToken, setInviteToken] = useState(() => readInviteToken(window.location.hash));
+  const [restoreToken, setRestoreToken] = useState(() => readRestoreToken(window.location.hash));
 
   // Also on `hashchange`: a link opened in a tab that already runs the app doesn't reload the page.
   // The token leaves the address bar at once, so the one-time link isn't kept in history or a
   // bookmark.
   useEffect(() => {
-    const takeInviteToken = () => {
-      const token = readInviteToken(window.location.hash);
-      if (!token) return;
-      setInviteToken(token);
+    const takeLinkToken = () => {
+      const invite = readInviteToken(window.location.hash);
+      const restore = readRestoreToken(window.location.hash);
+      if (!invite && !restore) return;
+      if (invite) setInviteToken(invite);
+      if (restore) setRestoreToken(restore);
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     };
-    takeInviteToken();
-    window.addEventListener('hashchange', takeInviteToken);
-    return () => window.removeEventListener('hashchange', takeInviteToken);
+    takeLinkToken();
+    window.addEventListener('hashchange', takeLinkToken);
+    return () => window.removeEventListener('hashchange', takeLinkToken);
   }, []);
 
-  // Ahead of any session in this browser: accepting replaces it with the invited account. Keyed so
-  // a login screen already showing starts over in invite mode instead of keeping its state.
+  // Ahead of any session in this browser: accepting or restoring replaces it with that account.
+  // Keyed so a login screen already showing starts over in the link's mode instead of keeping its
+  // state.
   if (inviteToken) {
     return (
       <AuthScreen
         key={inviteToken}
         inviteToken={inviteToken}
-        onInviteDone={() => setInviteToken(null)}
+        onLinkDone={() => setInviteToken(null)}
+      />
+    );
+  }
+  if (restoreToken) {
+    return (
+      <AuthScreen
+        key={restoreToken}
+        restoreToken={restoreToken}
+        onLinkDone={() => setRestoreToken(null)}
       />
     );
   }
@@ -153,6 +173,7 @@ function TrainingApp({
   const toast = useToast();
   const sessions = usePlannedSessions(toast.show, userId);
   const timers = useTimers(toast.show, userId);
+  const blockKinds = useBlockKinds(toast.show, userId);
   const [sheet, setSheet] = useState<SheetState>(null);
   /**
    * The timer on screen, if one is running. `sessionId` is the planned session a finished run ticks
@@ -449,7 +470,7 @@ function TrainingApp({
     deleteBlock: t.deleteBlock,
     moveBlock: t.moveBlock,
     setBlockName: t.setBlockName,
-    setBlockKind: t.setBlockKind,
+    pickKind: (ref: BlockRef) => setSheet({ type: 'blockKind', ref }),
     setGroupRest: t.setGroupRest,
   };
 
@@ -564,7 +585,10 @@ function TrainingApp({
         onOpenAccount={() => setSheet({ type: 'account' })}
         onReopenIntro={() => leaveEditing(() => setIntroStage('welcome'))}
         onOpenWhatsNew={openWhatsNew}
+        onOpenHistory={() => setSheet({ type: 'history' })}
         onOpenCalendarFeed={() => setSheet({ type: 'calendarFeed' })}
+        onExportPlans={() => setSheet({ type: 'planExport' })}
+        onExportData={() => setSheet({ type: 'dataExport' })}
         onManageUsers={admin ? () => setSheet({ type: 'adminUsers' }) : undefined}
         unsynced={t.syncStatus === SYNC_STATUS.pending}
         onLogout={() => leaveEditing(() => setSheet({ type: 'logout' }))}
@@ -582,6 +606,11 @@ function TrainingApp({
             days={t.plan.days}
             onSelectDay={(date) => setSheet({ type: 'addSession', date })}
             onSelectSession={(session) => setSheet({ type: 'sessionDetail', session })}
+            onMoveSession={(session, date) => {
+              // A one-off just moves; a series first asks whether the rest of it moves along.
+              if (session.ruleId == null) void sessions.reschedule(session.id, date, session.time);
+              else setSheet({ type: 'sessionDetail', session, moveTo: date });
+            }}
           />
         ) : t.day ? (
           <DayView
@@ -590,6 +619,7 @@ function TrainingApp({
             mode={mode}
             editing={t.draft !== null}
             warmup={t.plan.warmup}
+            blockKinds={blockKinds.kinds}
             log={t.log}
             warmOpen={t.open === 'warm'}
             onToggleWarmOpen={() => t.setOpen(t.open === 'warm' ? null : 'warm')}
@@ -708,8 +738,10 @@ function TrainingApp({
             <ImportPlanSheet
               types={sessions.types}
               onAddType={sessions.addSessionType}
-              onImport={(imported, typeFor) => {
-                const days = toDays(imported, typeFor);
+              kinds={blockKinds.kinds}
+              onAddKind={blockKinds.saveKind}
+              onImport={(imported, typeFor, kindFor) => {
+                const days = toDays(imported, typeFor, kindFor);
                 t.importDays(days, imported.warmup);
                 setEditDayId(days[0].id);
                 setMode('edit');
@@ -762,6 +794,7 @@ function TrainingApp({
               type={typeById.get(sheet.session.sessionTypeId)}
               day={t.plan.days.find((d) => d.id === sheet.session.dayId)}
               days={t.plan.days}
+              moveTo={sheet.moveTo}
               onReschedule={async (date, time, scope) => {
                 if (await sessions.reschedule(sheet.session.id, date, time, scope)) closeSheet();
               }}
@@ -945,6 +978,21 @@ function TrainingApp({
               onPasswordChanged={() =>
                 signOut('Passwort geändert — bitte mit dem neuen Passwort anmelden.')
               }
+              settled={t.settled}
+              onExportPlans={() => setSheet({ type: 'planExport' })}
+              onExportData={() => setSheet({ type: 'dataExport' })}
+              onReset={() => {
+                // Plans, calendar, timers, kinds and library each sit in a hook of their own and in
+                // the device's copy; starting the app afresh empties them all at once.
+                void forgetUser(userId).then(() => window.location.reload());
+              }}
+              onDeleted={() => {
+                // Unlike signOut, always: the form waited for every edit to reach the server.
+                void forgetUser(userId);
+                onLogout(
+                  'Konto gelöscht. Mit dem Link aus der E-Mail kannst du es 7 Tage lang wiederherstellen.',
+                );
+              }}
               onClose={closeSheet}
             />
           )}
@@ -958,7 +1006,55 @@ function TrainingApp({
             />
           )}
 
+          {sheet.type === 'history' && (
+            <HistorySheet plan={t.plan} logs={t.logs} types={sessions.types} />
+          )}
+
           {sheet.type === 'calendarFeed' && <CalendarFeedSheet onClose={closeSheet} />}
+
+          {sheet.type === 'planExport' && (
+            <PlanExportSheet
+              days={t.plan.days}
+              settled={t.settled}
+              unsavedDraft={t.draftChanged}
+              onClose={closeSheet}
+            />
+          )}
+
+          {sheet.type === 'dataExport' && (
+            <DataExportSheet
+              plan={t.plan}
+              logs={t.logs}
+              types={sessions.types}
+              kinds={blockKinds.kinds}
+              unsavedDraft={t.draftChanged}
+              onClose={closeSheet}
+            />
+          )}
+
+          {sheet.type === 'blockKind' &&
+            (() => {
+              const block = t.plan.days.find((d) => d.id === sheet.ref.dayId)?.blocks[
+                sheet.ref.index
+              ];
+              if (!block) return null;
+              // The server refuses to delete a kind its saved plans use; the plan being edited
+              // may use it without the server knowing, so both count.
+              const savedDay = t.draft?.original.day;
+              const days = savedDay ? [...t.plan.days, savedDay] : t.plan.days;
+              return (
+                <BlockKindSheet
+                  kinds={blockKinds.kinds}
+                  current={blockKindOf(block, blockKinds.kinds)}
+                  blockName={block.name}
+                  onPick={(kind) => t.setBlockKind(sheet.ref, kind)}
+                  onSave={blockKinds.saveKind}
+                  onDelete={blockKinds.removeKind}
+                  usesOf={(kind) => kindUses(days, kind)}
+                  onClose={closeSheet}
+                />
+              );
+            })()}
 
           {sheet.type === 'adminUsers' && (
             <AdminUsersSheet currentUserId={userId} onError={toast.show} onClose={closeSheet} />

@@ -28,8 +28,8 @@ export function urlTemplate(url: string): string {
 
 /**
  * The only span attributes that leave the browser. The instrumentations also record the full URL
- * (query string, the `#invite=` token of the document) and the user agent; anything not listed
- * here is dropped, so a new attribute in an SDK update can't slip through unnoticed.
+ * (query string, the `#invite=` or `#restore=` token of the document) and the user agent; anything
+ * not listed here is dropped, so a new attribute in an SDK update can't slip through unnoticed.
  */
 const SPAN_ATTRIBUTE_ALLOW_LIST = new Set([
   'http.request.method',

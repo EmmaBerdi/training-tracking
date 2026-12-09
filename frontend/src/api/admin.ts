@@ -12,6 +12,8 @@ export interface AdminUser {
   lastLoginAt: string | null;
   /** When the newest invitation runs out, for an account still invited. */
   invitationExpiresAt: string | null;
+  /** When an account its owner deleted is removed for good; otherwise null. */
+  deletionDueAt: string | null;
 }
 
 /**

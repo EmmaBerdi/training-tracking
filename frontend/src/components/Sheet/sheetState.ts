@@ -27,7 +27,8 @@ export type SheetState =
   | { type: 'importPlan' }
   | { type: 'editPlan'; day: Day }
   | { type: 'addSession'; date: string }
-  | { type: 'sessionDetail'; session: PlannedSession }
+  /** `moveTo` is the day a series occurrence was dragged to, still waiting for its scope. */
+  | { type: 'sessionDetail'; session: PlannedSession; moveTo?: string }
   | { type: 'todayPlan' }
   /**
    * The rule is loaded before the sheet opens, so the form can start out filled in. `from` is the
@@ -36,7 +37,12 @@ export type SheetState =
   | { type: 'editSeries'; rule: RecurringRule; from: string }
   | { type: 'account' }
   | { type: 'logout' }
+  | { type: 'history' }
   | { type: 'calendarFeed' }
+  | { type: 'planExport' }
+  | { type: 'dataExport' }
+  /** Picking the kind of the block at `ref`, and managing the user's own kinds. */
+  | { type: 'blockKind'; ref: BlockRef }
   | { type: 'adminUsers' }
   /** With `link`, opened from an exercise's picker: a new timer goes straight onto that exercise. */
   | { type: 'timers'; link?: { ref: BlockRef; exId: string } }

@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +24,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("select count(u) > 0 from User u where lower(u.email) = :email")
     boolean existsByNormalizedEmail(String email);
+
+    @Query("select count(u) from User u where u.admin = true and u.status = :status and u.id <> :id")
+    long countAdminsByStatusExcept(String status, Long id);
+
+    List<User> findAllByStatusAndDeletionDueAtLessThanEqual(String status, Instant now);
 
     /** Holds the row until the transaction ends, so one user's saves run one after another. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

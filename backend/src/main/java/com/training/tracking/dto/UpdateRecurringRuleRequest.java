@@ -21,6 +21,7 @@ public record UpdateRecurringRuleRequest(
         @NotBlank String pattern,
         Integer weekdays,
         Integer intervalDays,
+        Integer intervalWeeks,
         String from,
         String endDate,
         String planMode,

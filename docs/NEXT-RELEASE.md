@@ -49,7 +49,7 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
 
 ### The app
 
-- [ ] The backend log of the deploy shows changesets `018` to `026` ran, and
+- [ ] The backend log of the deploy shows changesets `018` to `028` ran, and
   `Exercise library: 876 added, 0 updated, 0 removed` with no `Exercise library import failed`.
   The next restart logs no `Exercise library:` line at all.
 - [ ] `$COMPOSE ps` shows backend, otel-collector and log-agent `(healthy)`.
@@ -77,13 +77,23 @@ in `deploy/.env` and remove them once it runs. Browser telemetry is on by defaul
   another device. The warm-up chips keep their values, and the statistics show only the working
   set.
 - [ ] Block kinds (changeset `026`): every block of every plan still shows its kind and colour,
-  and editing a plan's block and saving works on a device that hasn't reloaded the app yet.
+  and editing a plan's block and saving works on a device that hasn't reloaded the app yet. Then,
+  after reloading, make an own kind in a block's kind picker, give the block it and save: another
+  device shows the block in the new colour, and the plan PDF names the kind.
 - [ ] Rest timer: give an exercise "Pause nach jedem Satz" of 60 s and log its first set on the
   iPhone. The rest bar counts down and beeps; after its last set it does not start.
 - [ ] Plan PDF: export every plan with all options once. In Explore → Tempo the
   `POST /api/plans/export` span shows how long the Pi took to render; note it and the backend's
   memory afterwards (`ps -o rss= …` as above) in `measurements/backend.md`. The backend log has no
   `com.openhtmltopdf` or `FileSystemFontProvider` line.
+- [ ] Angemeldete Geräte: Konto → "Angemeldete Geräte" shows the iPhone as "Dieses Gerät". The
+  other devices show their browser once they have opened the app after the deploy. "Abmelden" on
+  the Mac: within 15 minutes it asks for the password.
+- [ ] Konto löschen, with a second account made for it: delete it under Konto → "Konto löschen".
+  The mail "Konto wird gelöscht" arrives, and logging in with the old password fails. The link in
+  the mail opens "Konto wiederherstellen"; a new password signs in with the data still there. Delete
+  it again and leave it: Benutzer verwalten shows "Löschung am …", and a week later the account is
+  gone (or delete it there right away).
 
 ### Observability
 

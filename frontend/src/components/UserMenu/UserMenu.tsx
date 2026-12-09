@@ -8,7 +8,10 @@ interface UserMenuProps {
   onOpenAccount: () => void;
   onReopenIntro: () => void;
   onOpenWhatsNew: () => void;
+  onOpenHistory: () => void;
   onOpenCalendarFeed: () => void;
+  onExportPlans: () => void;
+  onExportData: () => void;
   /** Only given to admins; without it the entry doesn't show. */
   onManageUsers?: () => void;
   onLogout: () => void;
@@ -20,7 +23,10 @@ export function UserMenu({
   onOpenAccount,
   onReopenIntro,
   onOpenWhatsNew,
+  onOpenHistory,
   onOpenCalendarFeed,
+  onExportPlans,
+  onExportData,
   onManageUsers,
   onLogout,
 }: UserMenuProps) {
@@ -88,9 +94,28 @@ export function UserMenu({
             type="button"
             role="menuitem"
             className={styles.item}
+            onClick={run(onOpenHistory)}
+          >
+            Verlauf
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
             onClick={run(onOpenCalendarFeed)}
           >
             Kalender abonnieren
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.item}
+            onClick={run(onExportPlans)}
+          >
+            Pläne als PDF
+          </button>
+          <button type="button" role="menuitem" className={styles.item} onClick={run(onExportData)}>
+            Daten exportieren
           </button>
           {onManageUsers && (
             <button

@@ -1,9 +1,11 @@
 package com.training.tracking.service;
 
+import com.training.tracking.domain.AccountRestoreToken;
 import com.training.tracking.domain.EmailChangeRequest;
 import com.training.tracking.domain.PasswordResetToken;
 import com.training.tracking.domain.RefreshToken;
 import com.training.tracking.domain.User;
+import com.training.tracking.repository.AccountRestoreTokenRepository;
 import com.training.tracking.repository.EmailChangeRequestRepository;
 import com.training.tracking.repository.PasswordResetTokenRepository;
 import com.training.tracking.repository.RefreshTokenRepository;
@@ -39,6 +41,9 @@ class TokenCleanupTest {
 
     @Autowired
     private EmailChangeRequestRepository emailChangeRequestRepository;
+
+    @Autowired
+    private AccountRestoreTokenRepository restoreTokenRepository;
 
     @Autowired
     private MeterRegistry meterRegistry;
@@ -96,7 +101,7 @@ class TokenCleanupTest {
     void countsWhatItDeletesByKind() {
         assertThat(meterRegistry.find(TokenCleanup.METRIC).counters())
                 .extracting(counter -> counter.getId().getTag(TokenCleanup.KIND))
-                .containsExactlyInAnyOrder("refresh_token", "reset_code", "email_change");
+                .containsExactlyInAnyOrder("refresh_token", "reset_code", "email_change", "account");
         User user = user("cleanup-metric@example.com");
         Instant longAgo = Instant.now().minus(Duration.ofDays(2));
         refreshToken(user, longAgo, false);
@@ -115,6 +120,25 @@ class TokenCleanupTest {
         assertThat(deleted(TokenCleanup.EMAIL_CHANGE)).isGreaterThanOrEqualTo(emailChanges + 1);
     }
 
+    @Test
+    void removesAccountsWhoseDeletionIsDueWithTheirDataAndKeepsTheOthers() {
+        Instant now = Instant.now();
+        User due = pendingDeletion("cleanup-due@example.com", now.minus(Duration.ofMinutes(1)));
+        refreshToken(due, now.plus(Duration.ofDays(10)), true);
+        restoreToken(due, due.getDeletionDueAt());
+        User waiting = pendingDeletion("cleanup-waiting@example.com", now.plus(Duration.ofDays(1)));
+        User active = user("cleanup-active@example.com");
+        double accounts = deleted(TokenCleanup.ACCOUNT);
+
+        tokenCleanup.purge();
+
+        assertFalse(userRepository.existsById(due.getId()));
+        assertThat(restoreTokenRepository.findAll()).noneMatch(token -> token.getUserId().equals(due.getId()));
+        assertTrue(userRepository.existsById(waiting.getId()));
+        assertTrue(userRepository.existsById(active.getId()));
+        assertThat(deleted(TokenCleanup.ACCOUNT)).isGreaterThanOrEqualTo(accounts + 1);
+    }
+
     private double deleted(String kind) {
         return meterRegistry.get(TokenCleanup.METRIC).tag(TokenCleanup.KIND, kind).counter().count();
     }
@@ -125,6 +149,25 @@ class TokenCleanupTest {
         user.setPasswordHash("unused");
         user.setCreatedAt(Instant.now());
         return userRepository.save(user);
+    }
+
+    private User pendingDeletion(String email, Instant dueAt) {
+        User user = new User();
+        user.setEmail(email);
+        user.setPasswordHash("unused");
+        user.setCreatedAt(Instant.now());
+        user.setStatus(User.STATUS_DELETION_PENDING);
+        user.setDeletionDueAt(dueAt);
+        return userRepository.save(user);
+    }
+
+    private void restoreToken(User user, Instant expiresAt) {
+        AccountRestoreToken token = new AccountRestoreToken();
+        token.setUserId(user.getId());
+        token.setTokenHash(UUID.randomUUID().toString());
+        token.setExpiresAt(expiresAt);
+        token.setCreatedAt(Instant.now());
+        restoreTokenRepository.save(token);
     }
 
     private Long refreshToken(User user, Instant expiresAt, boolean revoked) {

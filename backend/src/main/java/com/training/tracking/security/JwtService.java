@@ -25,6 +25,8 @@ import java.util.UUID;
 @Service
 public class JwtService {
 
+    private static final String SESSION_CLAIM = "sid";
+
     private final SecretKey signingKey;
     private final Duration accessTokenTtl;
     private final Duration refreshTokenTtl;
@@ -41,16 +43,25 @@ public class JwtService {
         this.maxSessionLifetime = Duration.parse(maxSessionLifetime);
     }
 
-    /** What a valid access token says: whose it is, by the account's external id, and its email. */
-    public record AccessToken(UUID userExternalId, String email) {
+    /**
+     * What a valid access token says: whose it is, by the account's external id, its email, and the
+     * session (refresh-token family) it was issued for — null in tokens from before sessions were
+     * listed.
+     */
+    public record AccessToken(UUID userExternalId, String email, UUID sessionId) {
     }
 
-    /** The subject is the external id: a JWT is only signed, so the client can read everything in it. */
-    public String generateAccessToken(UUID userExternalId, String email) {
+    /**
+     * The subject is the external id: a JWT is only signed, so the client can read everything in it.
+     * The session id lets calls outside /api/auth, which never see the refresh cookie, tell which
+     * session is the caller's own.
+     */
+    public String generateAccessToken(UUID userExternalId, String email, UUID sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(userExternalId.toString())
                 .claim("email", email)
+                .claim(SESSION_CLAIM, sessionId.toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(signingKey)
@@ -70,7 +81,9 @@ public class JwtService {
             var jws = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token);
             UUID userExternalId = UUID.fromString(jws.getPayload().getSubject());
             String email = jws.getPayload().get("email", String.class);
-            return Optional.of(new AccessToken(userExternalId, email));
+            String sessionId = jws.getPayload().get(SESSION_CLAIM, String.class);
+            return Optional.of(new AccessToken(userExternalId, email,
+                    sessionId == null ? null : UUID.fromString(sessionId)));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

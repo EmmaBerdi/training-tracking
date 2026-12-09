@@ -1,5 +1,5 @@
 import type {
-  BlockKind,
+  BlockKindKey,
   Effort,
   ExerciseType,
   LibraryEntryInput,
@@ -78,10 +78,15 @@ export const MAX_LEN = {
   note: 2000,
   desc: 20000,
   warmup: 500,
+  /** A progression step's name, its hint and its target value. */
+  stepName: 32,
+  stepText: 500,
+  stepTarget: 64,
   /** A logged set's value; mirrors `StateService.MAX_VALUE_LENGTH`. */
   value: 64,
   sessionTypeLabel: 64,
   sessionTypeIcon: 32,
+  blockKindLabel: 64,
   /** A planned session's or series' note; mirrors `CreatePlannedSessionRequest.MAX_NOTES`. */
   sessionNotes: 2000,
   /** An account's address or display name. */
@@ -129,8 +134,11 @@ export const EFFORTS = Object.keys(EFFORT_LABEL) as Effort[];
 /** Progression steps one exercise can carry; mirrors `ExerciseDto.MAX_STEPS` on the backend. */
 export const MAX_STEPS = 20;
 
-/** Block kinds and their labels; the keys mirror the CHECK constraint on `block.kind`. */
-export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
+/**
+ * The shared kinds' labels, for what names them by key — the library, plan import — and for a block
+ * shown before the kinds have loaded. They can't be renamed, so these stay the server's.
+ */
+export const BLOCK_KIND_LABEL: Record<BlockKindKey, string> = {
   huefte: 'Hüfte',
   skill: 'Skill',
   kraft: 'Kraft',
@@ -138,6 +146,19 @@ export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
   core: 'Core',
   ausdauer: 'Ausdauer',
 };
+
+/** Colours offered for an own kind: the shared kinds' and a few more; any other can be picked. */
+export const BLOCK_KIND_COLORS = [
+  '#f2c14e',
+  '#5b9bc9',
+  '#c6493e',
+  '#4e9e6a',
+  '#c08040',
+  '#a974c9',
+  '#4fb3b0',
+  '#d46a92',
+  '#8a8a94',
+];
 
 /** A button in the bottom bar: the two training modes, then the other views. */
 export type NavTarget = Mode | Exclude<View, 'training'>;
@@ -174,6 +195,7 @@ export const USER_STATUS = {
   invited: 'invited',
   active: 'active',
   deactivated: 'deactivated',
-} as const satisfies Record<UserStatus, UserStatus>;
+  deletionPending: 'deletion_pending',
+} as const satisfies Record<string, UserStatus>;
 
-export const BLOCK_KINDS = Object.keys(BLOCK_KIND_LABEL) as BlockKind[];
+export const BLOCK_KINDS = Object.keys(BLOCK_KIND_LABEL) as BlockKindKey[];

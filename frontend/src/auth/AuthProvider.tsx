@@ -78,6 +78,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [start],
   );
 
+  const restoreAccount = useCallback(
+    async (token: string, newPassword: string) =>
+      start(await authClient.restoreAccount(token, newPassword)),
+    [start],
+  );
+
   const logout = useCallback(
     (nextNotice?: string) => {
       clearTokens();
@@ -99,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ status, user, notice, login, acceptInvitation, logout, updateUser }}
+      value={{ status, user, notice, login, acceptInvitation, restoreAccount, logout, updateUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -52,6 +52,11 @@ export interface StateSync<T> {
   edit: (value: T) => void;
   /** Tries the pending edits again, unless the last refusal was one that retrying won't fix. */
   retry: () => void;
+  /**
+   * Sends what is pending and resolves once no save is running: `true` when the server has every
+   * edit, `false` when some are still only on the device.
+   */
+  settled: () => Promise<boolean>;
   /** Stops writing to the device, so nothing is stored after its data was forgotten. */
   dispose: () => void;
 }
@@ -66,6 +71,7 @@ export function createStateSync<T>(deps: StateSyncDeps<T>, initial: SyncSnapshot
   let running = false;
   let disposed = false;
   let stuck = false;
+  let waiting: ((synced: boolean) => void)[] = [];
 
   const store = () => {
     if (!disposed) deps.store({ base, revision, local });
@@ -107,6 +113,9 @@ export function createStateSync<T>(deps: StateSyncDeps<T>, initial: SyncSnapshot
     }
     running = false;
     deps.onStatus(local === null ? SYNC_STATUS.synced : SYNC_STATUS.pending);
+    const done = waiting;
+    waiting = [];
+    done.forEach((resolve) => resolve(local === null));
   }
 
   store();
@@ -121,6 +130,11 @@ export function createStateSync<T>(deps: StateSyncDeps<T>, initial: SyncSnapshot
     },
     retry() {
       if (!stuck) void drain();
+    },
+    settled() {
+      if (!stuck) void drain();
+      if (!running) return Promise.resolve(local === null);
+      return new Promise((resolve) => waiting.push(resolve));
     },
     dispose() {
       disposed = true;

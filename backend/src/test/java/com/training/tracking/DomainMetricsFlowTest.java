@@ -166,7 +166,7 @@ class DomainMetricsFlowTest {
                 .hasSize(Mailer.Kind.values().length * 2)
                 .allSatisfy(timer -> assertThat(tagKeys(timer)).containsExactlyInAnyOrder("kind", "outcome"))
                 .extracting(timer -> timer.getId().getTag("kind"))
-                .containsOnly("reset", "invitation", "email_change", "email_change_notice");
+                .containsOnly("reset", "invitation", "email_change", "email_change_notice", "account_deletion");
     }
 
     private long saves(String outcome) {

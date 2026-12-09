@@ -1,6 +1,6 @@
 import type { WorkoutLog } from '../../types';
 import { MAX_LEN } from '../../data/constants';
-import { blockAccent } from '../../utils/cssVar';
+import { colorAccent } from '../../utils/cssVar';
 import type { WarmupActions } from '../actions';
 import styles from './WarmupSection.module.scss';
 
@@ -32,7 +32,7 @@ export function WarmupSection({
   return (
     <div className={styles.warmup}>
       <button type="button" className={styles.toggle} onClick={onToggleOpen} aria-expanded={open}>
-        <span className={styles.accentBar} style={blockAccent('explosiv')} />
+        <span className={styles.accentBar} style={colorAccent('var(--explosiv)')} />
         <span className={styles.blockTitle}>Aufwärmen</span>
         <span className={styles.blockMeta}>
           {logging ? `${doneCount}/${items.length}` : items.length}

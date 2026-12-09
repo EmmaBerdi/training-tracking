@@ -21,6 +21,8 @@ public class User {
     public static final String STATUS_ACTIVE = "active";
     /** Switched off by an admin: can't log in, but its data is kept. */
     public static final String STATUS_DEACTIVATED = "deactivated";
+    /** Deleted by its owner: locked, and removed with its data once {@link #deletionDueAt} has passed. */
+    public static final String STATUS_DELETION_PENDING = "deletion_pending";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,6 +53,10 @@ public class User {
 
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
+
+    /** Set exactly while the account is {@link #STATUS_DELETION_PENDING}. */
+    @Column(name = "deletion_due_at")
+    private Instant deletionDueAt;
 
     /** Bumped by every save of the plan and logs; see StateService#saveState. */
     @Column(name = "state_revision", nullable = false)
@@ -83,6 +89,9 @@ public class User {
 
     public Instant getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
+
+    public Instant getDeletionDueAt() { return deletionDueAt; }
+    public void setDeletionDueAt(Instant deletionDueAt) { this.deletionDueAt = deletionDueAt; }
 
     public long getStateRevision() { return stateRevision; }
     public void setStateRevision(long stateRevision) { this.stateRevision = stateRevision; }

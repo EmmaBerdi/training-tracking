@@ -15,6 +15,7 @@ function user(overrides: Partial<AdminUser>): AdminUser {
     createdAt: '2026-11-01T12:00:00Z',
     lastLoginAt: null,
     invitationExpiresAt: null,
+    deletionDueAt: null,
     ...overrides,
   };
 }
@@ -56,5 +57,10 @@ describe('userSummary', () => {
       'Jonas · Aktiv · zuletzt 18.11.2026',
     );
     expect(userSummary(user({ status: 'deactivated' }))).toBe('Deaktiviert');
+  });
+
+  it('says when an account its owner deleted goes for good', () => {
+    const pending = user({ status: 'deletion_pending', deletionDueAt: '2026-11-27T12:00:00Z' });
+    expect(userSummary(pending)).toBe('Löschung am 27.11.2026');
   });
 });

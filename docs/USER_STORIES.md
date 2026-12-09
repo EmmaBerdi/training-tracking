@@ -4,7 +4,7 @@ What this app is supposed to do, told as real situations rather than a feature l
 reviewing how comparable apps solve the same problems (see [Competitive notes](#competitive-notes))
 and after an interview with the product owner (see [Decisions](#decisions)).
 
-Status legend: ✅ built · 🟡 partly built · 🔴 missing
+Each story's heading ends with its status: (built), (partly built) or (missing).
 
 Migration names like V4 or V7 below are the Flyway migrations the schema started with; they were
 folded into the first Liquibase changeset, `001-init-schema.sql`. Later schema changes are numbered
@@ -24,7 +24,7 @@ used to fail: he got Emma's pistol-squat program handed to him on signup.
 
 ## E1 — Account and first run
 
-### US-1.1 Get invited and land in my own empty app ✅
+### US-1.1 Get invited and land in my own empty app (built)
 
 > An admin invites Jonas by mail. He opens the link, sets a password, and is in.
 
@@ -41,11 +41,11 @@ repeated on every day.
 
 **Acceptance criteria**
 - A new account has **no** workout plans and **no** planned sessions.
-- Nothing in the app restores the pistol program; a reset, if one returns (US-7.2), clears to empty.
+- Nothing in the app restores the pistol program; starting over (US-7.2) clears to empty.
 - Nothing in `frontend/src/data/plan.ts` describes one specific person's training.
 - Emma's existing plan is untouched — it lives in Postgres, not in the seed.
 
-### US-1.2 Get told how the app works, once ✅
+### US-1.2 Get told how the app works, once (built)
 
 > Jonas' app is empty. Instead of guessing, he gets a short welcome that says what the app is for,
 > then a tour that points at the real screens.
@@ -67,7 +67,7 @@ This replaced an earlier three-step setup wizard that wrote recurring rules.
   (once or as a series), and that an activity like Laufen needs no workout plan.
 - Re-runnable on demand from the user menu ("Einführung nochmal ansehen").
 
-### US-1.3 Log out on a shared device ✅
+### US-1.3 Log out on a shared device (built)
 
 > Emma hands her tablet to a friend and logs out first.
 
@@ -75,7 +75,7 @@ Built (`UserMenu` → „Abmelden“ → `LogoutSheet`). It asks first, and offe
 which also ends every other device's session (`POST /api/account/logout-all`). Tokens cleared,
 back to `AuthScreen`.
 
-### US-1.4 Get back in after forgetting my password ✅
+### US-1.4 Get back in after forgetting my password (built)
 
 > Jonas forgot his password, taps "Passwort vergessen?", gets a code by mail and sets a new one.
 
@@ -84,14 +84,14 @@ the reset he is sent back to the login screen and logs in with the new password;
 device is logged out. The code arrives as an HTML mail sent through Proton SMTP (`MAIL_*`, see
 `docs/DEPLOY-PI.md`).
 
-### US-1.5 Change my password ✅
+### US-1.5 Change my password (built)
 
 > Emma wants a new password without going through her mail.
 
 "Passwort ändern" on the Konto page asks for the current and the new password, then logs out every
 device, this one included.
 
-### US-1.6 Change my email address ✅
+### US-1.6 Change my email address (built)
 
 > Jonas switches mail providers and wants to log in with his new address from now on.
 
@@ -100,7 +100,7 @@ for the 6-digit code mailed to the new address (`EmailChangeService`, `email_cha
 stays logged in, the menu shows the new address, and the old address gets a notice that it was
 replaced. Without the code nothing changes; an address another account uses is refused.
 
-### US-1.7 Find out what changed ✅
+### US-1.7 Find out what changed (built)
 
 > After an update, Emma wants to know what is new before she goes looking.
 
@@ -109,7 +109,7 @@ Built (#8, #9): after a release the app opens once on its GitHub release notes (
 user menu shows the last few releases again, and the menu shows the running version. A brand-new
 account starts current and sees no news.
 
-### US-1.8 My account in one place ✅
+### US-1.8 My account in one place (built)
 
 > Emma wants to see and change her name, address and password without hunting through the menu.
 
@@ -117,18 +117,38 @@ Built (#150): the top of the user menu shows her name (or her address, without o
 Konto page (`AccountSheet`). There she edits her name in place (`PUT /api/account/display-name`);
 address and password open their forms (US-1.5, US-1.6) and come back to the page.
 
+### US-1.9 See where I am signed in (built)
+
+> Jonas logged in on a friend's laptop once and wants to sign that one out, not his phone too.
+
+"Angemeldete Geräte" on the Konto page lists every signed-in device with its browser, when it was
+last active and since when it is signed in; this device is marked and has no button. "Abmelden"
+signs another device out at its next refresh, while "Überall abmelden" (US-1.3) stays for all at
+once. Built (#30): `SessionsForm`, `GET`/`DELETE /api/account/sessions`.
+
+### US-1.10 Delete my account (built)
+
+> Emma stops using the app and wants her data gone, without asking anyone.
+
+"Konto löschen" on the Konto page asks for her password and a confirmation, and offers to save her
+plans as a PDF first (US-4.11). The account is locked and every device signed out at once; 7 days
+later it is removed with all its plans, logs and photos. Until then a mail to her address has a link
+that brings it back under a new password, in case it wasn't her. The last admin can't delete their
+account. Built (#30): `DeleteAccountForm`, `DELETE /api/account`, and the restore screen behind
+`#restore=` (`AuthScreen`).
+
 ---
 
 ## E2 — Planning: the calendar
 
-### US-2.1 See the month at a glance ✅
+### US-2.1 See the month at a glance (built)
 
 > Sunday evening. Emma opens the calendar and sees the week ahead: colored pills per day.
 
 Built (`CalendarView`, 6×7 grid, Monday-first, pills tinted per session type, done/skipped dimmed,
 month navigation, "Heute").
 
-### US-2.2 Plan a single session on a day ✅
+### US-2.2 Plan a single session on a day (built)
 
 > Emma is invited bouldering on Thursday. She taps the 27th, picks "Bouldern", saves.
 
@@ -140,14 +160,14 @@ on creation; it has a time field now, and pills show it.
 - The add sheet has an optional time field, sent on create.
 - Calendar pills show the time when one is set, ordered by time within the day.
 
-### US-2.3 Move a session that did not fit ✅
+### US-2.3 Move a session that did not fit (built)
 
 > It rained Monday morning. Emma opens the session and moves it to Tuesday.
 
 Built (`SessionDetailSheet` → `onReschedule`, optimistic update, rollback on failure).
 Interacts with recurrence — see US-2.6.
 
-### US-2.4 Tick a session off, or admit I skipped it ✅
+### US-2.4 Tick a session off, or admit I skipped it (built)
 
 > Emma got back from her run and marks it "gemacht".
 
@@ -165,12 +185,12 @@ session being logged is known only to the view.
   automatically, once, without stealing a manual "skipped".
 - Manual override still wins: marking "skipped" stays skipped.
 
-### US-2.5 Delete a session ✅
+### US-2.5 Delete a session (built)
 
 Built (`removeSession`, optimistic with rollback). An occurrence of a series asks for the scope
 first (US-2.7).
 
-### US-2.6 Set up a rhythm, not 30 single entries ✅
+### US-2.6 Set up a rhythm, not 30 single entries (built)
 
 > Emma wants: every Monday and Thursday, gym; every third day, mobility. She sets it up once.
 
@@ -182,7 +202,7 @@ Hevy and Strong instead keep *routines* reusable and let you schedule them.
 
 **Acceptance criteria**
 - A rule carries: activity type, optional workout plan, optional time, and a pattern —
-  either **weekly on chosen weekdays** or **every N days**.
+  either **weekly on chosen weekdays** (optionally only every N weeks) or **every N days**.
 - Start date, optional end date; open-ended is allowed and renders indefinitely into future months.
 - Occurrences appear in the calendar visually identical to single sessions, with a subtle
   repeat marker.
@@ -195,7 +215,7 @@ Hevy and Strong instead keep *routines* reusable and let you schedule them.
   rhythm and the plan assignment are edited through `PUT /api/recurring-rules/{id}`, which splits
   the series at the chosen date exactly like a scope=future edit.
 
-### US-2.7 Change one occurrence without wrecking the series ✅
+### US-2.7 Change one occurrence without wrecking the series (built)
 
 > Emma moves *this* Monday's gym session to Tuesday because of a dentist appointment. Next Monday
 > must stay Monday.
@@ -223,14 +243,14 @@ already generated before it keep the old pattern.
   carrying: *verfallen lassen* (the missed date keeps its cycle step, later dates are untouched) or
   *nachholen* (the missed plan moves to the next date and the rest slides one step along).
 
-### US-2.8 Recurrence, but the plan changes over time ✅
+### US-2.8 Recurrence, but the plan changes over time (built)
 
 > After eight weeks Emma swaps the Monday plan from "Aufbau" to "Intensiv".
 
 Falls out of US-2.7: edit the rule, choose "alle künftigen Termine", done. Explicitly *not* in
 scope: periodized multi-week programs that progress weights automatically (Hevy Trainer territory).
 
-### US-2.9 See my training in the calendar I already use ✅
+### US-2.9 See my training in the calendar I already use (built)
 
 > Emma wants Thursday's bouldering next to her work meetings, in Proton Calendar.
 
@@ -240,7 +260,7 @@ is shown once; a new one replaces it, and „Abo beenden“ revokes it. The feed
 180 ahead, gives timed sessions an hour, carries notes and leaves skipped sessions out. Read-only:
 nothing edited in the other calendar comes back.
 
-### US-2.10 Today, a different workout ✅
+### US-2.10 Today, a different workout (built)
 
 > Emma's series has Beine today, but she wants to do her Mobility plan instead — just today.
 
@@ -261,7 +281,7 @@ by type, while today's month is on screen.
 
 ## E3 — Activity types
 
-### US-3.1 Pick from sensible activities out of the box ✅
+### US-3.1 Pick from sensible activities out of the box (built)
 
 > Jonas expects "Laufen" to already exist. It does — but it is called "Jogging".
 
@@ -276,13 +296,13 @@ directly.
 - Renaming is a migration on the global rows only; user-created types are untouched, and existing
   planned sessions keep pointing at the same ids.
 
-### US-3.2 Add my own activity with its own color ✅
+### US-3.2 Add my own activity with its own color (built)
 
 > Emma starts climbing outdoors and adds "Klettern" in pink.
 
 Built (`AddSessionSheet` → "+ Neu", label + color + optional icon, per-user, unique per user).
 
-### US-3.3 Clean up an activity I no longer use ✅
+### US-3.3 Clean up an activity I no longer use (built)
 
 > Emma stopped swimming and wants "Schwimmen" out of her chip row.
 
@@ -299,7 +319,7 @@ undeletable (`custom: false`).
 
 ## E4 — Workout plans
 
-### US-4.1 Create a workout plan for an activity ✅
+### US-4.1 Create a workout plan for an activity (built)
 
 > Emma creates "Oberkörper" and attaches it to "Kraft". Jonas never opens this screen.
 
@@ -317,7 +337,7 @@ from another type stays listed, so opening an older entry never silently drops i
   (Laufen) never ask.
 - `slot` is dropped in favour of the session time.
 
-### US-4.2 Several plans under one activity ✅
+### US-4.2 Several plans under one activity (built)
 
 > "Gym" is not one workout. Emma has Oberkörper, Unterkörper and Ganzkörper, all Gym.
 
@@ -332,16 +352,17 @@ show the pinned plan's short label (full title on hover) and the type name other
 - Any number of plans per type; the plan picker groups them under their type.
 - The calendar pill shows the plan name when one is pinned, the type name otherwise.
 
-### US-4.3 Build up the plan's content ✅
+### US-4.3 Build up the plan's content (built)
 
 > Emma adds a "Kraft" block, puts "Bulgarian Split Squat" in it, unilateral, 3 sets left, 3 right.
 
-Built and genuinely good: blocks by kind, bilateral/unilateral exercises with separate left/right
+Built and genuinely good: blocks by kind — six shared ones plus the user's own, made, renamed,
+recoloured and deleted in the block's kind picker (`BlockKindSheet`, #158) — bilateral/unilateral exercises with separate left/right
 set counts, eight measurement types (kg, band, sek, bw, cm, m, min, kcal) plus interval exercises
 that run a timer (US-5.8), reps as free text, warm-up sets (US-5.7), notes, reordering, edit mode
 (`ExerciseEditor`, `planOps`).
 
-### US-4.4 Rename or delete a plan I no longer use ✅
+### US-4.4 Rename or delete a plan I no longer use (built)
 
 > The "Testphase" plan was a dead end. Emma wants it gone.
 
@@ -356,11 +377,11 @@ logged workouts keep theirs too.
   pointed at it (`day_id ON DELETE SET NULL` already does the right thing).
 - Blocks can be deleted.
 
-### US-4.5 Remind me what an exercise is ✅
+### US-4.5 Remind me what an exercise is (built)
 
 Built (`InfoSheet` shows the exercise's own description, written in `ExerciseEditor`).
 
-### US-4.6 Show me what the setup looks like ✅
+### US-4.6 Show me what the setup looks like (built)
 
 > The plyo session starts with a box jump. Emma set the box to a specific height and photographed
 > it once; on the next session she wants to see that photo rather than remember a number.
@@ -379,7 +400,7 @@ the info sheet behind it.
 - Removing a picture clears the reference. The backend collects images nothing points at any more
   — neither a plan nor a library entry — on the next save, once they are over an hour old.
 
-### US-4.7 Pick an exercise instead of typing it ✅
+### US-4.7 Pick an exercise instead of typing it (built)
 
 > Emma adds a "Romanian Deadlift" and does not want to write its description herself.
 
@@ -390,7 +411,7 @@ included; nothing stays linked. „In Bibliothek“ in `ExerciseEditor` saves an
 entry, private or shared. Admins can add photos to built-in entries (`LibraryPhotosSheet`), never
 change their text.
 
-### US-4.8 Follow a planned progression ✅
+### US-4.8 Follow a planned progression (built)
 
 > Emma's squat goes W1, W2, W3, Taper. She wants the app to tell her when to move on.
 
@@ -399,7 +420,7 @@ sets, reps and target. While logging, the current step is rated leicht / mittel 
 new week has started since the step was last rated, the app offers the next one
 (`state/progression.ts`). Never automatic — the user moves up.
 
-### US-4.9 Bring in a plan written elsewhere ✅
+### US-4.9 Bring in a plan written elsewhere (built)
 
 > Emma has her new block as a document and lets an AI turn it into a plan.
 
@@ -408,7 +429,7 @@ Built: „Plan aus JSON importieren“ in `PlanSheet` opens `ImportPlanSheet`, w
 `frontend/public/plan-import.md`, written for an AI to follow; it and an example file are
 downloadable from the sheet.
 
-### US-4.10 Do exercises back to back ✅
+### US-4.10 Do exercises back to back (built)
 
 > Emma alternates pull-ups and dips, then rests 90 seconds, three rounds.
 
@@ -418,19 +439,21 @@ Members share one set count; interval exercises can't be grouped. A group can ca
 10 minutes, which starts as a bar (`RestTimer`) once every member has the round logged, or by hand.
 Logging stays per exercise: the entry sheet does not move through the rotation by itself.
 
-### US-4.11 Take my plans along on paper 🟡
+### US-4.11 Take my plans along on paper (built)
 
 > Emma's coach wants to see her plans, and at the hotel gym she'd rather tick sets off on paper.
 
-Backend built (#151): `POST /api/plans/export` returns the chosen plans as one PDF, a page per plan,
-with the warm-up list, notes and empty boxes per set as options. The sheet in the user menu that
-picks the plans and saves the file comes next.
+Built (#151): „Pläne als PDF“ in the user menu opens `PlanExportSheet`, which picks the plans and
+the options (warm-up list, notes, empty boxes per set) and asks `POST /api/plans/export` for one
+PDF, a page per plan. It waits for pending edits to be saved first (`StateSync.settled()`), and
+hands the file over through the share sheet where the device has one for files, else as a
+download.
 
 ---
 
 ## E5 — Doing the training
 
-### US-5.1 Open the app and see today's training ✅
+### US-5.1 Open the app and see today's training (built)
 
 > Monday 06:55. Emma opens the app and wants Monday's gym workout, nothing else.
 
@@ -450,35 +473,35 @@ editable, which is the one deviation from the original acceptance criteria).
 - A scheduled activity without a plan (Laufen) shows as a tab too, with a minimal detail view —
   it is still a thing Emma did that day.
 
-### US-5.2 Log a set the moment I finish it ✅
+### US-5.2 Log a set the moment I finish it (built)
 
 > Between sets, thumb on the phone: tap the set, type 62.5, done.
 
 Built (`ExerciseTrack` → `EntrySheet`, per side and set index, immediate persist).
 
-### US-5.3 See what I lifted last time ✅
+### US-5.3 See what I lifted last time (built)
 
 > Emma cannot remember Monday's weight. The previous value sits greyed next to the input.
 
 Built (`lastVal`, most recent earlier session for that exercise/side/set).
 
-### US-5.4 Tick off the warm-up ✅
+### US-5.4 Tick off the warm-up (built)
 
 Built (`WarmupSection`, per-session checkboxes).
 
-### US-5.5 Jump from a calendar entry into the workout ✅
+### US-5.5 Jump from a calendar entry into the workout (built)
 
 > Emma taps Monday's gym pill, then "Training starten".
 
 Built (`SessionDetailSheet` → `onStartWorkout` → switches `dayId` and view). Requires the session
 to have a plan linked.
 
-### US-5.6 Log something I did yesterday ✅
+### US-5.6 Log something I did yesterday (built)
 
 Built through the schedule-driven tab strip: yesterday's session is a tab like any other (earlier
 months via the steppers), and selecting it logs under its date.
 
-### US-5.7 Log warm-up sets apart from working sets ✅
+### US-5.7 Log warm-up sets apart from working sets (built)
 
 > Before 3 × 5 at 80 kg, Emma does 40 × 8 and 60 × 5. She logs them, but they must not count
 > as her squat sets.
@@ -490,7 +513,7 @@ records and "zuletzt" read the working sets only; a warm-up chip prefills from t
 last time, never from a progression target. A logged warm-up set starts the workout like any set.
 Not built: extra warm-up sets during logging without changing the plan.
 
-### US-5.8 Run an interval workout ✅
+### US-5.8 Run an interval workout (built)
 
 > Emma does 8 × 20 s on, 10 s off on the rower and wants beeps, not a stopwatch.
 
@@ -500,7 +523,7 @@ account (`/api/timers`) and are managed in `TimersSheet`; the run screen (`Timer
 with beeps, keeps the screen awake, and lets music from another app keep playing. Logging an
 interval exercise records only how hard it felt. Details in [`INTERVAL_TIMER.md`](INTERVAL_TIMER.md).
 
-### US-5.9 Log in the basement gym without signal ✅
+### US-5.9 Log in the basement gym without signal (built)
 
 > Emma's gym has no reception. She logs every set anyway and wants nothing lost.
 
@@ -514,7 +537,7 @@ instead of overwriting another device's newer data.
 - Calendar writes are not queued: planning, moving or ticking off a session needs a connection, so
   the automatic "done" on the first logged value (US-2.4) fails with a message while offline.
 
-### US-5.10 Notice a personal record the moment I set it ✅
+### US-5.10 Notice a personal record the moment I set it (built)
 
 > Emma squats 62.5 kg for 5, more than ever before. She wants to know now, not at the end of the
 > month in the statistics.
@@ -530,13 +553,15 @@ a set filled in for a past date counts against the workouts after it too.
 
 ## E6 — Looking back
 
-### US-6.1 Review a past session 🟡
+### US-6.1 Review a past session (built)
 
-`HistorySheet` was removed together with the data sheet (commit `c8505f3`). A past session can
-still be opened from the tab strip or the calendar, and shows the values logged for it; there is
-no list of all logged workouts any more.
+A past session can be opened from the tab strip or the calendar, and shows the values logged for
+it. "Verlauf" in the user menu (`HistorySheet`, `state/history.ts`) lists every logged workout,
+newest first and grouped by month; tapping one shows its sets per exercise, warm-up sets and
+effort included. A workout whose plan was deleted stays in the list without values: the server
+drops a deleted exercise's values with it.
 
-### US-6.2 See whether I actually did what I planned ✅
+### US-6.2 See whether I actually did what I planned (built)
 
 > End of month: Emma wants to know whether "3× Kraft pro Woche" happened.
 
@@ -552,7 +577,7 @@ view adds the same planned-against-done count per week as bars over the chosen r
 - Per week, per type: planned / done / skipped counts, on or next to the calendar.
 - Cheap version first: a compact strip under the month grid. No charts, no training-load model.
 
-### US-6.3 Track progress on one exercise ✅
+### US-6.3 Track progress on one exercise (built)
 
 > "Was my box pistol height going down?" — the numbers are logged, but only readable session by
 > session.
@@ -568,19 +593,27 @@ the plan list and the exercise sit side by side.
 
 ## E7 — Data and account
 
-### US-7.1 Export and import my data 🟡
+### US-7.1 Export and import my data (built)
 
-The full export and import went away with `DataSheet` (commit `c8505f3`); the user menu has no
-export. Plans — not logs — can be imported again from JSON (US-4.9). Backups are a server concern:
+"Daten exportieren" in the user menu (`DataExportSheet`, `state/dataExport.ts`) saves the plans as
+JSON in the import format, so "Plan aus JSON importieren" (US-4.9) brings them back, here or in
+another account: progression steps, rest times, supersets and own block kinds included, photos and
+interval timers not. The logs are saved as a CSV table (semicolons, for German Excel) or as JSON,
+with names rather than ids; they are for keeping and reading, not for importing again, since they
+only fit the plans they were logged against. Backups are a server concern:
 `deploy/backup.sh` runs a nightly `pg_dump` on the Pi and test-restores every dump, and a Mac pulls
 the dumps off the Pi hourly (`docs/DEPLOY-PI.md`).
 
-### US-7.2 Start over 🔴
+### US-7.2 Start over (built)
 
 > Emma wants a clean slate.
 
-"Alle Pläne löschen" went away with the data sheet (commit `c8505f3`). Plans can still be deleted
-one at a time (US-4.4), and "Einführung nochmal ansehen" moved to the user menu.
+"Alle Daten löschen" in the Konto sheet (`ResetDataForm`, `POST /api/account/reset`) deletes at
+once everything the account trained with: plans, logs, calendar, timers, own activities, block
+kinds and library entries, and photos. The account stays signed in, and its calendar feed link
+keeps working, empty. It asks for the password and a ticked checkbox, the same confirmation as
+deleting the account (`PasswordConfirmForm`), and offers the data export first. Plans can still be
+deleted one at a time too (US-4.4).
 
 ---
 
@@ -593,7 +626,7 @@ From the interview, these are settled and not up for re-litigation while impleme
 | First run | A short welcome and a tour through the real screens; both skippable (replaced the setup wizard) |
 | Starter templates | **Dropped.** No template library, no starter programs |
 | Default plan | No plan is seeded for anyone; the pistol program is not offered at all |
-| Recurrence | Real recurring rules: weekly on chosen weekdays, or every N days |
+| Recurrence | Real recurring rules: on chosen weekdays every N weeks, or every N days |
 | Plan per date | Three modes: one fixed plan, one plan per weekday, or a rotating cycle |
 | Missed date in a rotation | The user decides per case: let the plan lapse, or carry it to the next date |
 | Editing an occurrence | Apple-Calendar prompt: "Nur dieser Termin" / "Alle künftigen Termine" |
@@ -668,14 +701,18 @@ What the neighbours do, and what this app should take from them.
 21. **Log out everywhere** (US-1.3) — from the logout dialog.
 22. **Records while logging** (US-5.10) — message and PR badge on a record set.
 23. **A different workout today** (US-2.10) — `rotation` on a single-occurrence plan change.
+24. **Plans as PDF** (US-4.11) — built on the server with openhtmltopdf, from the user menu.
+25. **Signed-in devices and deleting the account** (US-1.9, 1.10) — changeset `028`; deletion waits
+    7 days, with a mailed restore link.
+26. **History list** (US-6.1) — "Verlauf" in the user menu.
+27. **Data export** (US-7.1) — plans in the import format, logs as CSV or JSON.
+28. **Start over** (US-7.2) — "Alle Daten löschen" in the Konto sheet.
 
 ## Still open
 
-1. **History list, export, start over** (US-6.1, 7.1, 7.2) — removed with the data sheet in
-   `c8505f3`; decide whether they come back, in the user menu.
-2. **Calendar writes offline** (US-5.9) — planning or ticking off a session still needs a
+1. **Calendar writes offline** (US-5.9) — planning or ticking off a session still needs a
    connection.
-3. **Extra warm-up sets while logging** (US-5.7) — only the planned count can be logged.
+2. **Extra warm-up sets while logging** (US-5.7) — only the planned count can be logged.
 
 ## Resolved
 

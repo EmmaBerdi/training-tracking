@@ -84,6 +84,17 @@ public class RecurringRule {
     @Column(name = "interval_days")
     private Short intervalDays;
 
+    /** 'weekly' only: trains its weekdays every this many weeks. Always 1 for 'interval'. */
+    @Column(name = "interval_weeks", nullable = false)
+    private short intervalWeeks = 1;
+
+    /**
+     * The Monday of a week this rule trains in; with {@link #intervalWeeks} it decides which weeks
+     * count. Not derived from {@link #startDate}: a split moves the start, never the rhythm.
+     */
+    @Column(name = "week_anchor", nullable = false)
+    private LocalDate weekAnchor;
+
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
@@ -132,6 +143,12 @@ public class RecurringRule {
 
     public Short getIntervalDays() { return intervalDays; }
     public void setIntervalDays(Short intervalDays) { this.intervalDays = intervalDays; }
+
+    public short getIntervalWeeks() { return intervalWeeks; }
+    public void setIntervalWeeks(short intervalWeeks) { this.intervalWeeks = intervalWeeks; }
+
+    public LocalDate getWeekAnchor() { return weekAnchor; }
+    public void setWeekAnchor(LocalDate weekAnchor) { this.weekAnchor = weekAnchor; }
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }

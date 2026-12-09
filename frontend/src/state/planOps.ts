@@ -2,6 +2,7 @@ import type {
   BilateralExercise,
   Block,
   BlockKind,
+  BlockKindKey,
   BlockRef,
   Day,
   Exercise,
@@ -15,6 +16,7 @@ import type {
   UnilateralExercise,
 } from '../types';
 import { uid } from '../data/plan';
+import { withKind } from './blockKinds';
 import {
   MAX_EXERCISE_REST_SEC,
   MAX_GROUP_REST_SEC,
@@ -60,7 +62,7 @@ export function exerciseFromLibrary(entry: LibraryExercise, imageIds: string[] =
  */
 export function libraryEntryFromExercise(
   x: Exercise,
-  blockKind: BlockKind,
+  blockKind: BlockKindKey | undefined,
 ): LibraryEntryInput | null {
   if (x.type === 'interval') return null;
   return {
@@ -242,7 +244,7 @@ export function setBlockName(plan: Plan, ref: BlockRef, name: string): Plan {
 }
 
 export function setBlockKind(plan: Plan, ref: BlockRef, kind: BlockKind): Plan {
-  return withBlock(plan, ref, (b) => ({ ...b, kind }));
+  return withBlock(plan, ref, (b) => withKind(b, kind));
 }
 
 export function addExercise(plan: Plan, ref: BlockRef): Plan {

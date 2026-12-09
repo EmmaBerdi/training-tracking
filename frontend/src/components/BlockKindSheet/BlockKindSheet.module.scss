@@ -1,0 +1,165 @@
+.title {
+  composes: sheetTitle from '../../styles/shared.module.scss';
+}
+
+.sub {
+  composes: sheetSub from '../../styles/shared.module.scss';
+}
+
+.overline {
+  composes: overline from '../../styles/shared.module.scss';
+  margin-bottom: 8px;
+}
+
+.chips {
+  composes: chips from '../../styles/shared.module.scss';
+  margin-bottom: 16px;
+}
+
+.chip {
+  composes: chip from '../../styles/shared.module.scss';
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chipOn {
+  composes: chipOn from '../../styles/shared.module.scss';
+}
+
+.chipAdd {
+  composes: chipAdd from '../../styles/shared.module.scss';
+}
+
+.dot {
+  composes: accentDot from '../../styles/shared.module.scss';
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.editLink {
+  margin: -8px 0 4px;
+  padding: 6px 0;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.field {
+  composes: field from '../../styles/shared.module.scss';
+}
+
+.fieldLabel {
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 36px);
+  justify-content: space-between;
+  row-gap: 10px;
+}
+
+.swatch {
+  composes: focusRing from '../../styles/shared.module.scss';
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--k);
+
+  &.swatchOn {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--ink);
+  }
+}
+
+/* Any other colour: the native picker, laid invisibly over a dashed circle that shows the pick. */
+.swatchOwn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--line-strong);
+  background: var(--k, transparent);
+  color: var(--mute);
+  font-size: 10.5px;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  composes: accentBar from '../../styles/shared.module.scss';
+  flex: none;
+}
+
+.inUse {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 11px;
+  border: 1px solid var(--kraft-line);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.inUseTitle {
+  color: var(--kraft);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.uses {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+.useBlock {
+  color: var(--mute);
+  text-align: right;
+}
+
+.error {
+  composes: formError from '../../styles/shared.module.scss';
+}
+
+.solid {
+  composes: solid from '../../styles/shared.module.scss';
+}
+
+.dangerLink {
+  composes: dangerLink from '../../styles/shared.module.scss';
+  display: block;
+}
+
+.ghost {
+  composes: ghost from '../../styles/shared.module.scss';
+}

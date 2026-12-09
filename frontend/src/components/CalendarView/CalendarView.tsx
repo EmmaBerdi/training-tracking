@@ -9,6 +9,7 @@ import {
 } from '../../utils/date';
 import { sessionTypeAccent } from '../../utils/cssVar';
 import { weekTotals } from '../../state/weekTotals';
+import { useSessionDrag } from '../../hooks/useSessionDrag';
 import styles from './CalendarView.module.scss';
 
 interface CalendarViewProps {
@@ -20,6 +21,8 @@ interface CalendarViewProps {
   days: Day[];
   onSelectDay: (date: string) => void;
   onSelectSession: (session: PlannedSession) => void;
+  /** A pill dropped on a different day. */
+  onMoveSession: (session: PlannedSession, date: string) => void;
 }
 
 function groupByDate(sessions: PlannedSession[]): Map<string, PlannedSession[]> {
@@ -40,6 +43,7 @@ export function CalendarView({
   days,
   onSelectDay,
   onSelectSession,
+  onMoveSession,
 }: CalendarViewProps) {
   const grid = monthGrid(month);
   const currentDate = today();
@@ -47,6 +51,10 @@ export function CalendarView({
   const dayById = new Map(days.map((d) => [d.id, d]));
   const sessionsByDate = groupByDate(sessions);
   const totals = weekTotals(sessions, month);
+  const { drag, start } = useSessionDrag((id, date) => {
+    const session = sessions.find((s) => s.id === id);
+    if (session && session.date !== date) onMoveSession(session, date);
+  });
 
   return (
     <div className={styles.calendar}>
@@ -96,9 +104,10 @@ export function CalendarView({
               role="button"
               tabIndex={0}
               aria-label={`Termin am ${date} planen`}
+              data-date={date}
               className={`${styles.cell} ${outsideMonth ? styles.cellOutside : ''} ${
                 date === currentDate ? styles.cellToday : ''
-              }`}
+              } ${drag?.over === date ? styles.cellDropTarget : ''}`}
               onClick={() => onSelectDay(date)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') onSelectDay(date);
@@ -111,13 +120,22 @@ export function CalendarView({
                   const plan = s.dayId ? dayById.get(s.dayId) : undefined;
                   // A cell is narrow: the plan's short label, its full title on hover.
                   const label = plan?.short ?? type?.label ?? '?';
+                  const dragged = drag?.id === s.id ? drag : null;
                   return (
                     <button
                       key={s.id}
                       type="button"
-                      className={`${styles.pill} ${s.status !== 'planned' ? styles.pillDone : ''}`}
-                      style={sessionTypeAccent(type)}
+                      className={`${styles.pill} ${s.status !== 'planned' ? styles.pillDone : ''} ${
+                        dragged ? styles.pillDragging : ''
+                      }`}
+                      style={{
+                        ...sessionTypeAccent(type),
+                        ...(dragged && {
+                          transform: `translate(${dragged.dx}px, ${dragged.dy}px)`,
+                        }),
+                      }}
                       title={plan ? `${type?.label ?? ''} · ${plan.title}` : (type?.label ?? '')}
+                      onPointerDown={(e) => start(s.id, e)}
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectSession(s);
