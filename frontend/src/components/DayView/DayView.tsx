@@ -12,6 +12,7 @@ import type {
 import { DayHeader } from '../DayHeader/DayHeader';
 import { WarmupSection } from '../WarmupSection/WarmupSection';
 import { BlockSection } from '../BlockSection/BlockSection';
+import { EditBar } from '../EditBar/EditBar';
 import type {
   BlockActions,
   ExerciseActions,
@@ -26,6 +27,8 @@ interface DayViewProps {
   /** The activity the plan belongs to, named under its title. */
   type: SessionType | undefined;
   mode: Mode;
+  /** The plan is being edited; in edit mode otherwise, it is only shown. */
+  editing: boolean;
   warmup: string[];
   log: WorkoutLog | undefined;
   warmOpen: boolean;
@@ -53,6 +56,10 @@ interface DayViewProps {
   blockActions: BlockActions;
   /** Starts the rest after a round of a superset or circuit by hand. */
   onStartRest: (seconds: number) => void;
+  onStartEditing: () => void;
+  onSaveEditing: () => void;
+  onCancelEditing: () => void;
+  /** Opens the plan's name and type. */
   onEditPlan: () => void;
   /** Opens the session behind this view; absent in edit mode, where no session is being shown. */
   onOpenSession?: () => void;
@@ -69,6 +76,7 @@ export function DayView({
   day,
   type,
   mode,
+  editing,
   warmup,
   log,
   warmOpen,
@@ -87,27 +95,36 @@ export function DayView({
   timerActions,
   blockActions,
   onStartRest,
+  onStartEditing,
+  onSaveEditing,
+  onCancelEditing,
   onEditPlan,
   onOpenSession,
   onPlanToday,
 }: DayViewProps) {
-  const editing = mode === 'edit';
+  const logging = mode === 'log';
 
   return (
     <>
       <DayHeader day={day} type={type} />
 
-      {editing && (
+      {!logging && (
         <div className={styles.planRow}>
-          <button type="button" className={styles.planEdit} onClick={onEditPlan}>
-            Plan bearbeiten
-          </button>
+          {editing ? (
+            <button type="button" className={styles.planEdit} onClick={onEditPlan}>
+              Name & Typ
+            </button>
+          ) : (
+            <button type="button" className={styles.planEdit} onClick={onStartEditing}>
+              Bearbeiten
+            </button>
+          )}
         </div>
       )}
 
       {/* Without this the only way back to the appointment — its date, its plan, its series — is
           the calendar, because attaching a plan replaces the session view with this one. */}
-      {!editing && (onOpenSession || onPlanToday) && (
+      {logging && (onOpenSession || onPlanToday) && (
         <div className={styles.planRow}>
           {onOpenSession && (
             <button type="button" className={styles.planEdit} onClick={onOpenSession}>
@@ -127,6 +144,7 @@ export function DayView({
         log={log}
         open={warmOpen}
         editing={editing}
+        logging={logging}
         onToggleOpen={onToggleWarmOpen}
         onToggleItem={onToggleWarmupItem}
         actions={warmupActions}
@@ -140,6 +158,7 @@ export function DayView({
           isFirst={index === 0}
           isLast={index === day.blocks.length - 1}
           editing={editing}
+          logging={logging}
           getVal={getVal}
           lastVal={lastVal}
           getReps={getReps}
@@ -156,15 +175,18 @@ export function DayView({
       ))}
 
       {editing && (
-        <div className={styles.block}>
-          <button
-            type="button"
-            className={styles.addButton}
-            onClick={() => blockActions.addBlock(day.id)}
-          >
-            + Block hinzufügen
-          </button>
-        </div>
+        <>
+          <div className={`${styles.block} ${styles.editEnd}`}>
+            <button
+              type="button"
+              className={styles.addButton}
+              onClick={() => blockActions.addBlock(day.id)}
+            >
+              + Block hinzufügen
+            </button>
+          </div>
+          <EditBar onCancel={onCancelEditing} onSave={onSaveEditing} />
+        </>
       )}
     </>
   );

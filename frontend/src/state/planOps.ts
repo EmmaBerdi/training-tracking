@@ -185,10 +185,6 @@ export function sortByType(days: Day[], types: SessionType[]): Day[] {
   return [...days].sort((a, b) => of(a) - of(b));
 }
 
-export function addDay(plan: Plan, day: Day): Plan {
-  return { ...plan, days: [...plan.days, day] };
-}
-
 export function updateDay(
   plan: Plan,
   dayId: string,

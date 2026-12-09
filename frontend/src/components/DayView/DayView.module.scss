@@ -2,6 +2,11 @@
   margin: 22px 16px 0;
 }
 
+/* Room to scroll the last row out from under the floating Abbrechen/Speichern. */
+.editEnd {
+  padding-bottom: 64px;
+}
+
 .addButton {
   composes: addButton from '../../styles/shared.module.scss';
 }

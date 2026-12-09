@@ -634,22 +634,38 @@ class StateServiceTest {
 
     /** Otherwise naming a stranger's id in your own plan would read their photo back out of it. */
     @Test
-    void rejectsAPlanPointingAtSomeoneElsesPicture() {
+    void dropsSomeoneElsesPictureFromAPlan() {
         Long other = createOtherUser();
         ExerciseImage theirs = storeImage(other, Instant.now());
-        StateDto stolen = state(
-                List.of(day("mo", exercise("ex1", "Sprungkasten", theirs.getId().toString()))), List.of());
+        String mine = storeImage(userId, Instant.now()).getId().toString();
 
-        assertThatThrownBy(() -> stateService.saveState(userId, stolen))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode())
-                        .isEqualTo(HttpStatus.BAD_REQUEST));
+        stateService.saveState(userId, state(List.of(day("mo",
+                exercise("ex1", "Sprungkasten", theirs.getId().toString(), mine))), List.of()));
+
+        ExerciseDto reloaded = stateService.getState(userId).plan().days().get(0).blocks().get(0).ex().get(0);
+        assertThat(reloaded.imageIds()).containsExactly(mine);
         assertThat(exerciseImageRepository.findById(theirs.getId())).isPresent();
+    }
+
+    /**
+     * A plan edited on the device keeps a new picture's id until it is saved. Swept in the meantime,
+     * the id must not refuse the save, or the device would send it again and again.
+     */
+    @Test
+    void savesAPlanWhosePictureWasSweptMeanwhile() {
+        String swept = UUID.randomUUID().toString();
+
+        stateService.saveState(userId, state(
+                List.of(day("mo", exercise("ex1", "Sprungkasten", swept))), List.of()));
+
+        ExerciseDto reloaded = stateService.getState(userId).plan().days().get(0).blocks().get(0).ex().get(0);
+        assertThat(reloaded.name()).isEqualTo("Sprungkasten");
+        assertThat(reloaded.imageIds()).isNull();
     }
 
     @Test
     void sweepsAwayAPictureNoExerciseUsesAnyMore() {
-        Instant old = Instant.now().minus(Duration.ofDays(1));
+        Instant old = Instant.now().minus(Duration.ofDays(8));
         ExerciseImage kept = storeImage(userId, old);
         ExerciseImage dropped = storeImage(userId, old);
         stateService.saveState(userId, state(List.of(day("mo",
@@ -667,7 +683,7 @@ class StateServiceTest {
 
     @Test
     void sweepsOnlyThePictureTakenOutOfAList() {
-        Instant old = Instant.now().minus(Duration.ofDays(1));
+        Instant old = Instant.now().minus(Duration.ofDays(8));
         String kept = storeImage(userId, old).getId().toString();
         String dropped = storeImage(userId, old).getId().toString();
         stateService.saveState(userId, state(

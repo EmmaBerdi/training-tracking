@@ -289,7 +289,10 @@ public class StateService {
         // And a block only under a default kind or one of this user's own.
         BlockKindService.Visible kinds = blockKindService.visible(userId);
         dayDtos.stream().flatMap(d -> nullToEmpty(d.blocks()).stream()).forEach(kinds::of);
-        exerciseImageService.requireOwnership(userId, referencedImageIds(dayDtos));
+        // Only the user's own pictures are kept: a stranger's id must not read their photo back out,
+        // and one swept since the device picked it up must not refuse the whole save, which the
+        // device would then send again and again.
+        Set<UUID> imageIds = exerciseImageService.ownedIds(userId, referencedImageIds(dayDtos));
         Map<UUID, Long> timerIds = intervalTimerService.resolveOwned(userId, submittedExercises(dayDtos)
                 .map(ExerciseDto::timerId).filter(Objects::nonNull).collect(Collectors.toSet()));
         // Read before the wipe: a client that predates reps sends none, and an installed PWA can run
@@ -325,7 +328,7 @@ public class StateService {
         dayRepository.saveAllAndFlush(days);
 
         Map<String, Exercise> exerciseByClientId = saveBlocksAndExercises(userId, dayDtos, days, kinds, timerIds,
-                carriedSteps, carriedWarmupSets, carriedRestSec, carriedGroups);
+                imageIds, carriedSteps, carriedWarmupSets, carriedRestSec, carriedGroups);
         saveLogs(userId, logDtos, exerciseByClientId, carriedReps, carriedRatings, carriedWarmups);
 
         // After the exercises are back in place, so the surviving references are visible to the sweep.
@@ -399,7 +402,7 @@ public class StateService {
 
     private Map<String, Exercise> saveBlocksAndExercises(Long userId, List<DayDto> dayDtos, List<Day> days,
                                                          BlockKindService.Visible kinds,
-                                                         Map<UUID, Long> timerIds,
+                                                         Map<UUID, Long> timerIds, Set<UUID> imageIds,
                                                          Map<String, StoredSteps> carriedSteps,
                                                          Map<String, Short> carriedWarmupSets,
                                                          Map<String, Short> carriedRestSec,
@@ -434,7 +437,7 @@ public class StateService {
         for (int bi = 0; bi < blocks.size(); bi++) {
             List<ExerciseDto> exDtos = exercisesPerBlock.get(bi);
             for (int i = 0; i < exDtos.size(); i++) {
-                Exercise exercise = toExercise(exDtos.get(i), blocks.get(bi), i, timerIds,
+                Exercise exercise = toExercise(exDtos.get(i), blocks.get(bi), i, timerIds, imageIds,
                         carriedSteps, carriedWarmupSets, carriedRestSec);
                 exercise.setGroupKey(groupsPerBlock.get(bi).membership().get(exDtos.get(i).id()));
                 exercises.add(exercise);
@@ -586,6 +589,7 @@ public class StateService {
     }
 
     private Exercise toExercise(ExerciseDto ex, Block block, int position, Map<UUID, Long> timerIds,
+                                Set<UUID> imageIds,
                                 Map<String, StoredSteps> carriedSteps, Map<String, Short> carriedWarmupSets,
                                 Map<String, Short> carriedRestSec) {
         Exercise entity = new Exercise();
@@ -605,7 +609,7 @@ public class StateService {
         entity.setNote(ex.note());
         entity.setDescription(ex.desc());
         entity.setImageIds(new ArrayList<>(
-                ex.images().stream().map(ExerciseImageService::parseId).toList()));
+                ex.images().stream().map(ExerciseImageService::parseId).filter(imageIds::contains).toList()));
         if (ex.steps() != null) {
             entity.setSteps(new ArrayList<>(ex.steps().stream()
                     .map(st -> new ExerciseStep(st.name(), st.sets(), st.reps(), st.text(), st.target()))

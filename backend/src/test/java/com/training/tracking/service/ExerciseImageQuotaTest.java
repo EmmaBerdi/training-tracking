@@ -65,7 +65,7 @@ class ExerciseImageQuotaTest {
     @Test
     void sweepsOldOrphansBeforeRefusing() throws IOException {
         for (int i = 0; i < 3; i++) {
-            saveOrphan(userId, Instant.now().minus(Duration.ofHours(2)));
+            saveOrphan(userId, Instant.now().minus(Duration.ofDays(8)));
         }
 
         exerciseImageService.store(userId, tiny());
