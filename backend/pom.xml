@@ -75,14 +75,14 @@
                  PDFBox 3; the original com.openhtmltopdf stopped at 1.0.10. LGPL, used unmodified. -->
             <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-pdfbox</artifactId>
-            <version>1.1.129</version>
+            <version>1.2.4</version>
         </dependency>
         <dependency>
             <!-- Sends its log through SLF4J instead of straight to the console, so the level set
                  in application.yml applies. -->
             <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-slf4j</artifactId>
-            <version>1.1.129</version>
+            <version>1.2.4</version>
         </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
